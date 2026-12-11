@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI运动识别系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .mode-selector {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .mode-btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .mode-btn.active {
+            background: #667eea;
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .mode-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .exercise-selector {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .exercise-selector label {
+            font-size: 18px;
+            margin-right: 10px;
+            color: #555;
+        }
+
+        .exercise-selector select {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .mode-content {
+            display: none;
+        }
+
+        .mode-content.active {
+            display: block;
+        }
+
+        .video-container {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .video-box {
+            flex: 1;
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .video-box h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        video, img {
+            max-width: 100%;
+            border-radius: 8px;
+            background: #000;
+        }
+
+        .upload-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .upload-btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 16px;
+        }
+
+        .upload-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .result-section {
+            background: #f0f7ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .result-item {
+            margin-bottom: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+        }
+
+        .result-label {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .score-display {
+            font-size: 48px;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+            color: #667eea;
+        }
+
+        .feedback-display {
+            font-size: 24px;
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .control-btn {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .start-btn {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .stop-btn {
+            background: #f44336;
+            color: white;
+        }
+
+        .reset-btn {
+            background: #ff9800;
+            color: white;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏃 AI运动识别系统</h1>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" data-mode="realtime">📹 实时指导</button>
+            <button class="mode-btn" data-mode="video">🎬 上传视频</button>
+            <button class="mode-btn" data-mode="image">📷 照片指导</button>
+        </div>
+
+        <div class="exercise-selector">
+            <label for="exerciseType">选择运动类型：</label>
+            <select id="exerciseType">
+                <option value="squat">深蹲</option>
+                <option value="pushup">俯卧撑</option>
+                <option value="plank">平板支撑</option>
+            </select>
+        </div>
+
+        <div id="realtime-mode" class="mode-content active">
+            <div class="video-container">
+                <div class="video-box">
+                    <h3>摄像头画面</h3>
+                    <video id="webcam" autoplay playsinline></video>
+                </div>
+                <div class="video-box">
+                    <h3>分析结果</h3>
+                    <img id="realtime-result" alt="分析结果将显示在这里">
+                </div>
+            </div>
+            <div style="text-align: center;">
+                <button class="control-btn start-btn" id="startRealtime">开始识别</button>
+                <button class="control-btn stop-btn" id="stopRealtime">停止识别</button>
+                <button class="control-btn reset-btn" id="resetRealtime">重置计数</button>
+            </div>
+            <div class="result-section">
+                <div class="score-display"><span id="realtimeScore">0</span>分</div>
+                <div class="feedback-display" id="realtimeFeedback">准备开始</div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="realtimeCount">0</div>
+                        <div class="stat-label">完成次数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="realtimeStage">--</div>
+                        <div class="stat-label">当前阶段</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="realtimeAngles">--</div>
+                        <div class="stat-label">关键角度</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="video-mode" class="mode-content">
+            <div class="upload-section">
+                <label class="upload-btn">
+                    选择视频文件
+                    <input type="file" class="file-input" id="videoInput" accept="video/*">
+                </label>
+                <span id="videoFileName">未选择文件</span>
+            </div>
+            <div class="video-container">
+                <div class="video-box">
+                    <h3>原始视频</h3>
+                    <video id="videoPreview" controls></video>
+                </div>
+                <div class="video-box">
+                    <h3>分析结果</h3>
+                    <img id="videoResult" alt="分析结果将显示在这里">
+                </div>
+            </div>
+            <div style="text-align: center;">
+                <button class="control-btn start-btn" id="analyzeVideo">开始分析</button>
+            </div>
+            <div class="result-section" id="videoResultSection" style="display: none;">
+                <h3>视频分析结果</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="videoAvgScore">0</div>
+                        <div class="stat-label">平均得分</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="videoMaxScore">0</div>
+                        <div class="stat-label">最高得分</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="videoCount">0</div>
+                        <div class="stat-label">完成次数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="videoFrames">0</div>
+                        <div class="stat-label">分析帧数</div>
+                    </div>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">主要反馈：</span>
+                    <span id="videoFeedback">--</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="image-mode" class="mode-content">
+            <div class="upload-section">
+                <label class="upload-btn">
+                    选择图片文件
+                    <input type="file" class="file-input" id="imageInput" accept="image/*">
+                </label>
+                <span id="imageFileName">未选择文件</span>
+            </div>
+            <div class="video-container">
+                <div class="video-box">
+                    <h3>原始图片</h3>
+                    <img id="imagePreview" alt="图片预览将显示在这里" style="background: #f0f0f0; min-height: 300px;">
+                </div>
+                <div class="video-box">
+                    <h3>分析结果</h3>
+                    <img id="imageResult" alt="分析结果将显示在这里" style="background: #f0f0f0; min-height: 300px;">
+                </div>
+            </div>
+            <div style="text-align: center;">
+                <button class="control-btn start-btn" id="analyzeImage">开始分析</button>
+            </div>
+            <div class="result-section" id="imageResultSection" style="display: none;">
+                <h3>图片分析结果</h3>
+                <div class="score-display"><span id="imageScore">0</span>分</div>
+                <div class="feedback-display" id="imageFeedback">--</div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="imageCount">0</div>
+                        <div class="stat-label">累计次数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="imageStage">--</div>
+                        <div class="stat-label">当前阶段</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="imageAngles">--</div>
+                        <div class="stat-label">关键角度</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        let ws = null;
+        let sessionId = null;
+        let isRealtimeRunning = false;
+
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.mode-content').forEach(c => c.classList.remove('active'));
+                
+                btn.classList.add('active');
+                const mode = btn.dataset.mode;
+                document.getElementById(`${mode}-mode`).classList.add('active');
+                
+                if (isRealtimeRunning && mode !== 'realtime') {
+                    stopRealtimeAnalysis();
+                }
+            });
+        });
+
+        function getExerciseType() {
+            return document.getElementById('exerciseType').value;
+        }
+
+        async function startRealtimeAnalysis() {
+            try {
+                const exerciseType = getExerciseType();
+                sessionId = Date.now().toString();
+                
+                ws = new WebSocket(`ws://localhost:8000/ws/analyze/${sessionId}/${exerciseType}`);
+                
+                ws.onopen = async () => {
+                    isRealtimeRunning = true;
+                    document.getElementById('startRealtime').disabled = true;
+                    document.getElementById('stopRealtime').disabled = false;
+                    
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    const video = document.getElementById('webcam');
+                    video.srcObject = stream;
+                    
+                    processRealtimeFrame();
+                };
+                
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'analysis_result') {
+                        document.getElementById('realtimeScore').textContent = data.score.toFixed(1);
+                        document.getElementById('realtimeFeedback').textContent = data.feedback;
+                        document.getElementById('realtimeCount').textContent = data.count;
+                        document.getElementById('realtimeStage').textContent = data.stage;
+                        document.getElementById('realtimeAngles').textContent = JSON.stringify(data.angles);
+                        document.getElementById('realtimeResult').src = `data:image/jpeg;base64,${data.processed_image}`;
+                    } else if (data.type === 'error') {
+                        console.error('Analysis error:', data.message);
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                };
+                
+                ws.onclose = () => {
+                    isRealtimeRunning = false;
+                    document.getElementById('startRealtime').disabled = false;
+                    document.getElementById('stopRealtime').disabled = true;
+                };
+                
+            } catch (error) {
+                console.error('Error starting realtime analysis:', error);
+                alert('无法启动摄像头，请检查权限设置');
+            }
+        }
+
+        function processRealtimeFrame() {
+            if (!isRealtimeRunning) return;
+            
+            const video = document.getElementById('webcam');
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0);
+                
+                const imageData = canvas.toDataURL('image/jpeg', 0.8);
+                const base64Data = imageData.split(',')[1];
+                
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: 'frame',
+                        data: base64Data
+                    }));
+                }
+            }
+            
+            requestAnimationFrame(processRealtimeFrame);
+        }
+
+        function stopRealtimeAnalysis() {
+            isRealtimeRunning = false;
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+            
+            const video = document.getElementById('webcam');
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+            
+            document.getElementById('startRealtime').disabled = false;
+            document.getElementById('stopRealtime').disabled = true;
+        }
+
+        async function resetRealtime() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'reset' }));
+            }
+            
+            document.getElementById('realtimeScore').textContent = '0';
+            document.getElementById('realtimeFeedback').textContent = '准备开始';
+            document.getElementById('realtimeCount').textContent = '0';
+            document.getElementById('realtimeStage').textContent = '--';
+            document.getElementById('realtimeAngles').textContent = '--';
+        }
+
+        document.getElementById('startRealtime').addEventListener('click', startRealtimeAnalysis);
+        document.getElementById('stopRealtime').addEventListener('click', stopRealtimeAnalysis);
+        document.getElementById('resetRealtime').addEventListener('click', resetRealtime);
+
+        document.getElementById('videoInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('videoFileName').textContent = file.name;
+                const video = document.getElementById('videoPreview');
+                video.src = URL.createObjectURL(file);
+            }
+        });
+
+        document.getElementById('analyzeVideo').addEventListener('click', async function() {
+            const fileInput = document.getElementById('videoInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('请先选择视频文件');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('video', file);
+            
+            try {
+                const exerciseType = getExerciseType();
+                const response = await fetch(`${API_BASE}/analyze_video?exercise_type=${exerciseType}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    document.getElementById('videoResultSection').style.display = 'block';
+                    document.getElementById('videoAvgScore').textContent = result.summary.avg_score.toFixed(1);
+                    document.getElementById('videoMaxScore').textContent = result.summary.max_score.toFixed(1);
+                    document.getElementById('videoCount').textContent = result.summary.final_count;
+                    document.getElementById('videoFrames').textContent = result.summary.analyzed_frames;
+                    document.getElementById('videoFeedback').textContent = result.summary.most_common_feedback;
+                    
+                    if (result.frames && result.frames.length > 0) {
+                        document.getElementById('videoResult').src = `data:image/jpeg;base64,${result.frames[0].processed_image}`;
+                    }
+                } else {
+                    alert('分析失败: ' + result.error);
+                }
+            } catch (error) {
+                console.error('Error analyzing video:', error);
+                alert('分析过程中出错');
+            }
+        });
+
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('imageFileName').textContent = file.name;
+                const img = document.getElementById('imagePreview');
+                img.src = URL.createObjectURL(file);
+            }
+        });
+
+        document.getElementById('analyzeImage').addEventListener('click', async function() {
+            const fileInput = document.getElementById('imageInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('请先选择图片文件');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            try {
+                const exerciseType = getExerciseType();
+                const response = await fetch(`${API_BASE}/analyze_image?exercise_type=${exerciseType}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    document.getElementById('imageResultSection').style.display = 'block';
+                    document.getElementById('imageScore').textContent = result.score.toFixed(1);
+                    document.getElementById('imageFeedback').textContent = result.feedback;
+                    document.getElementById('imageCount').textContent = result.count;
+                    document.getElementById('imageStage').textContent = result.stage;
+                    document.getElementById('imageAngles').textContent = JSON.stringify(result.angles);
+                    document.getElementById('imageResult').src = `data:image/jpeg;base64,${result.processed_image}`;
+                } else {
+                    alert('分析失败: ' + result.error);
+                }
+            } catch (error) {
+                console.error('Error analyzing image:', error);
+                alert('分析过程中出错');
+            }
+        });
+    </script>
+</body>
+</html>

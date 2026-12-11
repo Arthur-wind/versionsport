@@ -1,0 +1,37 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="loading-card">正在加载教练信息...</view>
+
+  <view wx:else>
+    <view class="hero-card">
+      <image class="coach-avatar" src="{{coach.avatar_url || '/images/icons/default.png'}}" mode="aspectFill"></image>
+      <view class="hero-main">
+        <view class="coach-name-row">
+          <view class="coach-name">{{coach.username}}</view>
+          <view class="coach-status {{coach.coach_status === 'busy' ? 'coach-status-busy' : 'coach-status-idle'}}">{{coach.coach_status_text}}</view>
+        </view>
+        <view class="coach-meta">{{coach.gender || '保密'}} / {{coach.age || '--'}} 岁 / {{coach.height_cm || '--'}}cm / {{coach.weight_kg || '--'}}kg</view>
+        <view class="coach-skill">擅长领域：{{coach.expertise || '暂未填写'}}</view>
+      </view>
+    </view>
+
+    <view class="detail-card" wx:if="{{application && application.basic_info}}">
+      <view class="card-title">教练补充介绍</view>
+      <view class="detail-text" wx:if="{{application.basic_info.specialties}}">擅长方向：{{application.basic_info.specialties}}</view>
+      <view class="detail-text" wx:if="{{application.basic_info.self_intro}}">自我介绍：{{application.basic_info.self_intro}}</view>
+      <view class="detail-text" wx:if="{{application.basic_info.application_note}}">申请备注：{{application.basic_info.application_note}}</view>
+    </view>
+
+    <view class="detail-card" wx:if="{{materialSections.length}}">
+      <view class="card-title">认证材料</view>
+      <view class="material-section" wx:for="{{materialSections}}" wx:key="key" wx:for-index="sectionIndex">
+        <view class="material-title">{{item.title}}</view>
+        <view wx:if="{{item.note}}" class="material-note">{{item.note}}</view>
+        <view class="media-grid" wx:if="{{item.urls.length}}">
+          <image class="media-image" wx:for="{{item.urls}}" wx:key="*this" wx:for-index="imageIndex" src="{{item}}" mode="aspectFill" data-section-index="{{sectionIndex}}" data-image-index="{{imageIndex}}" bindtap="previewImages"></image>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{!materialSections.length}}" class="empty-card">该教练暂未公开更多认证材料。</view>
+  </view>
+</view>

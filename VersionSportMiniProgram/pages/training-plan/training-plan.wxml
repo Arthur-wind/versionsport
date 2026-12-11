@@ -1,0 +1,162 @@
+<view class="plan-page">
+  <view class="overview-card">
+    <view class="overview-main">
+      <view class="overview-title">我的计划</view>
+      <view class="overview-desc">安排每天的训练节奏，也可以接收教练下发的专属计划。</view>
+    </view>
+    <view class="overview-stats">
+      <view class="overview-stat">
+        <view class="overview-value">{{overview.template_count}}</view>
+        <view class="overview-label">模板</view>
+      </view>
+      <view class="overview-stat">
+        <view class="overview-value">{{overview.today_pending_count}}</view>
+        <view class="overview-label">今日待完成</view>
+      </view>
+      <view class="overview-stat">
+        <view class="overview-value">{{overview.coach_pending_count}}</view>
+        <view class="overview-label">教练计划</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="tab-bar">
+    <view class="tab-item {{activeTab === 'templates' ? 'tab-item-active' : ''}}" data-tab="templates" bindtap="switchTab">我的模板</view>
+    <view class="tab-item {{activeTab === 'plans' ? 'tab-item-active' : ''}}" data-tab="plans" bindtap="switchTab">我的计划</view>
+    <view class="tab-item {{activeTab === 'favorites' ? 'tab-item-active' : ''}}" data-tab="favorites" bindtap="switchTab">我的收藏</view>
+    <view class="tab-item {{activeTab === 'shared' ? 'tab-item-active' : ''}}" data-tab="shared" bindtap="switchTab">分享计划</view>
+  </view>
+
+  <scroll-view class="plan-scroll" scroll-y="true" show-scrollbar="false">
+    <view wx:if="{{loading}}" class="state-text">{{text.loading}}</view>
+
+    <block wx:elif="{{activeTab === 'templates'}}">
+      <block wx:if="{{templates.length}}">
+        <view class="plan-card template-card" wx:for="{{templates}}" wx:key="id">
+          <view class="plan-card-head">
+            <view>
+              <view class="plan-card-title">{{item.title}}</view>
+              <view class="plan-card-meta">{{item.itemCount}} 个动作 · {{item.totalDurationLabel}}</view>
+            </view>
+            <view class="favorite-mark {{item.isFavorite ? 'favorite-mark-active' : ''}}">{{item.isFavorite ? '已收藏' : '模板'}}</view>
+          </view>
+          <view class="plan-preview-row" wx:if="{{item.previewItems.length}}">
+            <view class="plan-preview-item" wx:for="{{item.previewItems}}" wx:key="exerciseType">
+              <text>{{item.exerciseName}}</text>
+              <text>{{item.setCount}}组 · {{item.durationText}}</text>
+            </view>
+          </view>
+          <view class="plan-note" wx:if="{{item.note}}">{{item.note}}</view>
+          <view class="plan-action-row">
+            <button class="ghost-btn" data-template-id="{{item.id}}" bindtap="toggleFavorite">{{item.isFavorite ? '取消收藏' : '收藏模板'}}</button>
+            <button class="primary-btn" data-template-id="{{item.id}}" bindtap="useTemplate">使用模板</button>
+          </view>
+        </view>
+      </block>
+      <view wx:else class="empty-state">
+        <view class="empty-art"></view>
+        <view class="empty-title">暂无模板</view>
+        <view class="empty-desc">{{text.emptyTemplates}}</view>
+      </view>
+    </block>
+
+    <block wx:elif="{{activeTab === 'plans'}}">
+      <block wx:if="{{plans.length}}">
+        <view class="plan-card" wx:for="{{plans}}" wx:key="id">
+          <view class="plan-card-head">
+            <view>
+              <view class="plan-card-title">{{item.title}}</view>
+              <view class="plan-card-meta">{{item.plan_date}} · {{item.itemCount}} 个动作 · {{item.totalDurationLabel}}</view>
+            </view>
+            <view class="status-pill {{item.statusClass}}">{{item.statusText}}</view>
+          </view>
+          <view class="plan-owner" wx:if="{{item.ownerHint}}">{{item.ownerHint}}</view>
+          <view class="plan-preview-row" wx:if="{{item.previewItems.length}}">
+            <view class="plan-preview-item" wx:for="{{item.previewItems}}" wx:key="exerciseType">
+              <text>{{item.exerciseName}}</text>
+              <text>{{item.setCount}}组 · {{item.durationText}}</text>
+            </view>
+          </view>
+          <view class="plan-note" wx:if="{{item.note}}">{{item.note}}</view>
+          <view class="reward-text" wx:if="{{item.rewardHint}}">{{item.rewardHint}}</view>
+          <view class="plan-action-row">
+            <button class="ghost-btn" data-plan-id="{{item.id}}" bindtap="copyPlan">复制计划</button>
+            <button wx:if="{{item.canComplete}}" class="primary-btn" data-plan-id="{{item.id}}" bindtap="completePlan">完成打卡</button>
+            <button wx:else class="primary-btn primary-btn-disabled" disabled>已完成</button>
+          </view>
+        </view>
+      </block>
+      <view wx:else class="empty-state">
+        <view class="empty-art"></view>
+        <view class="empty-title">暂无计划</view>
+        <view class="empty-desc">{{text.emptyPlans}}</view>
+      </view>
+    </block>
+
+    <block wx:elif="{{activeTab === 'favorites'}}">
+      <block wx:if="{{favoriteTemplates.length}}">
+        <view class="plan-card template-card" wx:for="{{favoriteTemplates}}" wx:key="id">
+          <view class="plan-card-head">
+            <view>
+              <view class="plan-card-title">{{item.title}}</view>
+              <view class="plan-card-meta">{{item.itemCount}} 个动作 · {{item.totalDurationLabel}}</view>
+            </view>
+            <view class="favorite-mark favorite-mark-active">已收藏</view>
+          </view>
+          <view class="plan-preview-row" wx:if="{{item.previewItems.length}}">
+            <view class="plan-preview-item" wx:for="{{item.previewItems}}" wx:key="exerciseType">
+              <text>{{item.exerciseName}}</text>
+              <text>{{item.setCount}}组 · {{item.durationText}}</text>
+            </view>
+          </view>
+          <view class="plan-action-row">
+            <button class="ghost-btn" data-template-id="{{item.id}}" bindtap="toggleFavorite">取消收藏</button>
+            <button class="primary-btn" data-template-id="{{item.id}}" bindtap="useTemplate">使用模板</button>
+          </view>
+        </view>
+      </block>
+      <view wx:else class="empty-state">
+        <view class="empty-art"></view>
+        <view class="empty-title">暂无收藏</view>
+        <view class="empty-desc">{{text.emptyFavorites}}</view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <block wx:if="{{sharedPlans.length}}">
+        <view class="plan-card" wx:for="{{sharedPlans}}" wx:key="id">
+          <view class="plan-card-head">
+            <view>
+              <view class="plan-card-title">{{item.title}}</view>
+              <view class="plan-card-meta">{{item.plan_date}} · {{item.itemCount}} 个动作 · {{item.totalDurationLabel}}</view>
+            </view>
+            <view class="status-pill {{item.statusClass}}">{{item.statusText}}</view>
+          </view>
+          <view class="plan-owner" wx:if="{{item.ownerHint}}">{{item.ownerHint}}</view>
+          <view class="plan-preview-row" wx:if="{{item.previewItems.length}}">
+            <view class="plan-preview-item" wx:for="{{item.previewItems}}" wx:key="exerciseType">
+              <text>{{item.exerciseName}}</text>
+              <text>{{item.setCount}}组 · {{item.durationText}}</text>
+            </view>
+          </view>
+          <view class="reward-text" wx:if="{{item.rewardHint}}">{{item.rewardHint}}</view>
+          <view class="plan-action-row">
+            <button class="ghost-btn" data-plan-id="{{item.id}}" bindtap="copyPlan">复制计划</button>
+            <button wx:if="{{item.canComplete}}" class="primary-btn" data-plan-id="{{item.id}}" bindtap="completePlan">完成打卡</button>
+            <button wx:else class="primary-btn primary-btn-disabled" disabled>已完成</button>
+          </view>
+        </view>
+      </block>
+      <view wx:else class="empty-state">
+        <view class="empty-art"></view>
+        <view class="empty-title">暂无分享计划</view>
+        <view class="empty-desc">{{text.emptyShared}}</view>
+      </view>
+    </block>
+  </scroll-view>
+
+  <view class="footer-bar">
+    <button class="footer-btn" bindtap="handleBottomAction">{{bottomActionText}}</button>
+  </view>
+</view>
+

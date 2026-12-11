@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "\u8fd0\u52a8",
+  "usingComponents": {
+    "root-nav": "/components/root-nav/root-nav"
+  }
+}

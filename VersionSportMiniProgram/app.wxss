@@ -1,0 +1,102 @@
+page {
+  background-color: #F7F3EB;
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgba(232, 89, 12, 0.03) 0%, transparent 50%),
+    radial-gradient(ellipse at 100% 80%, rgba(45, 106, 79, 0.04) 0%, transparent 50%);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+}
+
+.container {
+  padding: 20rpx;
+}
+
+.btn-primary {
+  background: #E8590C;
+  color: white;
+  border-radius: 40rpx;
+  padding: 25rpx 50rpx;
+  border: none;
+  font-size: 32rpx;
+  box-shadow: 0 8rpx 24rpx rgba(232, 89, 12, 0.32);
+}
+
+.btn-secondary {
+  background: #ffffff;
+  color: #E8590C;
+  border: 2rpx solid #E8590C;
+  border-radius: 40rpx;
+  padding: 25rpx 50rpx;
+  font-size: 32rpx;
+}
+
+.card {
+  background: white;
+  border-radius: 20rpx;
+  padding: 30rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 4rpx 20rpx rgba(30, 41, 59, 0.09);
+}
+
+.title {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #1A1A2E;
+  margin-bottom: 20rpx;
+}
+
+.subtitle {
+  font-size: 28rpx;
+  color: #666;
+  margin-bottom: 15rpx;
+}
+
+.score-bar {
+  height: 20rpx;
+  background: #e0e0e0;
+  border-radius: 10rpx;
+  overflow: hidden;
+  margin: 15rpx 0;
+}
+
+.score-fill {
+  height: 100%;
+  border-radius: 10rpx;
+  transition: width 0.3s ease;
+}
+
+.score-excellent {
+  background: linear-gradient(90deg, #4CAF50 0%, #8BC34A 100%);
+}
+
+.score-good {
+  background: linear-gradient(90deg, #FF9800 0%, #FFB74D 100%);
+}
+
+.score-fair {
+  background: linear-gradient(90deg, #FFC107 0%, #FFD54F 100%);
+}
+
+.score-poor {
+  background: linear-gradient(90deg, #F44336 0%, #FF5722 100%);
+}
+
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flex-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.text-center {
+  text-align: center;
+}

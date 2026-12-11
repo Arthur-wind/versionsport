@@ -1,0 +1,147 @@
+<view class="page">
+  <view class="hero">
+    <view class="hero-title">{{text.heroTitle}}</view>
+    <view wx:if="{{text.heroDesc}}" class="hero-desc">{{text.heroDesc}}</view>
+  </view>
+
+  <view class="range-card">
+    <view class="range-tabs">
+      <view
+        wx:for="{{rangeOptions}}"
+        wx:key="id"
+        class="range-tab {{currentRange === item.id ? 'range-tab-active' : ''}}"
+        data-range="{{item.id}}"
+        bindtap="onRangeChange"
+      >{{item.label}}</view>
+    </view>
+  </view>
+
+  <view class="summary-card">
+    <view class="section-header">
+      <view>
+        <view class="section-title">{{currentRangeLabel}}{{text.summarySuffix}}</view>
+        <view wx:if="{{text.heroDesc}}" class="section-subtitle">{{text.heroDesc}}</view>
+      </view>
+    </view>
+
+    <view class="summary-grid">
+      <view class="summary-item">
+        <view class="summary-value">{{summary.count}}</view>
+        <view class="summary-label">{{text.countLabel}}</view>
+      </view>
+      <view class="summary-item">
+        <view class="summary-value">{{summary.durationMinutes}}</view>
+        <view class="summary-label">{{text.durationLabel}}</view>
+      </view>
+      <view class="summary-item">
+        <view class="summary-value">{{summary.avgScore}}</view>
+        <view class="summary-label">{{text.scoreLabel}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="loading-card" wx:if="{{loading}}">{{text.loading}}</view>
+
+  <block wx:else>
+    <view class="section-card">
+      <view class="section-header">
+        <view>
+          <view class="section-title">{{text.sectionTitle}}</view>
+          <view class="section-subtitle">{{text.sectionDesc}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{exerciseStats.length > 0}}">
+        <view class="exercise-card" wx:for="{{exerciseStats}}" wx:key="exerciseType">
+          <view class="exercise-head">
+            <view class="exercise-name">{{item.name}}</view>
+            <view class="exercise-badge">{{item.sessionsText}}</view>
+          </view>
+
+          <view class="metric-block">
+            <view class="metric-head">
+              <view class="metric-label">{{text.metricDuration}}</view>
+              <view class="metric-value">{{item.durationText}}</view>
+            </view>
+            <view class="metric-bar"><view class="metric-fill duration-fill" style="width: {{item.durationWidth}};"></view></view>
+          </view>
+
+          <view class="metric-block">
+            <view class="metric-head">
+              <view class="metric-label">{{text.metricScore}}</view>
+              <view class="metric-value">{{item.scoreText}}</view>
+            </view>
+            <view class="metric-bar"><view class="metric-fill score-fill" style="width: {{item.scoreWidth}};"></view></view>
+          </view>
+        </view>
+      </view>
+
+      <view class="empty-state" wx:else>{{emptyStateText}}</view>
+    </view>
+
+    <view class="section-card" wx:if="{{currentRange !== 'today'}}">
+      <view class="section-header">
+        <view>
+          <view class="section-title">{{text.scoreTrendTitle}}</view>
+          <view class="section-subtitle">{{text.scoreTrendDesc}}</view>
+        </view>
+      </view>
+
+      <view class="trend-grid" wx:if="{{scoreTrend.activeDays > 0}}">
+        <view class="trend-item">
+          <view class="trend-value">{{scoreTrend.latestScore}}</view>
+          <view class="trend-label">{{text.latestScore}}</view>
+        </view>
+        <view class="trend-item">
+          <view class="trend-value {{scoreTrend.changeToneClass}}">{{scoreTrend.changeLabel}}</view>
+          <view class="trend-label">{{text.scoreChange}}</view>
+        </view>
+        <view class="trend-item">
+          <view class="trend-value">{{scoreTrend.highestScore}}</view>
+          <view class="trend-label">{{text.bestScore}}</view>
+        </view>
+      </view>
+      <view class="empty-state" wx:else>{{scoreChartEmptyText}}</view>
+    </view>
+
+    <view class="section-card" wx:if="{{currentRange !== 'today'}}">
+      <view class="section-header">
+        <view>
+          <view class="section-title">{{text.durationChartTitle}}</view>
+          <view class="section-subtitle">{{text.durationChartDesc}}</view>
+        </view>
+      </view>
+
+      <canvas
+        wx:if="{{canDrawDurationChart}}"
+        canvas-id="historyDurationChart"
+        class="chart-canvas"
+        style="width: {{chartWidth}}px; height: {{chartHeight}}px;"
+        width="{{chartWidth}}"
+        height="{{chartHeight}}"
+      ></canvas>
+      <view class="empty-state" wx:else>{{durationChartEmptyText}}</view>
+    </view>
+
+    <view class="section-card" wx:if="{{currentRange !== 'today'}}">
+      <view class="section-header">
+        <view>
+          <view class="section-title">{{text.scoreChartTitle}}</view>
+          <view class="section-subtitle">{{text.scoreChartDesc}}</view>
+        </view>
+      </view>
+
+      <canvas
+        wx:if="{{canDrawScoreChart}}"
+        canvas-id="historyScoreChart"
+        class="chart-canvas"
+        style="width: {{chartWidth}}px; height: {{chartHeight}}px;"
+        width="{{chartWidth}}"
+        height="{{chartHeight}}"
+      ></canvas>
+      <view class="empty-state" wx:else>{{scoreChartEmptyText}}</view>
+    </view>
+  </block>
+</view>
+
+

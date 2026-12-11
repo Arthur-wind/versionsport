@@ -1,0 +1,556 @@
+.coach-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #edf5ff 0%, #f9fbff 100%);
+  padding: 28rpx 24rpx 40rpx;
+  box-sizing: border-box;
+}
+
+.coach-hero,
+.coach-status-card,
+.coach-panel-card,
+.student-summary-card,
+.chat-header-card,
+.chat-composer-card,
+.coach-empty-card {
+  background: #ffffff;
+  border-radius: 28rpx;
+  box-shadow: 0 14rpx 30rpx rgba(59, 105, 176, 0.1);
+}
+
+.coach-hero {
+  padding: 32rpx;
+  background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%);
+  color: #ffffff;
+  display: flex;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.coach-title {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.coach-subtitle {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.coach-plus {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  font-weight: 600;
+}
+
+.coach-empty,
+.coach-empty-card {
+  margin-top: 24rpx;
+  padding: 30rpx;
+  text-align: center;
+  color: #60708a;
+  font-size: 26rpx;
+}
+
+.coach-empty-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #263445;
+}
+
+.coach-empty-text {
+  margin-top: 14rpx;
+  line-height: 1.7;
+}
+
+.coach-status-card,
+.coach-panel-card,
+.student-summary-card,
+.chat-header-card,
+.chat-composer-card {
+  margin-top: 24rpx;
+  padding: 28rpx;
+}
+
+.coach-status-title,
+.panel-title,
+.student-summary-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #24334a;
+}
+
+.coach-status-text {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: #5a6b84;
+}
+
+.coach-card-list {
+  margin-top: 24rpx;
+  display: grid;
+  gap: 18rpx;
+}
+
+.coach-card,
+.student-card {
+  display: flex;
+  gap: 22rpx;
+  padding: 24rpx;
+  border-radius: 26rpx;
+  background: #ffffff;
+  box-shadow: 0 12rpx 26rpx rgba(65, 103, 159, 0.1);
+}
+
+.coach-card-avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: #dbe7f9;
+  flex-shrink: 0;
+}
+
+.coach-card-main {
+  flex: 1;
+}
+
+.coach-card-top,
+.student-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.coach-card-name,
+.student-card-name,
+.chat-target-name {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #22324a;
+}
+
+.coach-card-status {
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.coach-card-status-idle {
+  background: #edf8ef;
+  color: #2e9d55;
+}
+
+.coach-card-status-busy {
+  background: #fff0f0;
+  color: #dd4d4f;
+}
+
+.coach-card-meta,
+.coach-card-skill,
+.student-card-meta,
+.student-card-summary,
+.student-card-time,
+.chat-target-meta,
+.record-meta {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: #63748d;
+}
+
+.coach-card-btn,
+.student-btn,
+.chat-send {
+  margin-top: 18rpx;
+  border: none;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.coach-card-btn,
+.chat-send,
+.student-btn.accept {
+  background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%);
+  color: #ffffff;
+}
+
+.student-btn.reject {
+  background: #eef2f8;
+  color: #5f6d82;
+}
+
+.coach-card-btn::after,
+.student-btn::after,
+.chat-send::after {
+  border: none;
+}
+
+.student-card {
+  margin-top: 18rpx;
+  display: block;
+}
+
+.student-card-actions {
+  margin-top: 16rpx;
+  display: flex;
+  gap: 16rpx;
+}
+
+.student-summary-grid {
+  margin-top: 18rpx;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14rpx;
+}
+
+.student-summary-item {
+  padding: 18rpx;
+  border-radius: 20rpx;
+  background: #f5f8ff;
+  text-align: center;
+}
+
+.student-summary-value {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #E8590C;
+}
+
+.student-summary-label {
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: #63748d;
+}
+
+.record-list {
+  margin-top: 16rpx;
+  display: grid;
+  gap: 12rpx;
+}
+
+.record-item {
+  padding: 18rpx 20rpx;
+  border-radius: 18rpx;
+  background: #f7f9fc;
+}
+
+.record-title {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #24334a;
+}
+
+.chat-wrap {
+  margin-top: 24rpx;
+}
+
+.chat-header-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.chat-back {
+  min-width: 108rpx;
+  height: 56rpx;
+  border-radius: 999rpx;
+  background: #eef3fb;
+  color: #43638f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+}
+
+.chat-list-box {
+  height: 720rpx;
+  margin-top: 20rpx;
+}
+
+.chat-message {
+  max-width: 78%;
+  margin-bottom: 18rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 24rpx;
+  background: #ffffff;
+  box-shadow: 0 10rpx 22rpx rgba(73, 102, 150, 0.08);
+}
+
+.chat-message-self {
+  margin-left: auto;
+  background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%);
+  color: #ffffff;
+}
+
+.chat-message-system {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 100%;
+  background: #f1f5fa;
+  color: #5e6e84;
+  text-align: center;
+}
+
+.chat-text {
+  font-size: 28rpx;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.chat-time {
+  margin-top: 10rpx;
+  font-size: 20rpx;
+  opacity: 0.72;
+}
+
+.chat-image,
+.chat-video {
+  width: 360rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+}
+
+.chat-action-row {
+  margin-top: 20rpx;
+  display: flex;
+  gap: 14rpx;
+}
+
+.chat-tool {
+  padding: 14rpx 20rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  color: #E8590C;
+  font-size: 24rpx;
+  font-weight: 700;
+  box-shadow: 0 10rpx 20rpx rgba(232, 89, 12, 0.12);
+}
+
+.chat-tool-live {
+  background: #fff1f0;
+  color: #d54a4a;
+}
+
+.chat-input {
+  width: 100%;
+  min-height: 110rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 18rpx;
+  background: #f5f8ff;
+  box-sizing: border-box;
+  font-size: 28rpx;
+}
+
+.container {
+  min-height: 100vh;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+}
+
+.result-section {
+  flex: 1;
+  background: linear-gradient(180deg, #1a1a1a 0%, #2d2d2d 100%);
+  padding: 30rpx;
+  color: #ffffff;
+}
+
+.score-display {
+  text-align: center;
+  margin-bottom: 30rpx;
+}
+
+.score-value {
+  font-size: 100rpx;
+  font-weight: bold;
+  background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.2;
+}
+  
+.score-label {
+  font-size: 28rpx;
+  color: #999;
+  margin-top: 10rpx;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16rpx;
+  margin-bottom: 30rpx;
+}
+
+.info-item {
+  padding: 22rpx 18rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1rpx solid rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.info-label {
+  font-size: 22rpx;
+  color: #999;
+  margin-bottom: 12rpx;
+}
+
+.info-value {
+  font-size: 30rpx;
+  font-weight: bold;
+  color: #E8590C;
+}
+  
+.feedback-box {
+  background: rgba(232, 89, 12, 0.1);
+  border-left: 4rpx solid #E8D5C0;
+  border-radius: 10rpx;
+  padding: 20rpx;
+  margin-bottom: 30rpx;
+}
+
+.feedback-label {
+  font-size: 24rpx;
+  color: #E8590C;
+  margin-bottom: 10rpx;
+  font-weight: bold;
+}
+
+.feedback-text {
+  font-size: 28rpx;
+  color: #ffffff;
+  line-height: 1.5;
+}
+
+.score-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.score-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.score-name {
+  font-size: 24rpx;
+  color: #ccc;
+}
+
+.score-bar {
+  height: 20rpx;
+  background: #444;
+  border-radius: 10rpx;
+  overflow: hidden;
+}
+
+.score-fill {
+  height: 100%;
+  border-radius: 10rpx;
+  transition: width 0.3s ease;
+}
+
+.score-fill.score-excellent {
+  background: linear-gradient(90deg, #4caf50 0%, #8bc34a 100%);
+}
+
+.score-fill.score-good {
+  background: linear-gradient(90deg, #ff9800 0%, #ffb74d 100%);
+}
+
+.score-fill.score-fair {
+  background: linear-gradient(90deg, #ffc107 0%, #ffd54f 100%);
+}
+
+.score-fill.score-poor {
+  background: linear-gradient(90deg, #f44336 0%, #ff5722 100%);
+}
+
+.score-number {
+  font-size: 22rpx;
+  color: #999;
+  text-align: right;
+}
+
+.control-section {
+  background: #1a1a1a;
+  padding: 30rpx;
+  border-top: 1rpx solid #333;
+}
+
+.action-controls {
+  display: flex;
+  gap: 20rpx;
+}
+
+.control-btn {
+  flex: 1;
+  padding: 25rpx;
+  border-radius: 40rpx;
+  font-size: 28rpx;
+  border: none;
+  color: #ffffff;
+}
+
+.control-btn.start {
+  background: linear-gradient(135deg, #4caf50 0%, #8bc34a 100%);
+}
+
+.control-btn.reset {
+  background: #333;
+}
+
+.control-btn::after {
+  border: none;
+}
+
+.coach-card-active {
+  margin-top: 18rpx;
+}
+
+.student-summary-embedded {
+  margin-top: 18rpx;
+}
+
+.image-preview {
+  margin-bottom: 30rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: rgba(255,255,255,0.04);
+}
+
+.preview-img {
+  width: 100%;
+  display: block;
+  border-radius: 16rpx;
+}
+
+.frame-strip {
+  margin-bottom: 30rpx;
+  display: flex;
+  gap: 12rpx;
+  overflow-x: auto;
+  padding-bottom: 4rpx;
+}
+
+.frame-thumb {
+  width: 140rpx;
+  height: 100rpx;
+  border-radius: 12rpx;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.06);
+}

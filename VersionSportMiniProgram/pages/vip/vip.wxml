@@ -1,0 +1,44 @@
+<view class="page">
+  <view class="hero-card">
+    <view class="hero-title">{{text.title}}</view>
+    <view wx:if="{{text.desc}}" class="hero-desc">{{text.desc}}</view>
+    <view class="hero-meta-row">
+      <view class="meta-chip">
+        <image class="meta-icon" src="/images/icons/coin.png" mode="aspectFit"></image>
+        <text>{{coinBalance}}</text>
+      </view>
+      <view class="meta-chip meta-chip-cost">{{text.costLabel}} {{vipOpenCost}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading-card">{{text.loading}}</view>
+
+  <view wx:else class="content-wrap">
+    <view class="status-card">
+      <view class="status-row">
+        <view class="status-label">{{text.currentRole}}</view>
+        <view class="status-value">{{roleText}}</view>
+      </view>
+      <view class="status-row">
+        <view class="status-label">{{text.coinLabel}}</view>
+        <view class="status-value status-value-coin">
+          <image class="mini-coin" src="/images/icons/coin.png" mode="aspectFit"></image>
+          <text>{{coinBalance}}</text>
+        </view>
+      </view>
+      <view wx:if="{{statusText}}" class="status-tip">{{statusText}}</view>
+    </view>
+
+    <view class="benefit-card">
+      <view class="benefit-title">{{text.benefitTitle}}</view>
+      <view class="benefit-list">
+        <view class="benefit-item" wx:for="{{benefits}}" wx:key="title">
+          <view class="benefit-item-title">{{item.title}}</view>
+          <view class="benefit-item-desc">{{item.description}}</view>
+        </view>
+      </view>
+    </view>
+
+    <button class="action-btn {{canActivate ? 'action-btn-ready' : 'action-btn-muted'}}" disabled="{{activating || alreadyVip || isCoach || isAdmin || !canActivate}}" loading="{{activating}}" bindtap="handleActivate">{{actionText}}</button>
+  </view>
+</view>

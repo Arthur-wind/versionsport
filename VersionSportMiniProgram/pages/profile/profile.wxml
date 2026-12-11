@@ -1,0 +1,55 @@
+<view class="container">
+  <view class="header">
+    <view class="user-info">
+      <view class="avatar" bindtap="onAvatarTap">
+        <image class="avatar-img" src="{{avatarUrl}}" mode="aspectFill"></image>
+      </view>
+      <view class="user-details" bindtap="openUserEntry">
+        <view class="username">{{userName}}</view>
+        <view wx:if="{{identityBadgeText || showCoinBadge}}" class="identity-row">
+          <view wx:if="{{identityBadgeText}}" class="identity-badge {{identityBadgeClass}}">{{identityBadgeText}}</view>
+          <view wx:if="{{showCoinBadge}}" class="coin-badge">
+            <image class="coin-icon" src="/images/icons/coin.png" mode="aspectFit"></image>
+            <text class="coin-text">{{coinBalance}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="edit-btn" bindtap="onEditProfile"><text>{{editButtonText}}</text></view>
+    </view>
+  </view>
+
+  <view class="stats-section">
+    <view class="stats-title">{{text.statsTitle}}</view>
+    <view class="stats-grid three-cols">
+      <view class="stat-card">
+        <view class="stat-value">{{todayStats.count}}</view>
+        <view class="stat-label">{{text.totalCount}}</view>
+      </view>
+      <view class="stat-card">
+        <view class="stat-value">{{todayStats.duration}}</view>
+        <view class="stat-label stat-label-duration">
+          <view>{{text.totalDurationLine1}}</view>
+          <view>{{text.totalDurationLine2}}</view>
+        </view>
+      </view>
+      <view class="stat-card">
+        <view class="stat-value">{{todayStats.avgScore}}</view>
+        <view class="stat-label">{{text.avgScore}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="menu-section">
+    <view class="menu-item" bindtap="onHistory"><view class="menu-icon"><image class="menu-icon-image" src="/images/icons/history.png" mode="aspectFit"></image></view><view class="menu-text">{{text.history}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+    <view class="menu-item" bindtap="onAchievements"><view class="menu-icon">A</view><view class="menu-text">{{text.achievements}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+    <view class="menu-item" bindtap="onGoals"><view class="menu-icon">C</view><view class="menu-text">{{text.goals}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+    <view class="menu-item" bindtap="onCoachEntry"><view class="menu-icon">S</view><view class="menu-text">{{coachEntryLabel}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+    <view wx:if="{{showCoachApplyEntry}}" class="menu-item" bindtap="onCoachApply"><view class="menu-icon">J</view><view class="menu-text">{{text.applyCoachEntry}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+    <view wx:if="{{showVipEntry}}" class="menu-item" bindtap="onVipEntry"><view class="menu-icon"><image class="menu-icon-image" src="/images/icons/coin.png" mode="aspectFit"></image></view><view class="menu-text">{{text.vipEntry}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+    <view class="menu-item" bindtap="onFeedback"><view class="menu-icon">F</view><view class="menu-text">{{text.feedback}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+  </view>
+
+  <view class="version">{{text.version}}</view>
+  <root-nav current="profile"></root-nav>
+</view>
+

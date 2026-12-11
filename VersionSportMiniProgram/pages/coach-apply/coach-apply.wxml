@@ -1,0 +1,85 @@
+<view class="page">
+  <view class="hero-card">
+    <view class="hero-title">申请成为教练</view>
+    <view class="hero-desc">请按要求提交教练认证资料，完善后即可提交审核。</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading-card">正在加载申请信息...</view>
+
+  <view wx:else class="content-wrap">
+    <view class="profile-card" wx:if="{{currentUser}}">
+      <view class="card-title">基础身体信息</view>
+      <view class="profile-grid">
+        <view class="profile-item"><text class="profile-label">性别</text><text class="profile-value">{{currentUser.gender || '未填写'}}</text></view>
+        <view class="profile-item"><text class="profile-label">年龄</text><text class="profile-value">{{currentUser.age || '--'}} 岁</text></view>
+        <view class="profile-item"><text class="profile-label">身高</text><text class="profile-value">{{currentUser.height_cm || '--'}} cm</text></view>
+        <view class="profile-item"><text class="profile-label">体重</text><text class="profile-value">{{currentUser.weight_kg || '--'}} kg</text></view>
+      </view>
+    </view>
+
+    <view wx:if="{{blocked}}" class="blocked-card">{{blockedMessage}}</view>
+
+    <view wx:else>
+      <view wx:if="{{application}}" class="notice-card">
+        <view class="notice-title">申请进度</view>
+        <view class="notice-text">当前申请状态：{{application.status_text}}</view>
+        <view wx:if="{{application.review_note}}" class="notice-text">审核备注：{{application.review_note}}</view>
+        <view wx:else class="notice-text">你可以继续补充材料，确认后再次提交审核。</view>
+      </view>
+
+      <view class="upload-card">
+        <view class="card-title">申请材料</view>
+
+        <view class="upload-section section-general">
+          <view class="section-header">
+            <view class="section-title-row">
+              <text class="section-title">申请说明</text>
+              <text class="section-tag section-tag-optional">文字材料</text>
+            </view>
+            <view class="section-desc">先补充你的擅长方向、自我介绍和申请备注。</view>
+          </view>
+
+          <view class="field-block">
+            <view class="field-label">擅长领域</view>
+            <textarea class="section-textarea" maxlength="200" placeholder="例如减脂塑形、体态纠正、力量训练" value="{{form.specialties}}" data-field="specialties" bindinput="onInput"></textarea>
+          </view>
+
+          <view class="field-block">
+            <view class="field-label">自我介绍</view>
+            <textarea class="section-textarea" maxlength="500" placeholder="可补充自我介绍、教学理念或职业经历" value="{{form.self_intro}}" data-field="self_intro" bindinput="onInput"></textarea>
+          </view>
+
+          <view class="field-block">
+            <view class="field-label">申请备注</view>
+            <textarea class="section-textarea" maxlength="500" placeholder="可填写方便审核的补充说明" value="{{form.application_note}}" data-field="application_note" bindinput="onInput"></textarea>
+          </view>
+        </view>
+
+        <view class="upload-section" wx:for="{{uploadSections}}" wx:key="field">
+          <view class="section-header">
+            <view class="section-title-row">
+              <text class="section-title">{{item.title}}</text>
+              <text class="section-tag {{item.required ? 'section-tag-required' : 'section-tag-optional'}}">{{item.required ? '必填' : '选填'}}</text>
+            </view>
+            <view class="section-desc">{{item.desc}}</view>
+          </view>
+
+          <view wx:if="{{item.noteField}}" class="field-block">
+            <view class="field-label">{{item.noteLabel}}</view>
+            <textarea class="section-textarea" maxlength="{{item.noteMax}}" placeholder="{{item.notePlaceholder}}" value="{{item.noteValue}}" data-field="{{item.noteField}}" bindinput="onInput"></textarea>
+          </view>
+
+          <view class="media-grid">
+            <view class="media-item" wx:for="{{item.urls}}" wx:key="*this" wx:for-item="mediaUrl" wx:for-index="fileIndex">
+              <image class="media-image" src="{{mediaUrl}}" mode="aspectFill" data-field="{{item.field}}" data-url="{{mediaUrl}}" bindtap="previewSectionImage"></image>
+              <view class="media-remove" data-field="{{item.field}}" data-index="{{fileIndex}}" bindtap="removeSectionImage">删除</view>
+            </view>
+            <view wx:if="{{item.urls.length < item.max}}" class="upload-trigger" data-field="{{item.field}}" data-title="{{item.title}}" data-max="{{item.max}}" bindtap="chooseSectionImages">+ 上传</view>
+          </view>
+        </view>
+      </view>
+
+      <button class="submit-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">提交教练申请</button>
+    </view>
+  </view>
+</view>

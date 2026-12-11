@@ -1,0 +1,154 @@
+<view class="container">
+  <view class="header-bar">
+    <view class="user-avatar" bindtap="onAvatarClick">
+      <image class="avatar-img" src="{{avatarUrl}}" mode="aspectFill"></image>
+    </view>
+    <view class="header-actions">
+      <view class="action-icon" bindtap="onGroupClick">群</view>
+      <view class="action-icon" bindtap="onMusicClick">音</view>
+      <view class="action-icon" bindtap="onSettingsClick">设</view>
+    </view>
+  </view>
+
+  <scroll-view class="exercise-types" scroll-x="true" enable-flex="true" show-scrollbar="false">
+    <view class="exercise-types-inner">
+      <view
+        wx:for="{{exerciseList}}"
+        wx:key="id"
+        class="exercise-type-item {{currentExercise === item.id ? 'active' : ''}}"
+        bindtap="selectExercise"
+        data-type="{{item.id}}"
+      >{{item.name}}</view>
+    </view>
+  </scroll-view>
+
+  <view class="exercise-image-box">
+    <view class="guide-card-header">
+      <view class="guide-card-copy">
+        <view class="guide-card-eyebrow">{{text.guideLabel}}</view>
+        <view class="guide-card-title">{{exerciseGuide.title}}</view>
+        <view class="guide-card-subtitle">{{exerciseGuide.subtitle}}</view>
+      </view>
+      <view class="guide-card-badge">{{exerciseGuide.camera}}</view>
+    </view>
+
+    <view class="exercise-image-shell">
+      <image class="exercise-image" src="{{exerciseImage}}" mode="aspectFit" wx:if="{{exerciseImage}}"></image>
+      <view class="exercise-image-placeholder" wx:else>
+        <image class="placeholder-image" src="/images/icons/guide.png" mode="aspectFit"></image>
+        <text class="placeholder-text">{{text.placeholder}}</text>
+      </view>
+    </view>
+
+    <view class="guide-chip-row">
+      <view class="guide-chip">{{exerciseGuide.framing}}</view>
+      <view class="guide-chip">{{exerciseGuide.focus}}</view>
+    </view>
+
+    <view class="guide-tip-title">{{text.tipTitle}}</view>
+    <view class="guide-tips">
+      <view class="guide-tip" wx:for="{{exerciseGuide.tips}}" wx:key="*this">
+        <view class="guide-tip-dot"></view>
+        <text class="guide-tip-text">{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="plan-spotlight" bindtap="goToTrainingPlans">
+    <view class="plan-spotlight-copy">
+      <view class="plan-spotlight-eyebrow">{{planSummary.title}}</view>
+      <view class="plan-spotlight-title">每日训练安排</view>
+      <view class="plan-spotlight-desc">{{planSummary.description}}</view>
+    </view>
+    <view class="plan-spotlight-side">
+      <view class="plan-badge">{{planSummary.actionText}}</view>
+      <view class="plan-mini-stats">
+        <view class="plan-mini-stat">
+          <view class="plan-mini-value">{{planSummary.todayPendingCount}}</view>
+          <view class="plan-mini-label">今日待完成</view>
+        </view>
+        <view class="plan-mini-stat">
+          <view class="plan-mini-value">{{planSummary.coachPendingCount}}</view>
+          <view class="plan-mini-label">教练布置</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="mode-section">
+    <view class="mode-title">{{text.modeTitle}}</view>
+    <view class="mode-cards">
+      <view class="mode-card" bindtap="onRealtimeMode">
+        <image class="mode-icon" src="/images/icons/video.png" mode="aspectFit"></image>
+        <view class="mode-content">
+          <view class="mode-name">{{text.realtimeName}}</view>
+          <view class="mode-desc">{{text.realtimeDesc}}</view>
+        </view>
+        <view class="mode-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view>
+      </view>
+
+      <view class="mode-card" bindtap="onVideoUploadMode">
+        <image class="mode-icon" src="/images/icons/video_up.png" mode="aspectFit"></image>
+        <view class="mode-content">
+          <view class="mode-name">{{text.videoName}}</view>
+          <view class="mode-desc">{{text.videoDesc}}</view>
+        </view>
+        <view class="mode-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view>
+      </view>
+
+      <view class="mode-card" bindtap="onImageMode">
+        <image class="mode-icon" src="/images/icons/camera.png" mode="aspectFit"></image>
+        <view class="mode-content">
+          <view class="mode-name">{{text.imageName}}</view>
+          <view class="mode-desc">{{text.imageDesc}}</view>
+        </view>
+        <view class="mode-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view>
+      </view>
+    </view>
+  </view>
+
+  <view class="modal" wx:if="{{showUploadModal}}">
+    <view class="modal-content">
+      <view class="modal-header">
+        <view class="modal-title">{{uploadModalTitle}}</view>
+        <view class="modal-close" bindtap="closeUploadModal">关闭</view>
+      </view>
+
+      <view class="modal-body">
+        <view class="upload-area upload-area-empty" bindtap="onUploadTap" wx:if="{{!uploadedFile}}">
+          <view class="upload-icon">+</view>
+          <view class="upload-text">{{text.uploadTap}}</view>
+        </view>
+
+        <view class="upload-area upload-area-filled" wx:else>
+          <view class="file-preview file-preview-video" wx:if="{{uploadType === 'video'}}">
+            <video
+              id="uploadPreviewVideo"
+              class="preview-video"
+              src="{{uploadedFilePath}}"
+              poster="{{uploadedVideoCoverPath}}"
+              controls
+              show-play-btn
+              show-center-play-btn
+              show-fullscreen-btn
+              enable-progress-gesture
+              vslide-gesture
+              object-fit="contain"
+              binderror="onPreviewVideoError"
+            ></video>
+          </view>
+          <view class="file-preview" wx:else>
+            <image class="preview-image" src="{{uploadedFilePath}}" mode="aspectFit"></image>
+          </view>
+          <view class="replace-upload" bindtap="onUploadTap">重新选择</view>
+        </view>
+      </view>
+
+      <view class="modal-footer">
+        <button class="modal-btn secondary" bindtap="closeUploadModal">{{text.cancel}}</button>
+        <button class="modal-btn primary" bindtap="confirmUpload" disabled="{{!uploadedFile}}">{{text.confirm}}</button>
+      </view>
+    </view>
+  </view>
+  <root-nav current="exercise"></root-nav>
+</view>

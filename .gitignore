@@ -1,0 +1,36 @@
+# ---- 环境与密钥 ----
+.env
+.env.*
+!.env.example
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+*.egg-info/
+.pytest_cache/
+
+# ---- IDE / 编辑器 ----
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 运行期产物 ----
+VersionSport/uploads/
+VersionSport/logs/
+*.log
+
+# ---- 微信开发者工具本地配置 ----
+VersionSportMiniProgram/project.private.config.json
+
+# ---- 临时调试文件 ----
+VersionSportMiniProgram/tmp*.json

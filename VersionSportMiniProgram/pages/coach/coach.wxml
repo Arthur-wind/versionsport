@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="hero-card">
+    <view class="hero-tag">COACH</view>
+    <view class="hero-title">你的专属教练</view>
+    <view class="hero-desc">可以问动作标准、训练安排、呼吸节奏和常见错误，当前支持文字问答。</view>
+    <view class="quota-tip {{quotaClass}}">{{quotaText}}</view>
+  </view>
+
+  <scroll-view class="suggestion-row" scroll-x="true" enable-flex="true" show-scrollbar="false">
+    <view class="suggestion-row-inner">
+      <view class="suggestion-chip" wx:for="{{suggestions}}" wx:key="*this" data-question="{{item}}" bindtap="useSuggestion">{{item}}</view>
+    </view>
+  </scroll-view>
+
+  <scroll-view class="chat-list" scroll-y="true" scroll-into-view="{{scrollIntoView}}">
+    <view class="message-card {{item.role}}" wx:for="{{messages}}" wx:key="id" id="{{item.id}}">
+      <view class="message-role">{{item.role === 'assistant' ? '教练' : '你'}}</view>
+      <view class="message-content">{{item.content}}</view>
+
+      <view class="knowledge-list" wx:if="{{item.knowledgeCards && item.knowledgeCards.length}}">
+        <view class="knowledge-card" wx:for="{{item.knowledgeCards}}" wx:for-item="card" wx:key="id">
+          <view class="knowledge-title">{{card.title}}</view>
+          <view class="knowledge-summary">{{card.summary}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="typing-state" wx:if="{{sending}}">教练正在打字...</view>
+  </scroll-view>
+
+  <view class="composer-card">
+    <textarea
+      class="composer-input"
+      maxlength="300"
+      placeholder="例如：如何正确做深蹲？"
+      value="{{inputValue}}"
+      bindinput="onInput"
+      auto-height
+      cursor-spacing="24"
+    ></textarea>
+    <button class="send-button" bindtap="sendCurrentInput" loading="{{sending}}" disabled="{{sending}}">发送</button>
+  </view>
+</view>

@@ -1,0 +1,90 @@
+<view class="page">
+  <view class="hero">
+    <view class="status-bar" style="height: {{statusBarHeight}}px;"></view>
+    <view class="hero-top">
+      <view class="back-btn" bindtap="goBack">{{text.back}}</view>
+    </view>
+    <view class="hero-title">{{text.title}}</view>
+    <view class="hero-desc">{{text.desc}}</view>
+  </view>
+
+  <view class="sheet">
+    <view class="summary-card">
+      <view>
+        <view class="summary-label">{{text.currentLoginType}}</view>
+        <view class="summary-value">{{loginTypeLabel}}</view>
+      </view>
+      <view class="summary-side">
+        <view class="summary-label">{{text.identityLabel}}</view>
+        <view class="summary-value">{{identityLabel}}</view>
+      </view>
+    </view>
+
+    <view class="avatar-panel" bindtap="chooseAvatar">
+      <image class="avatar-image" src="{{avatarPreviewPath}}" mode="aspectFill"></image>
+      <view class="avatar-copy">
+        <view class="avatar-title">{{text.avatarTitle}}</view>
+        <view class="avatar-desc">{{text.avatarDesc}}</view>
+      </view>
+      <view class="avatar-action">{{text.avatarAction}}</view>
+    </view>
+
+    <view class="field-card">
+      <view class="field-label">{{text.usernameLabel}}</view>
+      <input class="field-input" placeholder="{{text.usernamePlaceholder}}" maxlength="30" value="{{username}}" bindinput="onUsernameInput" />
+    </view>
+
+    <view class="field-card">
+      <view class="field-label">{{text.phoneLabel}}</view>
+      <input class="field-input" type="number" placeholder="{{text.phonePlaceholder}}" maxlength="11" value="{{phone}}" bindinput="onPhoneInput" />
+    </view>
+
+    <view class="section-title">{{text.sectionTitle}}</view>
+    <view class="picker-list">
+      <picker class="picker-card picker-card-row" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGenderChange">
+        <view class="picker-row">
+          <view class="picker-label">{{text.genderLabel}}</view>
+          <view class="picker-meta">
+            <view class="picker-value">{{gender}}</view>
+            <view class="picker-arrow">></view>
+          </view>
+        </view>
+      </picker>
+      <picker class="picker-card picker-card-row" mode="selector" range="{{heightOptions}}" value="{{heightIndex}}" bindchange="onHeightChange">
+        <view class="picker-row">
+          <view class="picker-label">{{text.heightLabel}}</view>
+          <view class="picker-meta">
+            <view class="picker-value">{{heightValue}} {{text.cmUnit}}</view>
+            <view class="picker-arrow">></view>
+          </view>
+        </view>
+      </picker>
+      <picker class="picker-card picker-card-row" mode="selector" range="{{weightOptions}}" value="{{weightIndex}}" bindchange="onWeightChange">
+        <view class="picker-row">
+          <view class="picker-label">{{text.weightLabel}}</view>
+          <view class="picker-meta">
+            <view class="picker-value">{{weightValue}} {{text.kgUnit}}</view>
+            <view class="picker-arrow">></view>
+          </view>
+        </view>
+      </picker>
+      <picker class="picker-card picker-card-row" mode="selector" range="{{ageOptions}}" value="{{ageIndex}}" bindchange="onAgeChange">
+        <view class="picker-row">
+          <view class="picker-label">{{text.ageLabel}}</view>
+          <view class="picker-meta">
+            <view class="picker-value">{{ageValue}} {{text.ageUnit}}</view>
+            <view class="picker-arrow">></view>
+          </view>
+        </view>
+      </picker>
+    </view>
+
+    <view wx:if="{{role === 'coach'}}" class="field-card">
+      <view class="field-label">{{text.expertiseLabel}}</view>
+      <textarea class="field-textarea" placeholder="{{text.expertisePlaceholder}}" maxlength="120" value="{{expertise}}" bindinput="onExpertiseInput" auto-height></textarea>
+    </view>
+
+    <button class="submit-btn" loading="{{saving}}" disabled="{{saving || loggingOut}}" bindtap="saveProfile">{{text.submit}}</button>
+    <button class="logout-btn" loading="{{loggingOut}}" disabled="{{saving || loggingOut}}" bindtap="onLogoutTap">{{text.logout}}</button>
+  </view>
+</view>

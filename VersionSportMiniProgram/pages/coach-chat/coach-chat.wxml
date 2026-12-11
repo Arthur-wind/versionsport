@@ -1,0 +1,154 @@
+<view class="chat-page">
+  <view class="chat-header" style="padding-top: {{statusBarHeight}}px;">
+    <view class="chat-nav" style="height: {{navBarHeight}}px;">
+      <view class="nav-side nav-back" bindtap="handleBack">
+        <view class="back-icon"></view>
+      </view>
+      <view class="nav-title">{{pageTitle}}</view>
+      <view class="nav-side nav-menu" bindtap="toggleMorePanel">···</view>
+    </view>
+  </view>
+
+  <scroll-view
+    class="chat-scroll"
+    scroll-y="true"
+    scroll-into-view="{{scrollIntoView}}"
+    enhanced="true"
+    show-scrollbar="false"
+    bindtap="closeMorePanel"
+  >
+    <view class="chat-list">
+      <view wx:if="{{loadingChat && !chatMessages.length}}" class="state-text">{{text.loading}}</view>
+      <view wx:if="{{!loadingChat && !chatMessages.length}}" class="state-text">{{text.empty}}</view>
+
+      <block wx:for="{{chatMessages}}" wx:key="id">
+        <view wx:if="{{item.message_type === 'system'}}" id="{{item.anchorId}}" class="system-row">
+          <view class="system-pill">{{item.content}}</view>
+        </view>
+
+        <view wx:else id="{{item.anchorId}}" class="message-row {{item.is_self ? 'message-row-self' : 'message-row-other'}}">
+          <image
+            class="message-avatar"
+            src="{{item.is_self ? (currentUser.avatarUrl || '/images/icons/default.png') : (chatTarget.avatarUrl || '/images/icons/default.png')}}"
+            mode="aspectFill"
+          ></image>
+
+          <view class="message-body">
+            <view wx:if="{{item.message_type === 'text' || item.message_type === 'live_request'}}" class="message-bubble {{item.is_self ? 'bubble-self' : 'bubble-other'}}">
+              <text class="message-text">{{item.content}}</text>
+            </view>
+
+            <view wx:elif="{{item.message_type === 'image'}}" class="media-bubble {{item.is_self ? 'bubble-self' : 'bubble-other'}}">
+              <image class="message-image" src="{{item.media_url}}" mode="widthFix" data-url="{{item.media_url}}" bindtap="previewChatImage"></image>
+            </view>
+
+            <view wx:elif="{{item.message_type === 'video'}}" class="media-bubble {{item.is_self ? 'bubble-self' : 'bubble-other'}}">
+              <video class="message-video" src="{{item.media_url}}" controls></video>
+            </view>
+
+            <view wx:elif="{{item.message_type === 'audio'}}" class="voice-bubble {{item.is_self ? 'bubble-self' : 'bubble-other'}}" data-id="{{item.id}}" data-url="{{item.media_url}}" bindtap="playAudioMessage">
+              <view class="voice-badge">{{playingAudioId === item.id ? '停止' : '语音'}}</view>
+              <view class="voice-content">
+                <view class="voice-title">{{playingAudioId === item.id ? '正在播放' : '点击播放'}}</view>
+                <view class="voice-duration">{{item.audioMeta.durationLabel}}</view>
+              </view>
+            </view>
+
+            <view wx:elif="{{item.message_type === 'plan'}}" class="plan-bubble {{item.is_self ? 'bubble-self' : 'bubble-other'}}">
+              <view class="plan-card-title">{{item.planMeta.title}}</view>
+              <view class="plan-card-meta">{{item.planMeta.planDate}} · {{item.planMeta.totalDurationLabel}}</view>
+              <view class="plan-card-list" wx:if="{{item.planMeta.previewItems.length}}">
+                <view class="plan-card-list-item" wx:for="{{item.planMeta.previewItems}}" wx:key="exerciseName">
+                  <text>{{item.exerciseName}}</text>
+                  <text>{{item.setCount}}组 · {{item.durationText}}</text>
+                </view>
+              </view>
+              <view class="plan-card-reward" wx:if="{{item.planMeta.rewardCoins > 0}}">完成可得 {{item.planMeta.rewardCoins}} 金币</view>
+              <button class="plan-card-action" bindtap="openPlanCard">查看计划</button>
+            </view>
+
+            <view class="message-time">{{item.timeText}}</view>
+          </view>
+        </view>
+      </block>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{showMorePanel}}" class="more-panel">
+    <view class="more-grid">
+      <view class="more-item" bindtap="chooseChatImage">
+        <view class="more-item-icon">图</view>
+        <view class="more-item-text">图片</view>
+      </view>
+      <view class="more-item" bindtap="chooseChatVideo">
+        <view class="more-item-icon">视</view>
+        <view class="more-item-text">视频</view>
+      </view>
+      <view wx:if="{{coachRole === 'vip'}}" class="more-item more-item-live" bindtap="requestLiveGuide">
+        <view class="more-item-icon">导</view>
+        <view class="more-item-text">实时指导</view>
+      </view>
+      <view wx:if="{{coachRole === 'coach' || coachRole === 'admin'}}" class="more-item more-item-plan" bindtap="createCoachPlan">
+        <view class="more-item-icon">计</view>
+        <view class="more-item-text">训练计划</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="composer">
+    <view class="composer-bar">
+      <view class="circle-action" bindtap="toggleVoiceMode">{{isVoiceMode ? '键盘' : '语音'}}</view>
+
+      <view class="composer-center">
+        <button
+          wx:if="{{isVoiceMode}}"
+          class="hold-voice {{isRecordingVoice ? 'hold-voice-active' : ''}}"
+          bindtouchstart="startVoiceRecord"
+          bindtouchend="stopVoiceRecord"
+          bindtouchcancel="cancelVoiceRecord"
+        >{{isRecordingVoice ? '松开发送' : '按住说话'}}</button>
+
+        <textarea
+          wx:else
+          class="composer-input"
+          maxlength="300"
+          auto-height
+          cursor-spacing="24"
+          placeholder="{{text.inputPlaceholder}}"
+          value="{{chatInput}}"
+          bindinput="onChatInput"
+          confirm-type="send"
+          bindconfirm="sendTextMessage"
+        ></textarea>
+      </view>
+
+      <button wx:if="{{canSendText && !isVoiceMode}}" class="send-btn" bindtap="sendTextMessage" loading="{{sendingChat}}" disabled="{{sendingChat}}">发送</button>
+      <view wx:else class="circle-action circle-action-plus" bindtap="toggleMorePanel">+</view>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{showPlanSelector}}" class="plan-selector-mask" bindtap="closePlanSelector">
+  <view class="plan-selector-sheet" catchtap="noop">
+    <view class="selector-header">
+      <text class="selector-title">{{planSelectorTitle}}</text>
+      <view class="selector-close" bindtap="closePlanSelector">关闭</view>
+    </view>
+    <scroll-view class="selector-scroll" scroll-y="true" show-scrollbar="false">
+      <view wx:if="{{!selectablePlans.length}}" class="selector-empty">暂无可用计划</view>
+      <view class="selector-card" wx:for="{{selectablePlans}}" wx:key="id" bindtap="shareSelectedPlan" data-plan-id="{{item.id}}">
+        <view class="selector-card-head">
+          <text class="selector-card-title">{{item.title}}</text>
+          <text class="selector-card-badge">{{item.sourceLabel}}</text>
+        </view>
+        <view class="selector-card-meta">{{item.itemCount}} 个动作 · {{item.totalDurationLabel}}</view>
+        <view class="selector-preview" wx:if="{{item.previewItems.length}}">
+          <view class="selector-preview-item" wx:for="{{item.previewItems}}" wx:key="exerciseName" wx:for-item="preview">
+            <text>{{preview.exerciseName}}</text>
+            <text>{{preview.setCount}}组</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

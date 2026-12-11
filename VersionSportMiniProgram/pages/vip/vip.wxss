@@ -1,0 +1,167 @@
+page {
+  background: #eef4ff;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 28rpx 24rpx 40rpx;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #eef5ff 0%, #f8fbff 100%);
+}
+
+.hero-card,
+.status-card,
+.benefit-card,
+.loading-card {
+  background: #ffffff;
+  border-radius: 28rpx;
+  box-shadow: 0 16rpx 34rpx rgba(61, 109, 187, 0.1);
+}
+
+.hero-card {
+  padding: 34rpx 32rpx;
+  background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%);
+  color: #ffffff;
+}
+
+.hero-title {
+  font-size: 42rpx;
+  font-weight: 700;
+}
+
+.hero-desc {
+  margin-top: 14rpx;
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.hero-meta-row {
+  margin-top: 24rpx;
+  display: flex;
+  gap: 16rpx;
+  flex-wrap: wrap;
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 12rpx 18rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.meta-chip-cost {
+  background: rgba(255, 244, 213, 0.22);
+}
+
+.meta-icon,
+.mini-coin {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
+}
+
+.loading-card,
+.status-card,
+.benefit-card {
+  margin-top: 24rpx;
+  padding: 28rpx;
+}
+
+.loading-card {
+  text-align: center;
+  color: #5b6b88;
+  font-size: 26rpx;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.status-row + .status-row {
+  margin-top: 18rpx;
+}
+
+.status-label {
+  font-size: 24rpx;
+  color: #6a7b95;
+}
+
+.status-value {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #24344d;
+}
+
+.status-value-coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.status-tip {
+  margin-top: 18rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: #5f6f88;
+}
+
+.benefit-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #22324a;
+}
+
+.benefit-list {
+  margin-top: 18rpx;
+  display: grid;
+  gap: 16rpx;
+}
+
+.benefit-item {
+  padding: 22rpx;
+  border-radius: 22rpx;
+  background: #f5f8ff;
+}
+
+.benefit-item-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #2456a6;
+}
+
+.benefit-item-desc {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  line-height: 1.7;
+  color: #5d6d86;
+}
+
+.action-btn {
+  margin-top: 28rpx;
+  border: none;
+  border-radius: 999rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.action-btn-ready {
+  background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%);
+  color: #ffffff;
+}
+
+.action-btn-muted {
+  background: #e8eef7;
+  color: #7a889f;
+}
+
+.action-btn::after {
+  border: none;
+}

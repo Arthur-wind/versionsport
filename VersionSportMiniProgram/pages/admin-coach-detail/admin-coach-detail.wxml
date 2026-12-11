@@ -1,0 +1,100 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="state-card">正在加载申请详情...</view>
+
+  <view wx:else>
+    <!-- 申请人信息头部 -->
+    <view class="hero-card">
+      <image class="hero-avatar" src="{{applicant.avatarUrl}}" mode="aspectFill"></image>
+      <view class="hero-main">
+        <view class="hero-name-row">
+          <view class="hero-name">{{applicant.username || ('用户' + applicant.id)}}</view>
+          <view class="role-pill">{{applicant.roleText}}</view>
+        </view>
+        <view class="hero-meta">{{applicant.metaLine}}</view>
+        <view class="hero-meta">{{applicant.contactLine}}</view>
+        <view class="badge-row">
+          <view wx:for="{{heroBadges}}" wx:key="text" class="badge badge-{{item.type}}">{{item.text}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 审核状态和操作 -->
+    <view class="panel-card">
+      <view class="panel-title">审核操作</view>
+      <view class="review-status-row">
+        <text class="app-status-tag app-status-{{application.status}}">{{application.status_text}}</text>
+        <text class="review-time">{{application.submitted_at}}</text>
+      </view>
+      <view wx:if="{{application.review_note}}" class="review-note-card">
+        <view class="review-note-label">审核备注</view>
+        <view class="review-note-text">{{application.review_note}}</view>
+      </view>
+      <view wx:if="{{application.reviewed_at}}" class="review-meta">审核人 ID: {{application.reviewed_by}} / 审核时间: {{application.reviewed_at}}</view>
+
+      <view wx:if="{{application.status === 'pending'}}" class="action-row">
+        <button class="action-btn action-btn-approve" bindtap="approveApplication">同意申请</button>
+        <button class="action-btn action-btn-reject" bindtap="rejectApplication">驳回申请</button>
+      </view>
+      <view wx:elif="{{submitting}}" class="state-card">处理中...</view>
+    </view>
+
+    <!-- 基本信息 -->
+    <view class="panel-card">
+      <view class="panel-title">申请信息</view>
+      <view class="info-grid">
+        <view class="info-item">
+          <view class="info-label">擅长方向</view>
+          <view class="info-value">{{basicInfo.specialties || '未填写'}}</view>
+        </view>
+        <view class="info-item">
+          <view class="info-label">申请状态</view>
+          <view class="info-value">{{application.status_text}}</view>
+        </view>
+        <view class="info-item info-item-wide">
+          <view class="info-label">自我介绍</view>
+          <view class="info-value info-value-multiline">{{basicInfo.self_intro || '未填写'}}</view>
+        </view>
+        <view class="info-item info-item-wide">
+          <view class="info-label">申请备注</view>
+          <view class="info-value info-value-multiline">{{basicInfo.application_note || '未填写'}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 申请材料 -->
+    <view class="panel-card" wx:if="{{materialSections.length}}">
+      <view class="panel-title">申请材料</view>
+      <view class="material-wrap">
+        <view wx:for="{{materialSections}}" wx:key="key" wx:for-index="sectionIndex" class="material-section">
+          <view class="material-title">{{item.title}}</view>
+          <view wx:if="{{item.note}}" class="material-note">{{item.note}}</view>
+          <view wx:if="{{item.urls.length}}" class="media-grid">
+            <image
+              wx:for="{{item.urls}}"
+              wx:key="*this"
+              wx:for-index="imageIndex"
+              class="media-image"
+              src="{{item}}"
+              mode="aspectFill"
+              data-section-index="{{sectionIndex}}"
+              data-image-index="{{imageIndex}}"
+              bindtap="previewMaterialImages"
+            ></image>
+          </view>
+          <view wx:else class="empty-text">暂无</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 用户基础信息 -->
+    <view class="panel-card">
+      <view class="panel-title">用户信息</view>
+      <view class="info-grid">
+        <view wx:for="{{userInfoItems}}" wx:key="label" class="info-item">
+          <view class="info-label">{{item.label}}</view>
+          <view class="info-value">{{item.value}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

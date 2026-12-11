@@ -1,0 +1,110 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="state-card">正在加载用户详情...</view>
+
+  <view wx:else>
+    <view class="hero-card">
+      <image class="hero-avatar" src="{{user.avatarUrl}}" mode="aspectFill"></image>
+      <view class="hero-main">
+        <view class="hero-name-row">
+          <view class="hero-name">{{user.username || ('用户' + user.id)}}</view>
+          <view class="role-pill role-{{user.role}}">{{user.roleText}}</view>
+        </view>
+        <view class="hero-meta">{{user.metaLine}}</view>
+        <view class="hero-meta">{{user.contactLine}}</view>
+        <view class="badge-row">
+          <view wx:for="{{heroBadges}}" wx:key="text" class="badge badge-{{item.type}}">{{item.text}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="panel-card">
+      <view class="panel-title">基础信息</view>
+      <view class="info-grid">
+        <view wx:for="{{detailItems}}" wx:key="label" class="info-item">
+          <view class="info-label">{{item.label}}</view>
+          <view class="info-value">{{item.value}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="panel-card">
+      <view class="panel-title">运动概览</view>
+      <view class="summary-grid">
+        <view wx:for="{{summaryCards}}" wx:key="title" class="summary-card">
+          <view class="summary-title">{{item.title}}</view>
+          <view class="summary-value">{{item.countText}}</view>
+          <view class="summary-meta">训练次数</view>
+          <view class="summary-sub">{{item.durationText}} / {{item.scoreText}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="panel-card" wx:if="{{weekStats.length}}">
+      <view class="panel-title">近7天训练项目</view>
+      <view wx:for="{{weekStats}}" wx:key="exercise_type" class="stat-row">
+        <view>
+          <view class="stat-name">{{item.name}}</view>
+          <view class="stat-meta">{{item.sessionsText}} / {{item.durationText}}</view>
+        </view>
+        <view class="stat-score">{{item.scoreText}}</view>
+      </view>
+    </view>
+
+    <view class="panel-card" wx:if="{{monthStats.length}}">
+      <view class="panel-title">近30天训练项目</view>
+      <view wx:for="{{monthStats}}" wx:key="exercise_type" class="stat-row">
+        <view>
+          <view class="stat-name">{{item.name}}</view>
+          <view class="stat-meta">{{item.sessionsText}} / {{item.durationText}}</view>
+        </view>
+        <view class="stat-score">{{item.scoreText}}</view>
+      </view>
+    </view>
+
+    <view class="panel-card" wx:if="{{coachApplication}}">
+      <view class="panel-title">教练申请资料</view>
+      <view class="info-grid">
+        <view wx:for="{{applicationFacts}}" wx:key="label" class="info-item">
+          <view class="info-label">{{item.label}}</view>
+          <view class="info-value info-value-multiline">{{item.value}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{materialSections.length}}" class="material-wrap">
+        <view wx:for="{{materialSections}}" wx:key="key" wx:for-index="sectionIndex" class="material-section">
+          <view class="material-title">{{item.title}}</view>
+          <view wx:if="{{item.note}}" class="material-note">{{item.note}}</view>
+          <view wx:if="{{item.urls.length}}" class="media-grid">
+            <image
+              wx:for="{{item.urls}}"
+              wx:key="*this"
+              wx:for-index="imageIndex"
+              class="media-image"
+              src="{{item}}"
+              mode="aspectFill"
+              data-section-index="{{sectionIndex}}"
+              data-image-index="{{imageIndex}}"
+              bindtap="previewMaterialImages"
+            ></image>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="panel-card">
+      <view class="panel-title">最近运动记录</view>
+      <view wx:if="{{!recentRecords.length}}" class="empty-text">该用户暂时还没有运动记录。</view>
+      <view wx:for="{{recentRecords}}" wx:key="id" class="record-card">
+        <view class="record-top">
+          <view>
+            <view class="record-name">{{item.name}}</view>
+            <view class="record-time">{{item.created_at}}</view>
+          </view>
+          <view class="record-score">{{item.scoreText}}</view>
+        </view>
+        <view class="record-meta">{{item.countText}} / {{item.durationText}}</view>
+        <view wx:if="{{item.feedbackText}}" class="record-feedback">{{item.feedbackText}}</view>
+      </view>
+    </view>
+  </view>
+</view>

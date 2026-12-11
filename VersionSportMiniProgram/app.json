@@ -1,0 +1,34 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/coach/coach",
+    "pages/history/history",
+    "pages/exercise/exercise",
+    "pages/training-plan/training-plan",
+    "pages/training-plan-editor/training-plan-editor",
+    "pages/analysis/analysis",
+    "pages/coach-chat/coach-chat",
+    "pages/login/login",
+    "pages/auth/auth",
+    "pages/profile-edit/profile-edit",
+    "pages/profile/profile",
+    "pages/vip/vip",
+    "pages/coach-apply/coach-apply",
+    "pages/coach-detail/coach-detail",
+    "pages/admin/admin",
+    "pages/admin-users/admin-users",
+    "pages/admin-user-detail/admin-user-detail",
+    "pages/admin-coach-detail/admin-coach-detail",
+    "pages/realtime/realtime",
+    "pages/checkin-calendar/checkin-calendar"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#1E293B",
+    "navigationBarTitleText": "VersionSport",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F7F3EB"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

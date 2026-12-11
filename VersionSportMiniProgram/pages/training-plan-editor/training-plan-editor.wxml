@@ -1,0 +1,120 @@
+<view class="editor-page">
+  <view class="editor-topbar">
+    <view class="tip-row">
+      <view class="tip-copy">
+        <text class="tip-icon">i</text>
+        <text>{{headerTip}}</text>
+      </view>
+      <view class="batch-link" bindtap="openBatchTemplate">{{ui.batchLink}}</view>
+    </view>
+
+    <view class="meta-card">
+      <input class="title-input" placeholder="{{ui.titlePlaceholder}}" value="{{title}}" bindinput="onTitleInput" />
+      <textarea class="note-input" maxlength="120" auto-height placeholder="{{ui.notePlaceholder}}" value="{{note}}" bindinput="onNoteInput"></textarea>
+      <picker mode="date" value="{{planDate}}" bindchange="onPlanDateChange">
+        <view class="date-pill">{{ui.planDatePrefix}} {{planDate}}</view>
+      </picker>
+    </view>
+  </view>
+
+  <scroll-view class="editor-scroll" scroll-y="true" show-scrollbar="false">
+    <view class="action-card" wx:for="{{items}}" wx:key="id" wx:for-index="itemIndex">
+      <view wx:if="{{item.exercise_type}}" class="selected-layout">
+        <view class="selected-top">
+          <image wx:if="{{item.image}}" class="action-thumb" src="{{item.image}}" mode="aspectFit"></image>
+          <view wx:else class="action-thumb action-thumb-empty">{{ui.actionFallback}}</view>
+
+          <view class="action-copy">
+            <view class="action-selected">{{item.exercise_name}}</view>
+            <view class="action-meta">
+              <text>{{item.setCountText}}</text>
+              <text class="meta-sep">|</text>
+              <text>{{item.totalDurationText}}</text>
+            </view>
+          </view>
+
+          <view class="more-btn" data-index="{{itemIndex}}" bindtap="openItemMenu">...</view>
+        </view>
+
+        <view class="selected-toolbar">
+          <button class="select-btn select-btn-wide" data-index="{{itemIndex}}" bindtap="openExerciseSheet">{{ui.replaceAction}}</button>
+        </view>
+      </view>
+
+      <view wx:else class="empty-layout">
+        <view class="empty-search-row">
+          <input
+            class="action-search"
+            placeholder="{{ui.searchPlaceholder}}"
+            value="{{item.keyword}}"
+            data-index="{{itemIndex}}"
+            bindinput="onKeywordInput"
+          />
+          <button class="select-btn" data-index="{{itemIndex}}" bindtap="openExerciseSheet">{{ui.chooseAction}}</button>
+          <view class="more-btn" data-index="{{itemIndex}}" bindtap="openItemMenu">...</view>
+        </view>
+        <view class="action-empty-hint">{{ui.emptyHint}}</view>
+      </view>
+
+      <view wx:if="{{item.exercise_type}}" class="set-list">
+        <view class="set-row" wx:for="{{item.sets}}" wx:key="id" wx:for-item="planSet" wx:for-index="setIndex">
+          <view class="set-info">
+            <view class="set-badge">{{ui.setPrefix}}{{setIndex + 1}}{{ui.setSuffix}}</view>
+            <view class="set-label">{{ui.setLabel}}</view>
+          </view>
+          <view class="time-box" data-item-index="{{itemIndex}}" data-set-index="{{setIndex}}" bindtap="openDurationPicker">{{planSet.durationText}}</view>
+          <view class="set-unit">{{ui.timeUnit}}</view>
+          <view class="remove-set" data-item-index="{{itemIndex}}" data-set-index="{{setIndex}}" bindtap="removeSet">-</view>
+        </view>
+
+        <view class="add-set" data-index="{{itemIndex}}" bindtap="addSet">{{ui.addSet}}</view>
+      </view>
+    </view>
+
+    <view class="add-action-row" bindtap="addAction">{{ui.addAction}}</view>
+    <view class="footer-hint">{{footerHint}}</view>
+  </scroll-view>
+
+  <view class="footer-actions">
+    <button class="footer-btn footer-btn-secondary" bindtap="handleSecondaryAction" loading="{{submitting}}" disabled="{{submitting}}">{{secondaryActionText}}</button>
+    <button class="footer-btn footer-btn-primary" bindtap="handlePrimaryAction" loading="{{submitting}}" disabled="{{submitting}}">{{primaryActionText}}</button>
+  </view>
+
+  <view wx:if="{{showExerciseSheet}}" class="mask" bindtap="closeExerciseSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">{{ui.sheetTitle}}</view>
+      <view class="exercise-grid">
+        <view class="exercise-option" wx:for="{{pickerExercises}}" wx:key="id" data-type="{{item.id}}" bindtap="chooseExercise">
+          <image class="exercise-option-image" src="{{item.image}}" mode="aspectFit"></image>
+          <view class="exercise-option-name">{{item.name}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showDurationSheet}}" class="mask">
+    <view class="sheet duration-sheet" catchtap="noop">
+      <picker-view indicator-class="picker-indicator" value="{{timePickerValue}}" class="picker-view" bindchange="onTimePickerChange">
+        <picker-view-column>
+          <view class="picker-item" wx:for="{{pickerHours}}" wx:key="*this">{{item}}</view>
+        </picker-view-column>
+        <picker-view-column>
+          <view class="picker-item" wx:for="{{pickerMinutes}}" wx:key="*this">{{item}}</view>
+        </picker-view-column>
+        <picker-view-column>
+          <view class="picker-item" wx:for="{{pickerSeconds}}" wx:key="*this">{{item}}</view>
+        </picker-view-column>
+      </picker-view>
+      <view class="duration-actions">
+        <button class="footer-btn footer-btn-secondary" bindtap="closeDurationPicker">{{ui.cancel}}</button>
+        <button class="footer-btn footer-btn-primary" bindtap="confirmDurationPicker">{{ui.confirm}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showItemMenu}}" class="mask" bindtap="closeItemMenu">
+    <view class="menu-card" catchtap="noop">
+      <view class="menu-item menu-item-danger" bindtap="deleteAction">{{ui.deleteAction}}</view>
+    </view>
+  </view>
+</view>

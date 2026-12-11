@@ -1,0 +1,9 @@
+{
+    "desc":  "更多信息请参考微信小程序 sitemap 规范文档：https://developers.weixin.qq.com/miniprogram/dev/framework/sitemap.html",
+    "rules":  [
+                  {
+                      "action":  "allow",
+                      "page":  "*"
+                  }
+              ]
+}

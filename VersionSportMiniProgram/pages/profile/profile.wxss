@@ -1,0 +1,36 @@
+.container { min-height: 100vh; background: #f5f5f5; padding: 24rpx 0 148rpx; box-sizing: border-box; }
+.header { background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%); margin: 0 24rpx; padding: 60rpx 40rpx 92rpx; border-radius: 32rpx; box-shadow: 0 20rpx 40rpx rgba(232, 89, 12, 0.18); overflow: hidden; }
+.user-info { display: flex; align-items: center; }
+.avatar { width: 120rpx; height: 120rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.2); overflow: hidden; margin-right: 30rpx; }
+.avatar-img { width: 100%; height: 100%; }
+.user-details { flex: 1; }
+.username { font-size: 36rpx; font-weight: bold; color: white; }
+.identity-row { margin-top: 10rpx; display: flex; align-items: center; gap: 14rpx; }
+.identity-badge { display: inline-flex; align-items: center; justify-content: center; min-height: 34rpx; padding: 0 14rpx; border-radius: 999rpx; font-size: 20rpx; font-weight: 700; }
+.identity-badge-normal { background: rgba(255, 255, 255, 0.24); color: #e3e7ef; }
+.identity-badge-vip { background: rgba(255, 255, 255, 0.16); color: #ff5f6d; }
+.identity-badge-coach { background: rgba(255, 255, 255, 0.18); color: #ffe7a2; }
+.identity-badge-admin { background: rgba(255, 255, 255, 0.18); color: #fff3ab; }
+.coin-badge { display: inline-flex; align-items: center; gap: 8rpx; padding: 6rpx 16rpx; border-radius: 999rpx; background: rgba(255, 255, 255, 0.18); color: #ffffff; font-size: 22rpx; font-weight: 700; }
+.coin-icon { width: 24rpx; height: 24rpx; display: block; }
+.coin-text { line-height: 1; }
+.edit-btn { padding: 15rpx 30rpx; background: rgba(255, 255, 255, 0.2); border-radius: 40rpx; color: white; font-size: 24rpx; }
+.stats-section { background: white; margin: -56rpx 48rpx 30rpx; border-radius: 24rpx; padding: 30rpx; box-shadow: 0 10rpx 28rpx rgba(0, 0, 0, 0.08); }
+.stats-title { font-size: 32rpx; font-weight: bold; color: #333; margin-bottom: 25rpx; }
+.stats-grid { display: grid; gap: 20rpx; }
+.stats-grid.three-cols { grid-template-columns: repeat(3, 1fr); }
+.stat-card { background: #f8f9ff; border-radius: 15rpx; padding: 25rpx 18rpx; text-align: center; }
+.stat-value { font-size: 40rpx; font-weight: bold; color: #E8590C; margin-bottom: 8rpx; }
+.stat-label { font-size: 22rpx; color: #666; line-height: 1.45; }
+.stat-label-duration { display: flex; flex-direction: column; align-items: center; }
+.menu-section { background: white; margin: 0 24rpx; border-radius: 24rpx; overflow: hidden; }
+.menu-item { display: flex; align-items: center; padding: 35rpx 30rpx; border-bottom: 1rpx solid #f0f0f0; }
+.menu-item:last-child { border-bottom: none; }
+.menu-icon { width: 48rpx; height: 48rpx; margin-right: 20rpx; display: flex; align-items: center; justify-content: center; font-size: 40rpx; font-weight: 600; color: #E8590C; }
+.menu-icon-image { width: 40rpx; height: 40rpx; display: block; }
+.menu-text { flex: 1; font-size: 30rpx; color: #333; }
+.menu-arrow { width: 32rpx; height: 32rpx; display: flex; align-items: center; justify-content: center; }
+.version { text-align: center; padding: 40rpx; color: #999; font-size: 24rpx; }
+.arrow-icon { width: 22rpx; height: 22rpx; opacity: 0.75; }
+
+

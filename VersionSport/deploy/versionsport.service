@@ -1,0 +1,21 @@
+﻿[Unit]
+Description=VersionSport FastAPI service
+After=network.target
+
+[Service]
+Type=simple
+User=versionsport
+Group=www-data
+PermissionsStartOnly=true
+WorkingDirectory=/opt/versionsport/app/VersionSport
+EnvironmentFile=/opt/versionsport/app/VersionSport/.env
+UMask=0002
+ExecStartPre=/usr/bin/install -d -o versionsport -g www-data -m 775 /opt/versionsport/app/VersionSport/uploads
+ExecStartPre=/usr/bin/install -d -o versionsport -g www-data -m 775 /opt/versionsport/app/VersionSport/uploads/avatars
+ExecStart=/opt/versionsport/app/VersionSport/.venv/bin/python -m uvicorn api_server:app --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips=*
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

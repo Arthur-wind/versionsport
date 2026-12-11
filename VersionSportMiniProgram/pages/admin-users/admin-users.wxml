@@ -1,0 +1,70 @@
+<view class="page">
+  <view class="hero-card">
+    <view class="hero-title">用户管理</view>
+    <view class="hero-desc">搜索用户、查看完整资料与运动记录，并在这里快速调整用户身份。</view>
+  </view>
+
+  <view class="search-shell">
+    <view class="lens-icon">
+      <view class="lens-circle"></view>
+      <view class="lens-handle"></view>
+    </view>
+    <input
+      class="search-input"
+      placeholder="搜索用户名、手机号或邮箱"
+      confirm-type="search"
+      value="{{keyword}}"
+      bindinput="onKeywordInput"
+      bindconfirm="submitSearch"
+    />
+    <view wx:if="{{keyword}}" class="search-chip" bindtap="clearSearch">清空</view>
+    <view class="search-chip search-chip-primary" bindtap="submitSearch">搜索</view>
+  </view>
+
+  <view class="filter-row">
+    <view
+      wx:for="{{roleOptions}}"
+      wx:key="value"
+      class="filter-chip {{roleFilter === item.value ? 'filter-chip-active' : ''}}"
+      data-role="{{item.value}}"
+      bindtap="onRoleFilterTap"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state-card">正在加载用户列表...</view>
+  <view wx:elif="{{!users.length}}" class="state-card">没有找到符合条件的用户。</view>
+
+  <view wx:else class="user-list">
+    <view
+      wx:for="{{users}}"
+      wx:key="id"
+      class="user-card"
+      data-user-id="{{item.id}}"
+      bindtap="openUserDetail"
+    >
+      <button
+        wx:if="{{item.canEditRole}}"
+        class="card-role-btn"
+        data-user-id="{{item.id}}"
+        catchtap="onChangeRoleTap"
+      >修改身份</button>
+
+      <image class="user-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+
+      <view class="user-main">
+        <view class="name-row">
+          <view class="user-name">{{item.username || ('用户' + item.id)}}</view>
+          <view class="role-pill role-{{item.role}}">{{item.roleText}}</view>
+        </view>
+
+        <view class="user-meta">{{item.metaLine}}</view>
+        <view class="user-meta">{{item.contactLine}}</view>
+        <view wx:if="{{item.updatedText}}" class="user-meta">最近更新：{{item.updatedText}}</view>
+
+        <view class="badge-row">
+          <view wx:for="{{item.badges}}" wx:key="text" class="badge badge-{{item.type}}">{{item.text}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

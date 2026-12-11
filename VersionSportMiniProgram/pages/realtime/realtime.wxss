@@ -1,0 +1,272 @@
+.container {
+  min-height: 100vh;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+}
+
+.camera-section {
+  width: 100%;
+  height: 60vh;
+  position: relative;
+}
+
+.camera {
+  width: 100%;
+  height: 100%;
+}
+
+.camera-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.overlay-guide {
+  text-align: center;
+  color: white;
+}
+
+.guide-text {
+  font-size: 28rpx;
+  margin-bottom: 40rpx;
+  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.5);
+}
+
+.guide-frame {
+  width: 400rpx;
+  height: 600rpx;
+  border: 4rpx dashed rgba(255, 255, 255, 0.6);
+  border-radius: 20rpx;
+  box-shadow: 0 0 40rpx rgba(232, 89, 12, 0.3);
+}
+
+.result-section {
+  flex: 1;
+  background: linear-gradient(180deg, #1a1a1a 0%, #2d2d2d 100%);
+  padding: 30rpx;
+  color: white;
+}
+
+.score-display {
+  text-align: center;
+  margin-bottom: 30rpx;
+}
+
+.score-value {
+  font-size: 100rpx;
+  font-weight: bold;
+  background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.2;
+}
+
+.score-label {
+  font-size: 28rpx;
+  color: #999;
+  margin-top: 10rpx;
+}
+
+.live-status {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 24rpx;
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
+  color: #c7d0de;
+  font-size: 22rpx;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.live-status.live-on {
+  color: #d9f7e5;
+  background: rgba(52, 199, 89, 0.14);
+  border-color: rgba(52, 199, 89, 0.3);
+}
+
+.live-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #8c98a8;
+  flex-shrink: 0;
+}
+
+.live-on .live-dot {
+  background: #34c759;
+  box-shadow: 0 0 16rpx rgba(52, 199, 89, 0.55);
+}
+
+.live-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16rpx;
+  margin-bottom: 30rpx;
+}
+
+.info-item {
+  padding: 22rpx 18rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1rpx solid rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.info-label {
+  font-size: 22rpx;
+  color: #999;
+  margin-bottom: 12rpx;
+}
+
+.info-value {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #E8590C;
+}
+
+.feedback-box {
+  background: rgba(232, 89, 12, 0.1);
+  border-left: 4rpx solid #E8D5C0;
+  border-radius: 10rpx;
+  padding: 20rpx;
+  margin-bottom: 30rpx;
+}
+
+.feedback-label {
+  font-size: 24rpx;
+  color: #E8590C;
+  margin-bottom: 10rpx;
+  font-weight: bold;
+}
+
+.feedback-text {
+  font-size: 28rpx;
+  color: white;
+  line-height: 1.5;
+}
+
+.score-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.score-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.score-name {
+  font-size: 24rpx;
+  color: #ccc;
+}
+
+.score-bar {
+  height: 20rpx;
+  background: #444;
+  border-radius: 10rpx;
+  overflow: hidden;
+}
+
+.score-fill {
+  height: 100%;
+  border-radius: 10rpx;
+  transition: width 0.3s ease;
+}
+
+.score-fill.score-excellent {
+  background: linear-gradient(90deg, #4CAF50 0%, #8BC34A 100%);
+}
+
+.score-fill.score-good {
+  background: linear-gradient(90deg, #FF9800 0%, #FFB74D 100%);
+}
+
+.score-fill.score-fair {
+  background: linear-gradient(90deg, #FFC107 0%, #FFD54F 100%);
+}
+
+.score-fill.score-poor {
+  background: linear-gradient(90deg, #F44336 0%, #FF5722 100%);
+}
+
+.score-number {
+  font-size: 22rpx;
+  color: #999;
+  text-align: right;
+}
+
+.control-section {
+  background: #1a1a1a;
+  padding: 30rpx;
+  border-top: 1rpx solid #333;
+}
+
+.camera-controls {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+
+.control-btn {
+  padding: 25rpx 50rpx;
+  border-radius: 40rpx;
+  font-size: 28rpx;
+  border: none;
+  color: white;
+  transition: all 0.3s;
+}
+
+.control-btn[disabled] {
+  opacity: 0.6;
+}
+
+.control-btn.camera-btn {
+  background: #333;
+  color: #999;
+}
+
+.action-controls {
+  display: flex;
+  gap: 20rpx;
+  justify-content: center;
+}
+
+.control-btn.start {
+  background: linear-gradient(135deg, #4CAF50 0%, #8BC34A 100%);
+  flex: 1;
+}
+
+.control-btn.stop {
+  background: linear-gradient(135deg, #F44336 0%, #FF5722 100%);
+  flex: 1;
+}
+
+.control-btn.reset {
+  background: #333;
+  flex: 1;
+}
+
+.control-btn:active {
+  transform: scale(0.95);
+}

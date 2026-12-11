@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VersionSport Admin Console</title>
+  <style>
+    :root {
+      --bg: #f3efe7;
+      --panel: rgba(255,255,255,0.78);
+      --panel-solid: #ffffff;
+      --ink: #182128;
+      --muted: #5f6d77;
+      --line: rgba(24, 33, 40, 0.12);
+      --accent: #157f76;
+      --accent-strong: #0f5f59;
+      --accent-soft: rgba(21,127,118,0.12);
+      --warning: #c76b2d;
+      --danger: #b33f3f;
+      --shadow: 0 24px 60px rgba(24, 33, 40, 0.12);
+      --radius-xl: 28px;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Segoe UI Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(21,127,118,0.18), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(199,107,45,0.18), transparent 28%),
+        linear-gradient(135deg, #f6f0e7 0%, #f1f5f3 52%, #eef2f4 100%);
+      color: var(--ink);
+    }
+
+    .hidden { display: none !important; }
+    .screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .login-card {
+      width: min(460px, 100%);
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.55);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow);
+      padding: 36px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+      font-weight: 700;
+    }
+
+    h1, h2, h3, h4, p { margin: 0; }
+    h1 { font-size: 34px; line-height: 1.05; margin-bottom: 10px; }
+    .lead { color: var(--muted); line-height: 1.7; margin-bottom: 26px; }
+    .hint { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+    form { display: grid; gap: 14px; }
+    label { display: grid; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    input, select, textarea, button {
+      font: inherit;
+    }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.92);
+      padding: 13px 14px;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    textarea { min-height: 130px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      border-color: rgba(21,127,118,0.55);
+      box-shadow: 0 0 0 4px rgba(21,127,118,0.12);
+    }
+
+    button {
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .primary-btn {
+      padding: 14px 18px;
+      background: linear-gradient(135deg, var(--accent), #1c9d92);
+      color: #fff;
+      font-weight: 700;
+      box-shadow: 0 16px 36px rgba(21,127,118,0.24);
+    }
+    .secondary-btn {
+      padding: 12px 14px;
+      background: rgba(24,33,40,0.06);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .danger-btn {
+      padding: 10px 12px;
+      background: rgba(179,63,63,0.12);
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+    }
+    .sidebar {
+      padding: 26px 20px;
+      border-right: 1px solid rgba(24,33,40,0.08);
+      background: rgba(255,255,255,0.46);
+      backdrop-filter: blur(18px);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .brand-card {
+      background: linear-gradient(140deg, rgba(21,127,118,0.18), rgba(255,255,255,0.85));
+      border: 1px solid rgba(255,255,255,0.5);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+    }
+    .brand-card h2 { font-size: 24px; margin-bottom: 8px; }
+    .brand-card p { color: var(--muted); line-height: 1.6; font-size: 14px; }
+    .nav-list { display: grid; gap: 10px; }
+    .nav-btn {
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--ink);
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .nav-btn.active {
+      background: #fff;
+      border-color: rgba(21,127,118,0.16);
+      box-shadow: 0 18px 36px rgba(24,33,40,0.08);
+    }
+    .sidebar-footer { margin-top: auto; display: grid; gap: 10px; }
+
+    .main {
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.52);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .topbar p { color: var(--muted); line-height: 1.7; margin-top: 8px; }
+    .topbar-meta {
+      text-align: right;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: grid; gap: 20px; }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+    .card, .table-card, .form-card {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.52);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+    }
+    .card { padding: 22px; }
+    .stat-label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-value { font-size: 34px; font-weight: 800; margin-top: 12px; }
+    .stat-note { margin-top: 10px; color: var(--muted); font-size: 13px; }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.9fr);
+      gap: 20px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 22px 22px 0;
+    }
+    .panel-head p { color: var(--muted); font-size: 14px; margin-top: 6px; }
+    .panel-body { padding: 20px 22px 22px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toolbar .search-box {
+      width: min(360px, 100%);
+    }
+
+    .management-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.9fr);
+      gap: 20px;
+    }
+    .table-wrap { overflow: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+    }
+    th, td {
+      padding: 14px 12px;
+      border-bottom: 1px solid rgba(24,33,40,0.08);
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .mini-stack { display: grid; gap: 4px; }
+    .mini-note { color: var(--muted); font-size: 12px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ghost-btn {
+      padding: 9px 11px;
+      background: rgba(24,33,40,0.06);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 14px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .form-grid .full-span { grid-column: 1 / -1; }
+    .form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+
+    .list-stack { display: grid; gap: 12px; }
+    .list-item {
+      display: grid;
+      gap: 5px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.75);
+      border: 1px solid rgba(24,33,40,0.06);
+    }
+    .metric-bar {
+      margin-top: 8px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(24,33,40,0.08);
+      overflow: hidden;
+    }
+    .metric-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), #1fb0a4);
+    }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      background: rgba(24,33,40,0.9);
+      color: #fff;
+      padding: 14px 16px;
+      border-radius: 14px;
+      box-shadow: 0 18px 36px rgba(24,33,40,0.26);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: min(420px, calc(100vw - 44px));
+      line-height: 1.5;
+      z-index: 20;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1080px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid rgba(24,33,40,0.08); }
+      .split-grid, .management-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .main { padding: 18px; }
+      .topbar { flex-direction: column; }
+      .form-grid { grid-template-columns: 1fr; }
+      .panel-head, .panel-body { padding-left: 18px; padding-right: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen" id="loginView">
+    <div class="login-card">
+      <div class="eyebrow">VersionSport Admin</div>
+      <h1>Admin Console</h1>
+      <p class="lead">Sign in with the dedicated admin account to manage users, standard action templates, and system metrics.</p>
+      <form id="loginForm">
+        <label>
+          Admin Username
+          <input id="loginUsername" type="text" placeholder="admin" value="admin" autocomplete="username" />
+        </label>
+        <label>
+          Password
+          <input id="loginPassword" type="password" placeholder="Enter admin password" autocomplete="current-password" />
+        </label>
+        <button class="primary-btn" id="loginSubmitBtn" type="submit">Sign In</button>
+      </form>
+      <p class="hint">Tip: set <code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD</code> in <code>VersionSport/.env</code> before deploying to production.</p>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="appView">
+    <aside class="sidebar">
+      <div class="brand-card">
+        <div class="eyebrow">Control</div>
+        <h2>VersionSport</h2>
+        <p>Use this portal to operate the admin workflow without touching the Mini Program package.</p>
+      </div>
+      <div class="nav-list">
+        <button class="nav-btn active" data-tab="overview">Overview</button>
+        <button class="nav-btn" data-tab="users">Users</button>
+        <button class="nav-btn" data-tab="templates">Action Library</button>
+      </div>
+      <div class="sidebar-footer">
+        <button class="secondary-btn" id="refreshAllBtn">Refresh Data</button>
+        <button class="secondary-btn" id="logoutBtn">Log Out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="topbar">
+        <div>
+          <div class="eyebrow">Backend Management</div>
+          <h2>Dedicated admin operations</h2>
+          <p>Current scope includes admin login, user CRUD, action template management, and runtime data monitoring.</p>
+        </div>
+        <div class="topbar-meta" id="adminMeta">Not signed in</div>
+      </section>
+
+      <section class="tab-panel active" id="overviewTab">
+        <div class="cards-grid" id="overviewCards"></div>
+        <div class="split-grid">
+          <div class="table-card">
+            <div class="panel-head">
+              <div>
+                <h3>Runtime Snapshot</h3>
+                <p>Live indicators from the current backend instance.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="list-stack" id="systemStatusList"></div>
+            </div>
+          </div>
+          <div class="table-card">
+            <div class="panel-head">
+              <div>
+                <h3>Login Mix</h3>
+                <p>User login-type distribution.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="list-stack" id="loginMixList"></div>
+            </div>
+          </div>
+        </div>
+        <div class="split-grid">
+          <div class="table-card">
+            <div class="panel-head">
+              <div>
+                <h3>Exercise Distribution</h3>
+                <p>Exercise record volume and average score.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="list-stack" id="exerciseDistributionList"></div>
+            </div>
+          </div>
+          <div class="table-card">
+            <div class="panel-head">
+              <div>
+                <h3>Recent 7-Day Activity</h3>
+                <p>Daily record totals and average score.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="list-stack" id="dailyRecordsList"></div>
+            </div>
+          </div>
+        </div>
+        <div class="split-grid">
+          <div class="table-card">
+            <div class="panel-head"><div><h3>Newest Users</h3><p>Latest user registrations.</p></div></div>
+            <div class="panel-body table-wrap">
+              <table>
+                <thead><tr><th>User</th><th>Login Type</th><th>Created</th></tr></thead>
+                <tbody id="recentUsersTable"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="table-card">
+            <div class="panel-head"><div><h3>Latest Records</h3><p>Newest exercise records across the system.</p></div></div>
+            <div class="panel-body table-wrap">
+              <table>
+                <thead><tr><th>User</th><th>Exercise</th><th>Score</th><th>Time</th></tr></thead>
+                <tbody id="recentRecordsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="usersTab">
+        <div class="management-grid">
+          <div class="table-card">
+            <div class="panel-head">
+              <div>
+                <h3>User Management</h3>
+                <p>Create, edit, search, and delete app users.</p>
+              </div>
+              <div class="toolbar">
+                <input class="search-box" id="userSearchInput" type="search" placeholder="Search by username, email, or phone" />
+                <button class="secondary-btn" id="refreshUsersBtn" type="button">Refresh Users</button>
+              </div>
+            </div>
+            <div class="panel-body table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Contact</th>
+                    <th>Profile</th>
+                    <th>Stats</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="form-card">
+            <div class="panel-head">
+              <div>
+                <h3>User Editor</h3>
+                <p>Leave password blank when you do not want to change it.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <form id="userForm">
+                <input id="userId" type="hidden" />
+                <div class="form-grid">
+                  <label>
+                    Username
+                    <input id="userUsername" type="text" maxlength="30" placeholder="default_user" required />
+                  </label>
+                  <label>
+                    Password
+                    <input id="userPassword" type="password" placeholder="At least 6 characters" />
+                  </label>
+                  <label>
+                    Email
+                    <input id="userEmail" type="email" placeholder="user@example.com" />
+                  </label>
+                  <label>
+                    Phone
+                    <input id="userPhone" type="text" placeholder="13800138000" />
+                  </label>
+                  <label>
+                    Gender
+                    <select id="userGender">
+                      <option value="">Not set</option>
+                      <option value="男">Male</option>
+                      <option value="女">Female</option>
+                      <option value="其他">Other</option>
+                      <option value="保密">Private</option>
+                    </select>
+                  </label>
+                  <label>
+                    Login Type
+                    <select id="userLoginType">
+                      <option value="account">Account</option>
+                      <option value="wechat">WeChat</option>
+                    </select>
+                  </label>
+                  <label>
+                    Height (cm)
+                    <input id="userHeight" type="number" min="100" max="250" step="1" />
+                  </label>
+                  <label>
+                    Weight (kg)
+                    <input id="userWeight" type="number" min="20" max="300" step="0.1" />
+                  </label>
+                  <label class="full-span">
+                    Age
+                    <input id="userAge" type="number" min="5" max="120" step="1" />
+                  </label>
+                </div>
+                <div class="form-actions">
+                  <button class="primary-btn" type="submit">Save User</button>
+                  <button class="secondary-btn" type="button" id="resetUserFormBtn">Reset</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="templatesTab">
+        <div class="management-grid">          <div class="table-card">
+            <div class="panel-head">
+              <div>
+                <h3>Action Library</h3>
+                <p>Manage standard movement templates, keypoint data, and common mistakes.</p>
+              </div>
+              <div class="toolbar">
+                <input class="search-box" id="templateSearchInput" type="search" placeholder="Search by key, name, or description" />
+                <button class="secondary-btn" id="refreshTemplatesBtn" type="button">Refresh Library</button>
+              </div>
+            </div>
+            <div class="panel-body table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Template</th>
+                    <th>Description</th>
+                    <th>Common Errors</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="templatesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="form-card">
+            <div class="panel-head">
+              <div>
+                <h3>Template Editor</h3>
+                <p>Keypoint data uses JSON. Common errors are one item per line.</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <form id="templateForm">
+                <input id="templateId" type="hidden" />
+                <div class="form-grid">
+                  <label>
+                    Exercise Key
+                    <input id="templateKey" type="text" maxlength="50" placeholder="squat" required />
+                  </label>
+                  <label>
+                    Display Name
+                    <input id="templateName" type="text" maxlength="100" placeholder="Squat" required />
+                  </label>
+                  <label class="full-span">
+                    Description
+                    <textarea id="templateDescription" placeholder="Describe the standard movement template"></textarea>
+                  </label>
+                  <label class="full-span">
+                    Standard Keypoints JSON
+                    <textarea id="templateKeypoints" placeholder='{"key_points": ["knee angle"], "target_angles": {"knee": 95}, "scoring_weights": {"angle": 0.5}}'></textarea>
+                  </label>
+                  <label class="full-span">
+                    Common Errors
+                    <textarea id="templateErrors" placeholder="Knees collapse inward&#10;Torso falls forward"></textarea>
+                  </label>
+                </div>
+                <div class="form-actions">
+                  <button class="primary-btn" type="submit">Save Template</button>
+                  <button class="secondary-btn" type="button" id="resetTemplateFormBtn">Reset</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem('versionsport_admin_token') || '',
+      admin: null,
+      stats: null,
+      users: [],
+      templates: [],
+      activeTab: 'overview',
+    };
+
+    const refs = {
+      loginView: document.getElementById('loginView'),
+      appView: document.getElementById('appView'),
+      loginForm: document.getElementById('loginForm'),
+      loginSubmitBtn: document.getElementById('loginSubmitBtn'),
+      loginUsername: document.getElementById('loginUsername'),
+      loginPassword: document.getElementById('loginPassword'),
+      adminMeta: document.getElementById('adminMeta'),
+      refreshAllBtn: document.getElementById('refreshAllBtn'),
+      logoutBtn: document.getElementById('logoutBtn'),
+      overviewCards: document.getElementById('overviewCards'),
+      systemStatusList: document.getElementById('systemStatusList'),
+      loginMixList: document.getElementById('loginMixList'),
+      exerciseDistributionList: document.getElementById('exerciseDistributionList'),
+      dailyRecordsList: document.getElementById('dailyRecordsList'),
+      recentUsersTable: document.getElementById('recentUsersTable'),
+      recentRecordsTable: document.getElementById('recentRecordsTable'),
+      userSearchInput: document.getElementById('userSearchInput'),
+      refreshUsersBtn: document.getElementById('refreshUsersBtn'),
+      usersTableBody: document.getElementById('usersTableBody'),
+      userForm: document.getElementById('userForm'),
+      userId: document.getElementById('userId'),
+      userUsername: document.getElementById('userUsername'),
+      userPassword: document.getElementById('userPassword'),
+      userEmail: document.getElementById('userEmail'),
+      userPhone: document.getElementById('userPhone'),
+      userGender: document.getElementById('userGender'),
+      userLoginType: document.getElementById('userLoginType'),
+      userHeight: document.getElementById('userHeight'),
+      userWeight: document.getElementById('userWeight'),
+      userAge: document.getElementById('userAge'),
+      resetUserFormBtn: document.getElementById('resetUserFormBtn'),
+      templateSearchInput: document.getElementById('templateSearchInput'),
+      refreshTemplatesBtn: document.getElementById('refreshTemplatesBtn'),
+      templatesTableBody: document.getElementById('templatesTableBody'),
+      templateForm: document.getElementById('templateForm'),
+      templateId: document.getElementById('templateId'),
+      templateKey: document.getElementById('templateKey'),
+      templateName: document.getElementById('templateName'),
+      templateDescription: document.getElementById('templateDescription'),
+      templateKeypoints: document.getElementById('templateKeypoints'),
+      templateErrors: document.getElementById('templateErrors'),
+      resetTemplateFormBtn: document.getElementById('resetTemplateFormBtn'),
+      toast: document.getElementById('toast'),
+      navButtons: Array.from(document.querySelectorAll('.nav-btn')),
+      tabPanels: {
+        overview: document.getElementById('overviewTab'),
+        users: document.getElementById('usersTab'),
+        templates: document.getElementById('templatesTab'),
+      },
+    };
+
+    function showToast(message, timeout = 2400) {
+      refs.toast.textContent = message;
+      refs.toast.classList.add('visible');
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => refs.toast.classList.remove('visible'), timeout);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function friendlyMessage(error, fallback) {
+      const message = String((error && error.message) || '').trim();
+      return message && /^[\x20-\x7E\s]+$/.test(message) ? message : fallback;
+    }
+
+    function formatDate(value) {
+      if (!value) return '--';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString();
+    }
+
+    async function apiRequest(path, options = {}) {
+      const response = await fetch(path, {
+        method: options.method || 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(state.token ? { 'X-Admin-Token': state.token } : {}),
+          ...(options.headers || {}),
+        },
+        body: options.body ? JSON.stringify(options.body) : undefined,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.success === false) {
+        const error = new Error(data.message || `Request failed: ${response.status}`);
+        error.status = response.status;
+        error.payload = data;
+        throw error;
+      }
+      return data;
+    }
+
+    function setAuthenticatedView(isAuthenticated) {
+      refs.loginView.classList.toggle('hidden', isAuthenticated);
+      refs.appView.classList.toggle('hidden', !isAuthenticated);
+    }
+
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      refs.navButtons.forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+      Object.entries(refs.tabPanels).forEach(([key, panel]) => panel.classList.toggle('active', key === tab));
+    }
+
+    function resetUserForm() {
+      refs.userForm.reset();
+      refs.userId.value = '';
+      refs.userLoginType.value = 'account';
+    }
+
+    function resetTemplateForm() {
+      refs.templateForm.reset();
+      refs.templateId.value = '';
+      refs.templateKeypoints.value = JSON.stringify({ key_points: [], target_angles: {}, scoring_weights: {} }, null, 2);
+      refs.templateErrors.value = '';
+    }
+
+    function fillUserForm(user) {
+      refs.userId.value = user.id || '';
+      refs.userUsername.value = user.username || '';
+      refs.userPassword.value = '';
+      refs.userEmail.value = user.email || '';
+      refs.userPhone.value = user.phone || '';
+      refs.userGender.value = user.gender || '';
+      refs.userLoginType.value = user.login_type || 'account';
+      refs.userHeight.value = user.height_cm || '';
+      refs.userWeight.value = user.weight_kg || '';
+      refs.userAge.value = user.age || '';
+      setActiveTab('users');
+    }
+
+    function fillTemplateForm(template) {
+      refs.templateId.value = template.id || '';
+      refs.templateKey.value = template.exercise_key || '';
+      refs.templateName.value = template.name || '';
+      refs.templateDescription.value = template.description || '';
+      refs.templateKeypoints.value = JSON.stringify(template.standard_keypoints || {}, null, 2);
+      refs.templateErrors.value = (template.common_errors || []).join('\n');
+      setActiveTab('templates');
+    }
+    function renderOverview() {
+      const stats = state.stats || { overview: {}, system: {}, exercise_distribution: [], login_distribution: [], daily_records: [], recent_users: [], recent_records: [] };
+      const overview = stats.overview || {};
+      const cards = [
+        ['Total Users', overview.total_users || 0, 'Registered app users'],
+        ['Total Records', overview.total_records || 0, 'Exercise records stored'],
+        ['Avg Score', overview.avg_score || 0, 'Average exercise quality'],
+        ['Templates', overview.total_templates || 0, 'Standard action templates'],
+        ['Active Today', overview.active_users_today || 0, 'Distinct users with records today'],
+        ['New Users (7d)', overview.new_users_7d || 0, 'Recent registrations'],
+      ];
+      refs.overviewCards.innerHTML = cards.map(([label, value, note]) => `
+        <article class="card">
+          <div class="stat-label">${escapeHtml(label)}</div>
+          <div class="stat-value">${escapeHtml(value)}</div>
+          <div class="stat-note">${escapeHtml(note)}</div>
+        </article>
+      `).join('');
+
+      refs.systemStatusList.innerHTML = Object.entries(stats.system || {}).map(([key, value]) => `
+        <div class="list-item">
+          <strong>${escapeHtml(key)}</strong>
+          <span>${escapeHtml(value)}</span>
+        </div>
+      `).join('') || '<div class="list-item">No runtime data yet.</div>';
+
+      const loginMax = Math.max(...(stats.login_distribution || []).map((item) => Number(item.total_users || 0)), 1);
+      refs.loginMixList.innerHTML = (stats.login_distribution || []).map((item) => {
+        const total = Number(item.total_users || 0);
+        return `
+          <div class="list-item">
+            <strong>${escapeHtml(item.login_type || 'unknown')}</strong>
+            <span>${escapeHtml(total)} users</span>
+            <div class="metric-bar"><div class="metric-fill" style="width:${Math.max(8, (total / loginMax) * 100)}%"></div></div>
+          </div>
+        `;
+      }).join('') || '<div class="list-item">No login distribution data.</div>';
+
+      const exerciseMax = Math.max(...(stats.exercise_distribution || []).map((item) => Number(item.total_records || 0)), 1);
+      refs.exerciseDistributionList.innerHTML = (stats.exercise_distribution || []).map((item) => {
+        const total = Number(item.total_records || 0);
+        const score = Number(item.avg_score || 0);
+        return `
+          <div class="list-item">
+            <strong>${escapeHtml(item.exercise_type || 'unknown')}</strong>
+            <span>${escapeHtml(total)} records ·avg score ${escapeHtml(score)}</span>
+            <div class="metric-bar"><div class="metric-fill" style="width:${Math.max(8, (total / exerciseMax) * 100)}%"></div></div>
+          </div>
+        `;
+      }).join('') || '<div class="list-item">No exercise data.</div>';
+
+      refs.dailyRecordsList.innerHTML = (stats.daily_records || []).map((item) => `
+        <div class="list-item">
+          <strong>${escapeHtml(item.record_date || '--')}</strong>
+          <span>${escapeHtml(item.total_records || 0)} records ·avg score ${escapeHtml(item.avg_score || 0)}</span>
+        </div>
+      `).join('') || '<div class="list-item">No recent daily activity.</div>';
+
+      refs.recentUsersTable.innerHTML = (stats.recent_users || []).map((item) => `
+        <tr>
+          <td>${escapeHtml(item.username || '--')}</td>
+          <td>${escapeHtml(item.login_type || '--')}</td>
+          <td>${escapeHtml(formatDate(item.created_at))}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="3">No users found.</td></tr>';
+
+      refs.recentRecordsTable.innerHTML = (stats.recent_records || []).map((item) => `
+        <tr>
+          <td>${escapeHtml(item.username || `User #${item.user_id || 0}`)}</td>
+          <td>${escapeHtml(item.exercise_type || '--')}</td>
+          <td>${escapeHtml(item.score || 0)}</td>
+          <td>${escapeHtml(formatDate(item.created_at))}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">No recent records.</td></tr>';
+    }
+
+    function renderUsers() {
+      refs.usersTableBody.innerHTML = state.users.map((user) => `
+        <tr>
+          <td>
+            <div class="mini-stack">
+              <strong>${escapeHtml(user.username || '--')}</strong>
+              <span class="mini-note">ID ${escapeHtml(user.id || 0)} ·${escapeHtml(user.login_type || '--')}</span>
+            </div>
+          </td>
+          <td>
+            <div class="mini-stack">
+              <span>${escapeHtml(user.email || '--')}</span>
+              <span class="mini-note">${escapeHtml(user.phone || '--')}</span>
+            </div>
+          </td>
+          <td>
+            <div class="mini-stack">
+              <span>${escapeHtml(user.gender || 'Not set')}</span>
+              <span class="mini-note">${escapeHtml(user.height_cm || '--')} cm ·${escapeHtml(user.weight_kg || '--')} kg ·${escapeHtml(user.age || '--')} yrs</span>
+            </div>
+          </td>
+          <td>
+            <div class="mini-stack">
+              <span>${escapeHtml(user.total_records || 0)} records</span>
+              <span class="mini-note">Last active: ${escapeHtml(formatDate(user.last_exercise_at))}</span>
+            </div>
+          </td>
+          <td>
+            <div class="row-actions">
+              <button class="ghost-btn" type="button" data-edit-user="${escapeHtml(user.id)}">Edit</button>
+              <button class="danger-btn" type="button" data-delete-user="${escapeHtml(user.id)}">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5">No users matched the filter.</td></tr>';
+    }
+
+    function renderTemplates() {
+      refs.templatesTableBody.innerHTML = state.templates.map((template) => `
+        <tr>
+          <td>
+            <div class="mini-stack">
+              <strong>${escapeHtml(template.name || '--')}</strong>
+              <span class="mini-note">${escapeHtml(template.exercise_key || '--')}</span>
+            </div>
+          </td>
+          <td>
+            <div class="mini-stack">
+              <span>${escapeHtml(template.description || '--')}</span>
+              <span class="mini-note">Updated ${escapeHtml(formatDate(template.updated_at))}</span>
+            </div>
+          </td>
+          <td>${escapeHtml((template.common_errors || []).join(' / ') || '--')}</td>
+          <td>
+            <div class="row-actions">
+              <button class="ghost-btn" type="button" data-edit-template="${escapeHtml(template.id)}">Edit</button>
+              <button class="danger-btn" type="button" data-delete-template="${escapeHtml(template.id)}">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">No templates matched the filter.</td></tr>';
+    }
+
+    async function loadStats() {
+      state.stats = await apiRequest('/admin/stats/overview');
+      renderOverview();
+    }
+
+    async function loadUsers() {
+      const keyword = refs.userSearchInput.value.trim();
+      const response = await apiRequest(`/admin/users${keyword ? `?keyword=${encodeURIComponent(keyword)}` : ''}`);
+      state.users = response.users || [];
+      renderUsers();
+    }
+
+    async function loadTemplates() {
+      const keyword = refs.templateSearchInput.value.trim();
+      const response = await apiRequest(`/admin/action-templates${keyword ? `?keyword=${encodeURIComponent(keyword)}` : ''}`);
+      state.templates = response.templates || [];
+      renderTemplates();
+    }
+
+    async function loadMe() {
+      const response = await apiRequest('/admin/auth/me');
+      state.admin = response.admin || null;
+      refs.adminMeta.innerHTML = `
+        <div><strong>${escapeHtml(state.admin?.display_name || state.admin?.username || 'Admin')}</strong></div>
+        <div>${escapeHtml(state.admin?.username || '--')}</div>
+        <div>Session until ${escapeHtml(formatDate(response.expires_at))}</div>
+      `;
+    }
+
+    async function loadAll() {
+      await Promise.all([loadMe(), loadStats(), loadUsers(), loadTemplates()]);
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      refs.loginSubmitBtn.disabled = true;
+      try {
+        const response = await apiRequest('/admin/auth/login', {
+          method: 'POST',
+          body: {
+            username: refs.loginUsername.value.trim(),
+            password: refs.loginPassword.value,
+          },
+        });
+        state.token = response.token || '';
+        localStorage.setItem('versionsport_admin_token', state.token);
+        setAuthenticatedView(true);
+        resetUserForm();
+        resetTemplateForm();
+        await loadAll();
+        showToast('Admin login succeeded.');
+      } catch (error) {
+        showToast(friendlyMessage(error, 'Login failed.'));
+      } finally {
+        refs.loginSubmitBtn.disabled = false;
+      }
+    }
+
+    async function handleLogout() {
+      try {
+        if (state.token) {
+          await apiRequest('/admin/auth/logout', { method: 'POST' });
+        }
+      } catch (error) {
+        console.warn(error);
+      }
+      state.token = '';
+      state.admin = null;
+      localStorage.removeItem('versionsport_admin_token');
+      refs.loginPassword.value = '';
+      setAuthenticatedView(false);
+      showToast('Signed out from admin console.');
+    }
+
+    async function handleUserSubmit(event) {
+      event.preventDefault();
+      const payload = {
+        username: refs.userUsername.value.trim(),
+        email: refs.userEmail.value.trim(),
+        phone: refs.userPhone.value.trim(),
+        gender: refs.userGender.value,
+        login_type: refs.userLoginType.value,
+        height_cm: refs.userHeight.value || null,
+        weight_kg: refs.userWeight.value || null,
+        age: refs.userAge.value || null,
+      };
+      if (refs.userPassword.value.trim()) payload.password = refs.userPassword.value.trim();
+      try {
+        if (refs.userId.value) {
+          await apiRequest(`/admin/users/${refs.userId.value}`, { method: 'PUT', body: payload });
+          showToast('User updated.');
+        } else {
+          if (!payload.password) {
+            showToast('Please provide an initial password for new users.');
+            return;
+          }
+          await apiRequest('/admin/users', { method: 'POST', body: payload });
+          showToast('User created.');
+        }
+        resetUserForm();
+        await Promise.all([loadUsers(), loadStats()]);
+      } catch (error) {
+        showToast(friendlyMessage(error, 'Saving user failed.'));
+      }
+    }
+
+    async function handleTemplateSubmit(event) {
+      event.preventDefault();
+      let keypoints = {};
+      try {
+        keypoints = refs.templateKeypoints.value.trim() ? JSON.parse(refs.templateKeypoints.value) : {};
+      } catch (error) {
+        showToast('Keypoint JSON is invalid.');
+        return;
+      }
+      const payload = {
+        exercise_key: refs.templateKey.value.trim(),
+        name: refs.templateName.value.trim(),
+        description: refs.templateDescription.value.trim(),
+        standard_keypoints: keypoints,
+        common_errors: refs.templateErrors.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+      };
+      try {
+        if (refs.templateId.value) {
+          await apiRequest(`/admin/action-templates/${refs.templateId.value}`, { method: 'PUT', body: payload });
+          showToast('Template updated.');
+        } else {
+          await apiRequest('/admin/action-templates', { method: 'POST', body: payload });
+          showToast('Template created.');
+        }
+        resetTemplateForm();
+        await Promise.all([loadTemplates(), loadStats()]);
+      } catch (error) {
+        showToast(friendlyMessage(error, 'Saving template failed.'));
+      }
+    }
+
+    refs.loginForm.addEventListener('submit', handleLogin);
+    refs.logoutBtn.addEventListener('click', handleLogout);
+    refs.refreshAllBtn.addEventListener('click', async () => {
+      try {
+        await loadAll();
+        showToast('Dashboard refreshed.');
+      } catch (error) {
+        showToast(friendlyMessage(error, 'Refresh failed.'));
+      }
+    });
+    refs.refreshUsersBtn.addEventListener('click', loadUsers);
+    refs.refreshTemplatesBtn.addEventListener('click', loadTemplates);
+    refs.resetUserFormBtn.addEventListener('click', resetUserForm);
+    refs.resetTemplateFormBtn.addEventListener('click', resetTemplateForm);
+    refs.userForm.addEventListener('submit', handleUserSubmit);
+    refs.templateForm.addEventListener('submit', handleTemplateSubmit);
+    refs.userSearchInput.addEventListener('change', loadUsers);
+    refs.templateSearchInput.addEventListener('change', loadTemplates);
+
+    refs.navButtons.forEach((button) => button.addEventListener('click', () => setActiveTab(button.dataset.tab)));
+
+    refs.usersTableBody.addEventListener('click', async (event) => {
+      const editId = event.target.getAttribute('data-edit-user');
+      const deleteId = event.target.getAttribute('data-delete-user');
+      if (editId) {
+        const user = state.users.find((item) => String(item.id) === String(editId));
+        if (user) fillUserForm(user);
+      }
+      if (deleteId) {
+        const user = state.users.find((item) => String(item.id) === String(deleteId));
+        if (!user) return;
+        if (!window.confirm(`Delete user ${user.username}? This also removes their exercise records.`)) return;
+        try {
+          await apiRequest(`/admin/users/${deleteId}`, { method: 'DELETE' });
+          showToast('User deleted.');
+          await Promise.all([loadUsers(), loadStats()]);
+          if (String(refs.userId.value) === String(deleteId)) resetUserForm();
+        } catch (error) {
+          showToast(friendlyMessage(error, 'Deleting user failed.'));
+        }
+      }
+    });
+
+    refs.templatesTableBody.addEventListener('click', async (event) => {
+      const editId = event.target.getAttribute('data-edit-template');
+      const deleteId = event.target.getAttribute('data-delete-template');
+      if (editId) {
+        const template = state.templates.find((item) => String(item.id) === String(editId));
+        if (template) fillTemplateForm(template);
+      }
+      if (deleteId) {
+        const template = state.templates.find((item) => String(item.id) === String(deleteId));
+        if (!template) return;
+        if (!window.confirm(`Delete template ${template.name}?`)) return;
+        try {
+          await apiRequest(`/admin/action-templates/${deleteId}`, { method: 'DELETE' });
+          showToast('Template deleted.');
+          await Promise.all([loadTemplates(), loadStats()]);
+          if (String(refs.templateId.value) === String(deleteId)) resetTemplateForm();
+        } catch (error) {
+          showToast(friendlyMessage(error, 'Deleting template failed.'));
+        }
+      }
+    });
+
+    async function bootstrap() {
+      resetUserForm();
+      resetTemplateForm();
+      if (!state.token) {
+        setAuthenticatedView(false);
+        return;
+      }
+      try {
+        setAuthenticatedView(true);
+        await loadAll();
+      } catch (error) {
+        console.warn(error);
+        await handleLogout();
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

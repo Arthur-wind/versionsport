@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python:*)",
+      "Bash(pip:*)",
+      "Bash(where:*)",
+      "Read(/C:\\Users\\yzfen\\Desktop/**)",
+      "Bash(timeout:*)",
+      "Bash(curl:*)",
+      "Read(/E:\\python项目文件/**)",
+      "Bash(tree:*)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\pages\\exercise/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Read(/E:\\python项目文件/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Read(/E:\\python项目文件/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\pages\\exercise/**)",
+      "Bash(taskkill:*)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\pages\\exercise/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\pages\\exercise/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\utils/**)",
+      "Bash(mysql:*)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram/**)",
+      "Read(/E:\\python项目文件\\VersionSportMiniProgram\\pages\\exercise/**)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

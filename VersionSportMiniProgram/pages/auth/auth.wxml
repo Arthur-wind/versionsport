@@ -1,0 +1,117 @@
+<view class="page">
+  <view class="bg-orb orb-left"></view>
+  <view class="bg-orb orb-right"></view>
+
+  <view class="hero">
+    <view class="status-bar" style="height: {{statusBarHeight}}px;"></view>
+    <view class="hero-top">
+      <view class="back-btn" bindtap="goBack">{{text.back}}</view>
+      <view class="hero-badge">{{text.badge}}</view>
+    </view>
+    <view class="hero-title">{{text.title}}</view>
+    <view class="tab-row">
+      <view class="tab-item {{activeMode === 'wechat' ? 'tab-item-active' : ''}}" data-mode="wechat" bindtap="switchMode">{{text.wechatTab}}</view>
+      <view class="tab-item {{activeMode === 'account' ? 'tab-item-active' : ''}}" data-mode="account" bindtap="switchMode">{{text.accountTab}}</view>
+    </view>
+    <!-- <view class="tab-hint">{{activeMode === 'wechat' ? text.wechatHint : text.accountHint}}</view> -->
+  </view>
+
+  <form class="sheet" bindsubmit="onRegisterSubmit">
+    <view class="section-card profile-card">
+      <view class="section-tag">{{text.sectionAccount}}</view>
+
+      <button
+        wx:if="{{supportsChooseAvatar}}"
+        class="avatar-panel avatar-panel-btn"
+        open-type="chooseAvatar"
+        bindchooseavatar="onChooseAvatar"
+        hover-class="none"
+      >
+        <image class="avatar-image" src="{{avatarPreviewPath}}" mode="aspectFill"></image>
+        <view class="avatar-copy">
+          <view class="avatar-title">{{text.avatarTitle}}</view>
+          <view class="avatar-desc">{{text.avatarDesc}}</view>
+        </view>
+        <view class="avatar-action">{{text.avatarAction}}</view>
+      </button>
+
+      <view wx:else class="avatar-panel" bindtap="chooseAvatar">
+        <image class="avatar-image" src="{{avatarPreviewPath}}" mode="aspectFill"></image>
+        <view class="avatar-copy">
+          <view class="avatar-title">{{text.avatarTitle}}</view>
+          <view class="avatar-desc">{{text.avatarDesc}}</view>
+        </view>
+        <view class="avatar-action">{{text.avatarAction}}</view>
+      </view>
+
+      <view class="field-card">
+        <view class="field-label">{{text.usernameLabel}}</view>
+        <input
+          name="nickname"
+          class="field-input"
+          type="{{supportsNicknameInput ? 'nickname' : 'text'}}"
+          placeholder="{{text.usernamePlaceholder}}"
+          maxlength="30"
+          value="{{username}}"
+          bindinput="onUsernameInput"
+          bindblur="onUsernameBlur"
+        />
+      </view>
+
+      <view class="field-card">
+        <view class="field-label">{{text.phoneLabel}}</view>
+        <input
+          name="phone"
+          class="field-input"
+          type="number"
+          placeholder="{{text.phonePlaceholder}}"
+          maxlength="11"
+          value="{{phone}}"
+          bindinput="onPhoneInput"
+        />
+      </view>
+
+      <view class="password-grid">
+        <view class="field-card">
+          <view class="field-label">{{activeMode === 'account' ? text.accountPasswordLabel : text.wechatPasswordLabel}}</view>
+          <input class="field-input" password="true" placeholder="{{text.passwordPlaceholder}}" maxlength="32" value="{{password}}" bindinput="onPasswordInput" />
+        </view>
+        <view class="field-card">
+          <view class="field-label">{{text.confirmPasswordLabel}}</view>
+          <input class="field-input" password="true" placeholder="{{text.confirmPasswordPlaceholder}}" maxlength="32" value="{{confirmPassword}}" bindinput="onConfirmPasswordInput" />
+        </view>
+      </view>
+      <view class="password-tip">{{activeMode === 'account' ? text.passwordTipAccount : text.passwordTipWechat}}</view>
+    </view>
+
+    <view class="section-card stats-card">
+      <view class="section-tag">{{text.sectionProfile}}</view>
+      <view class="picker-grid picker-grid-four">
+        <picker class="picker-card" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGenderChange">
+          <view class="picker-label">{{text.genderLabel}}</view>
+          <view class="picker-value">{{gender}}</view>
+        </picker>
+        <picker class="picker-card" mode="selector" range="{{heightOptions}}" value="{{heightIndex}}" bindchange="onHeightChange">
+          <view class="picker-label">{{text.heightLabel}}</view>
+          <view class="picker-value">{{heightValue}} {{text.cmUnit}}</view>
+        </picker>
+        <picker class="picker-card" mode="selector" range="{{weightOptions}}" value="{{weightIndex}}" bindchange="onWeightChange">
+          <view class="picker-label">{{text.weightLabel}}</view>
+          <view class="picker-value">{{weightValue}} {{text.kgUnit}}</view>
+        </picker>
+        <picker class="picker-card" mode="selector" range="{{ageOptions}}" value="{{ageIndex}}" bindchange="onAgeChange">
+          <view class="picker-label">{{text.ageLabel}}</view>
+          <view class="picker-value">{{ageValue}} {{text.ageUnit}}</view>
+        </picker>
+      </view>
+    </view>
+
+    <button class="submit-btn" form-type="submit" loading="{{submitting}}" disabled="{{submitting}}">{{activeMode === 'account' ? text.accountSubmit : text.wechatSubmit}}</button>
+
+    <view class="footer-note">{{text.footer}}</view>
+    <view class="link-row">
+      <text class="link-prefix">{{text.hasAccount}}</text>
+      <text class="link-btn" bindtap="goLogin">{{text.goLogin}}</text>
+    </view>
+  </form>
+</view>

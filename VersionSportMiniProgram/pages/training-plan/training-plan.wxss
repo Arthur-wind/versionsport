@@ -1,0 +1,259 @@
+.plan-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #F7F3EB 0%, #EDE8DC 100%);
+  padding: 28rpx 24rpx 180rpx;
+  box-sizing: border-box;
+}
+
+.overview-card {
+  padding: 28rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, #ffffff 0%, #F7F3EB 100%);
+  box-shadow: 0 20rpx 48rpx rgba(232, 89, 12, 0.06);
+}
+
+.overview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.overview-title {
+  font-size: 48rpx;
+  font-weight: 700;
+  color: #1E293B;
+}
+
+.overview-desc {
+  font-size: 24rpx;
+  color: #6a7894;
+  line-height: 1.6;
+}
+
+.overview-stats {
+  margin-top: 24rpx;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.overview-stat {
+  padding: 20rpx 16rpx;
+  border-radius: 22rpx;
+  background: rgba(232, 89, 12, 0.08);
+  text-align: center;
+}
+
+.overview-value {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #E8590C;
+}
+
+.overview-label {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #64708c;
+}
+
+.tab-bar {
+  margin-top: 28rpx;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.tab-item {
+  padding: 18rpx 10rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.78);
+  color: #74819a;
+  font-size: 24rpx;
+}
+
+.tab-item-active {
+  background: #E8590C;
+  color: #ffffff;
+  box-shadow: 0 12rpx 24rpx rgba(232, 89, 12, 0.24);
+}
+
+.plan-scroll {
+  margin-top: 24rpx;
+  height: calc(100vh - 440rpx);
+}
+
+.plan-card {
+  margin-bottom: 18rpx;
+  padding: 26rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 16rpx 42rpx rgba(232, 89, 12, 0.06);
+}
+
+.plan-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.plan-card-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1E293B;
+  line-height: 1.4;
+}
+
+.plan-card-meta {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #7a869d;
+}
+
+.plan-owner,
+.plan-note,
+.reward-text {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  color: #52627d;
+  line-height: 1.6;
+}
+
+.reward-text {
+  color: #c06a16;
+  font-weight: 600;
+}
+
+.status-pill,
+.favorite-mark {
+  flex-shrink: 0;
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.status-pending {
+  background: rgba(232, 89, 12, 0.12);
+  color: #E8590C;
+}
+
+.status-completed {
+  background: rgba(33, 176, 103, 0.12);
+  color: #1f9b5d;
+}
+
+.favorite-mark {
+  background: rgba(245, 158, 11, 0.12);
+  color: #5e6b86;
+}
+
+.favorite-mark-active {
+  background: rgba(244, 185, 49, 0.18);
+  color: #a96a00;
+}
+
+.plan-preview-row {
+  margin-top: 20rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.plan-preview-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  background: #F7F3EB;
+  color: #1E293B;
+  font-size: 24rpx;
+}
+
+.plan-action-row {
+  margin-top: 22rpx;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.ghost-btn,
+.primary-btn,
+.footer-btn {
+  height: 84rpx;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1.2;
+}
+
+.ghost-btn {
+  border: 2rpx solid #d8deeb;
+  background: #ffffff;
+  color: #1E293B;
+}
+
+.primary-btn,
+.footer-btn {
+  border: none;
+  background: #E8590C;
+  color: #ffffff;
+  box-shadow: 0 18rpx 36rpx rgba(232, 89, 12, 0.22);
+}
+
+.primary-btn-disabled {
+  opacity: 0.72;
+  color: #ffffff;
+}
+
+.state-text {
+  padding: 80rpx 0;
+  text-align: center;
+  color: #75829b;
+  font-size: 26rpx;
+}
+
+.empty-state {
+  padding: 100rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.empty-art {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #F7F3EB 65%, #EDE8DC 100%);
+  box-shadow: inset 0 0 0 16rpx rgba(255, 255, 255, 0.65);
+}
+
+.empty-title {
+  margin-top: 28rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1E293B;
+}
+
+.empty-desc {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: #7a869d;
+  line-height: 1.6;
+}
+
+.footer-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18rpx 24rpx 34rpx;
+  background: linear-gradient(180deg, rgba(247, 243, 235, 0) 0%, rgba(247, 243, 235, 0.96) 28%, #F7F3EB 100%);
+}

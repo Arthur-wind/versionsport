@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="hero-card">
+    <view class="hero-month">{{monthLabel}}</view>
+    <view class="hero-main">
+      <text class="hero-value">{{monthCheckinDays}}</text>
+      <text class="hero-unit">{{text.heroUnit}}</text>
+    </view>
+    <view class="hero-title">{{text.heroTitle}}</view>
+
+  </view>
+
+  <view class="calendar-card">
+    <view class="calendar-toolbar">
+      <view class="toolbar-button" bindtap="goPrevMonth">‹</view>
+      <view class="toolbar-label">{{monthLabel}}</view>
+      <view class="toolbar-button" bindtap="goNextMonth">›</view>
+    </view>
+
+    <view class="weekday-row">
+      <view class="weekday" wx:for="{{weekdays}}" wx:key="*this">{{item}}</view>
+    </view>
+
+    <view class="calendar-grid">
+      <view
+        wx:for="{{calendarDays}}"
+        wx:key="key"
+        class="day-cell {{item.inCurrentMonth ? '' : 'day-cell-muted'}}"
+        data-item="{{item}}"
+        bindtap="onDayTap"
+      >
+        <view class="day-badge {{item.checkedIn ? 'day-badge-checked' : ''}} {{item.isToday ? 'day-badge-today' : ''}}">{{item.day}}</view>
+      </view>
+    </view>
+
+    <view class="calendar-loading" wx:if="{{loading}}">{{text.loading}}</view>
+    <view class="calendar-empty" wx:elif="{{isLoggedIn && monthCheckinDays === 0}}">{{text.emptyHint}}</view>
+  </view>
+
+  <view class="login-card" wx:if="{{!isLoggedIn}}">
+    <view class="login-copy">{{text.loginHint}}</view>
+    <button class="login-button" bindtap="goToLogin">{{text.loginButton}}</button>
+  </view>
+</view>

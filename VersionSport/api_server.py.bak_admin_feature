@@ -1,0 +1,3816 @@
+﻿from collections import defaultdict
+from contextlib import asynccontextmanager
+from typing import Any, Dict, Optional
+import asyncio
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime, timedelta
+
+import cv2
+import mysql.connector
+import numpy as np
+from fastapi import FastAPI, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from mysql.connector import Error
+
+from exercise_analyzers import (
+    BicepCurlAnalyzer,
+    JumpingJackAnalyzer,
+    LungeAnalyzer,
+    PlankAnalyzer,
+    PushupAnalyzer,
+    ShoulderPressAnalyzer,
+    SquatAnalyzer,
+)
+from file_analyzer import FileAnalyzer
+from admin_support import AdminFeatureSet
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _env_csv(name: str, default: str = "") -> list[str]:
+    raw = str(os.getenv(name, default) or "").strip()
+    if not raw:
+        return []
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+DB_CONFIG = {
+    "host": os.getenv("DB_HOST", "localhost").strip() or "localhost",
+    "port": _env_int("DB_PORT", 3306),
+    "user": os.getenv("DB_USER", "root").strip() or "root",
+    "password": os.getenv("DB_PASSWORD", "root"),
+    "database": os.getenv("DB_NAME", "versionsport_db").strip() or "versionsport_db",
+    "pool_name": os.getenv("DB_POOL_NAME", "versionsport_pool").strip() or "versionsport_pool",
+    "pool_size": _env_int("DB_POOL_SIZE", 5),
+    "pool_reset_session": True,
+    "autocommit": False,
+    "charset": os.getenv("DB_CHARSET", "utf8mb4").strip() or "utf8mb4",
+}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_VIDEO_BYTES = 50 * 1024 * 1024
+MAX_VIDEO_DURATION_SECONDS = 30
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv"}
+ALLOWED_IMAGE_MIME_TYPES = {
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "application/octet-stream",
+}
+ALLOWED_VIDEO_MIME_TYPES = {
+    "video/mp4",
+    "video/mov",
+    "video/avi",
+    "video/x-matroska",
+    "video/quicktime",
+    "application/octet-stream",
+}
+PHONE_PATTERN = re.compile(r"^1\d{10}$")
+
+AI_API_BASE_URL = os.getenv(
+    "AI_API_BASE_URL",
+    "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+).strip()
+AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+AI_MODEL = os.getenv("AI_MODEL", "qwen-turbo")
+WECHAT_APP_ID = os.getenv("WECHAT_APP_ID", "wxfef55b0d39d61e8d").strip()
+WECHAT_APP_SECRET = os.getenv("WECHAT_APP_SECRET", "").strip()
+WECHAT_ACCESS_TOKEN_CACHE = {"value": "", "expires_at": datetime.min}
+WECHAT_CONFIG_ERROR_MESSAGE = (
+    "WeChat login is not configured on the server. "
+    "Please set WECHAT_APP_ID and WECHAT_APP_SECRET in .env."
+)
+APP_HOST = os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0"
+APP_PORT = _env_int("PORT", 8001)
+ALLOWED_ORIGINS = _env_csv("ALLOWED_ORIGINS", "*")
+ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip()
+TRUSTED_HOSTS = _env_csv("TRUSTED_HOSTS", "*")
+
+EXERCISE_INFO = {
+    "squat": {
+        "name": "squat",
+        "description": "Lower body squat pattern",
+        "key_points": ["knee angle", "hip angle", "symmetry"],
+        "target_angles": {"knee": 95, "hip": 100},
+        "scoring_weights": {"angle": 0.5, "amplitude": 0.3, "speed": 0.15, "symmetry": 0.05},
+    },
+    "pushup": {
+        "name": "pushup",
+        "description": "Upper body pushing pattern",
+        "key_points": ["elbow angle", "body line", "symmetry"],
+        "target_angles": {"elbow": 90, "body_line": 175},
+        "scoring_weights": {"angle": 0.4, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.1, "alignment": 0.1},
+    },
+    "plank": {
+        "name": "plank",
+        "description": "Core isometric hold",
+        "key_points": ["body line", "hip height", "symmetry"],
+        "target_angles": {"body": 180},
+        "scoring_weights": {"angle": 0.5, "alignment": 0.3, "symmetry": 0.2},
+    },
+    "lunge": {
+        "name": "lunge",
+        "description": "Single-leg lower body pattern",
+        "key_points": ["front knee", "back leg", "torso alignment"],
+        "target_angles": {"front_knee": 95, "back_knee": 110, "torso": 165},
+        "scoring_weights": {"angle": 0.45, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.05, "alignment": 0.1},
+    },
+    "jumping_jack": {
+        "name": "jumping_jack",
+        "description": "Full body coordination pattern",
+        "key_points": ["arm opening", "leg opening", "rhythm"],
+        "target_angles": {"arms": 170, "leg_ratio": 2.2},
+        "scoring_weights": {"angle": 0.35, "amplitude": 0.25, "speed": 0.2, "symmetry": 0.1, "leg_width": 0.1},
+    },
+    "shoulder_press": {
+        "name": "shoulder_press",
+        "description": "Vertical overhead pushing pattern",
+        "key_points": ["elbow extension", "shoulder drive", "symmetry"],
+        "target_angles": {"elbow": 170, "shoulder": 160},
+        "scoring_weights": {"angle": 0.4, "amplitude": 0.2, "speed": 0.15, "symmetry": 0.1, "alignment": 0.15},
+    },
+    "bicep_curl": {
+        "name": "bicep_curl",
+        "description": "Elbow flexion isolation pattern",
+        "key_points": ["elbow flexion", "upper-arm stability", "symmetry"],
+        "target_angles": {"elbow": 60, "upper_arm": 25},
+        "scoring_weights": {"angle": 0.4, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.1, "alignment": 0.1},
+    },
+}
+
+EXERCISE_LABELS = {
+    "squat": "Squat",
+    "pushup": "Push-up",
+    "plank": "Plank",
+    "lunge": "Lunge",
+    "jumping_jack": "Jumping Jack",
+    "shoulder_press": "Shoulder Press",
+    "bicep_curl": "Bicep Curl",
+}
+
+COACH_DEFAULT_SUGGESTIONS = [
+    "How do I perform a squat correctly?",
+    "How can I stop my hips from sagging during push-ups?",
+    "How do I avoid lower-back discomfort during planks?",
+    "How many workouts per week are appropriate for a beginner?",
+]
+
+
+COACH_KNOWLEDGE_BASE = [
+    {
+        "id": "general_training",
+        "title": "General training principles",
+        "keywords": ["training", "beginner", "plan", "recovery", "form"],
+        "summary": "Prioritize safe technique, controlled breathing, and gradual overload before chasing intensity.",
+        "steps": [
+            "Warm up for 5 to 10 minutes before training.",
+            "Keep movement quality stable before increasing volume or load.",
+            "Leave at least 24 to 48 hours of recovery between hard sessions for the same muscle group.",
+        ],
+        "mistakes": [
+            "Starting with loads that exceed current control.",
+            "Holding the breath through the whole set.",
+            "Ignoring pain signals and forcing more volume.",
+        ],
+        "breathing": "Exhale during the effort phase and inhale during the return phase.",
+        "progression": "Start with three sessions per week and add difficulty only after technique is repeatable.",
+        "suggested_questions": [
+            "How often should a beginner train each week?",
+            "What is a good warm-up before strength training?",
+            "How do I improve form before increasing weight?",
+        ],
+    },
+    {
+        "id": "squat",
+        "title": "Squat coaching",
+        "keywords": ["squat", "knee", "hip", "depth", "heels"],
+        "summary": "Sit the hips back first, keep the torso organized, and let the knees track with the toes.",
+        "steps": [
+            "Stand with feet around shoulder width and brace the trunk.",
+            "Lower by sitting the hips back and bending the knees together.",
+            "Drive through the mid-foot and heel to stand up.",
+        ],
+        "mistakes": ["Knees cave inward", "Heels lift off the floor", "Chest collapses forward"],
+        "breathing": "Inhale on the way down and exhale as you stand.",
+        "progression": "Master bodyweight reps before adding pauses or external load.",
+        "suggested_questions": [
+            "Why do my knees collapse inward during squats?",
+            "How deep should I squat?",
+            "What should I feel in a good squat?",
+        ],
+    },
+    {
+        "id": "pushup",
+        "title": "Push-up coaching",
+        "keywords": ["pushup", "push-up", "elbow", "core", "sagging hips"],
+        "summary": "Keep the body in one line, lower with control, and press without losing trunk stiffness.",
+        "steps": [
+            "Set hands under or slightly outside shoulder width.",
+            "Brace the trunk and squeeze the glutes to keep a straight line.",
+            "Lower until the chest approaches the floor, then press up smoothly.",
+        ],
+        "mistakes": ["Hips sag", "Elbows flare too wide", "Range of motion is incomplete"],
+        "breathing": "Inhale while lowering and exhale while pressing away from the floor.",
+        "progression": "Use incline push-ups first if full reps cannot stay controlled.",
+        "suggested_questions": [
+            "How do I stop my hips from sagging during push-ups?",
+            "What hand width works best for push-ups?",
+            "How can I progress from incline to floor push-ups?",
+        ],
+    },
+    {
+        "id": "plank",
+        "title": "Plank coaching",
+        "keywords": ["plank", "core", "lower back", "brace"],
+        "summary": "Create a straight line from head to heel and keep the ribs, pelvis, and glutes organized.",
+        "steps": [
+            "Place elbows under shoulders and reach the heels back.",
+            "Brace the abdominals and lightly tuck the pelvis.",
+            "Keep the neck neutral and breathe without losing position.",
+        ],
+        "mistakes": ["Lower back sags", "Hips rise too high", "Breathing becomes shallow or stops"],
+        "breathing": "Use calm nasal breathing if possible and avoid long breath holds.",
+        "progression": "Short high-quality holds are better than long holds with poor position.",
+        "suggested_questions": [
+            "How do I avoid lower-back discomfort during planks?",
+            "How long should I hold a plank as a beginner?",
+            "What muscles should I feel in a plank?",
+        ],
+    },
+]
+
+db_pool = None
+analyzers = {
+    "squat": SquatAnalyzer(),
+    "pushup": PushupAnalyzer(),
+    "plank": PlankAnalyzer(),
+    "lunge": LungeAnalyzer(),
+    "jumping_jack": JumpingJackAnalyzer(),
+    "shoulder_press": ShoulderPressAnalyzer(),
+    "bicep_curl": BicepCurlAnalyzer(),
+}
+file_analyzer = FileAnalyzer()
+active_sessions: Dict[str, Dict[str, Any]] = {}
+
+BASE_DIR = Path(__file__).resolve().parent
+UPLOAD_DIR = BASE_DIR / 'uploads'
+AVATAR_DIR = UPLOAD_DIR / 'avatars'
+PROFILE_GENDERS = {"\u7537", "\u5973", "\u5176\u4ed6", "\u4fdd\u5bc6"}
+
+def initialize_db_pool() -> bool:
+    global db_pool
+    try:
+        if db_pool is None:
+            db_pool = mysql.connector.pooling.MySQLConnectionPool(**DB_CONFIG)
+            print("Database pool initialized")
+        return True
+    except Error as e:
+        print(f"Failed to initialize db pool: {e}")
+        return False
+
+
+def close_db_pool() -> None:
+    global db_pool
+    if not db_pool:
+        return
+
+    if hasattr(db_pool, "_remove_connections"):
+        try:
+            db_pool._remove_connections()
+        except Exception as e:
+            print(f"Error while cleaning db pool: {e}")
+    db_pool = None
+
+
+def get_db_connection():
+    try:
+        if db_pool:
+            return db_pool.get_connection()
+        return mysql.connector.connect(**DB_CONFIG)
+    except Error as e:
+        print(f"Database connection error: {e}")
+        return None
+
+
+def check_db_connection() -> bool:
+    try:
+        if db_pool is None and not initialize_db_pool():
+            return False
+
+        conn = get_db_connection()
+        if not conn:
+            close_db_pool()
+            return initialize_db_pool()
+
+        ok = conn.is_connected()
+        conn.close()
+        if ok:
+            return True
+
+        close_db_pool()
+        return initialize_db_pool()
+    except Exception as e:
+        print(f"Database check failed: {e}")
+        close_db_pool()
+        return initialize_db_pool()
+
+
+def _json_response(status_code: int = 200, content: Any = None) -> JSONResponse:
+    return JSONResponse(status_code=status_code, content=jsonable_encoder(content))
+
+
+CHAT_MEDIA_DIR = UPLOAD_DIR / 'coach_media'
+USER_ROLES = {'normal', 'vip', 'coach'}
+COACH_STATUS_VALUES = {'idle', 'busy'}
+CHAT_MESSAGE_TYPES = {'text', 'image', 'video', 'system', 'live_request'}
+AI_FREE_LIMIT = 3
+CHECKIN_COIN_REWARD = 5
+VIP_OPEN_COST = _env_int("VIP_OPEN_COST", 100)
+VIP_BENEFITS = (
+    {
+        "title": "AI提问不限次数",
+        "description": "开通VIP后，首页AI提问不再受3次限制。",
+    },
+    {
+        "title": "一对一专属教练",
+        "description": "可以绑定私人教练，获得一对一辅导与动作纠正。",
+    },
+    {
+        "title": "图片视频专项纠正",
+        "description": "支持通过图片、视频把动作发给教练进行针对性反馈。",
+    },
+    {
+        "title": "实时指导请求",
+        "description": "训练时可以发起实时指导请求，让教练在线陪练和纠正。",
+    },
+)
+
+
+def ensure_upload_dirs() -> bool:
+    try:
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+        CHAT_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+        return True
+    except OSError as exc:
+        print(f"Failed to ensure upload dirs: {exc}")
+        return False
+
+
+def _hash_password(password: Any) -> str:
+    return hashlib.sha256(str(password or '').encode('utf-8')).hexdigest()
+
+
+def _verify_password(password: Any, stored_password: Any) -> Dict[str, Any]:
+    raw_password = str(password or '')
+    stored_value = str(stored_password or '')
+    if not raw_password or not stored_value:
+        return {'success': False, 'needs_upgrade': False}
+
+    if _hash_password(raw_password) == stored_value:
+        return {'success': True, 'needs_upgrade': False}
+    if raw_password == stored_value:
+        return {'success': True, 'needs_upgrade': True}
+    return {'success': False, 'needs_upgrade': False}
+
+
+def _sanitize_username(value: Any) -> str:
+    text = str(value or '').strip()
+    text = re.sub(r'\s+', ' ', text)
+    text = re.sub(r'[^0-9A-Za-z_\-\u4e00-\u9fff ]+', '', text)
+    return text[:30].strip()
+
+
+def _normalize_phone(value: Any) -> str:
+    digits = re.sub(r'\D+', '', str(value or ''))
+    return digits if PHONE_PATTERN.fullmatch(digits) else ''
+
+
+def _normalize_gender(value: Any) -> Optional[str]:
+    text = str(value or '').strip()
+    return text if text in PROFILE_GENDERS else None
+
+
+def _normalize_role(value: Any) -> Optional[str]:
+    text = str(value or '').strip().lower()
+    return text if text in USER_ROLES else None
+
+
+def _normalize_coach_status(value: Any) -> str:
+    text = str(value or '').strip().lower()
+    return text if text in COACH_STATUS_VALUES else 'idle'
+
+
+def _normalize_int(value: Any, minimum: Optional[int] = None, maximum: Optional[int] = None) -> Optional[int]:
+    if value in (None, ''):
+        return None
+    try:
+        numeric = int(value)
+    except (TypeError, ValueError):
+        return None
+    if minimum is not None and numeric < minimum:
+        return None
+    if maximum is not None and numeric > maximum:
+        return None
+    return numeric
+
+
+def _normalize_float(value: Any, minimum: Optional[float] = None, maximum: Optional[float] = None) -> Optional[float]:
+    if value in (None, ''):
+        return None
+    try:
+        numeric = round(float(value), 1)
+    except (TypeError, ValueError):
+        return None
+    if minimum is not None and numeric < minimum:
+        return None
+    if maximum is not None and numeric > maximum:
+        return None
+    return numeric
+
+
+def _build_local_email(namespace: str, seed: str) -> str:
+    normalized_namespace = re.sub(r'[^a-z0-9]+', '_', str(namespace or 'user').lower()).strip('_') or 'user'
+    normalized_seed = re.sub(r'[^a-z0-9]+', '_', str(seed or 'account').lower()).strip('_') or uuid.uuid4().hex[:8]
+    return f'{normalized_namespace}_{normalized_seed}@versionsport.local'
+
+
+def _resolve_register_password(payload: Dict[str, Any], fallback_seed: str) -> Dict[str, Any]:
+    password = str(payload.get('password') or '').strip()
+    if password and len(password) < 6:
+        return {'success': False, 'message': 'Password must be at least 6 characters'}
+    resolved = password or f"wx_{hashlib.sha1(fallback_seed.encode('utf-8')).hexdigest()[:12]}"
+    return {'success': True, 'password_hash': _hash_password(resolved)}
+
+
+def _build_profile_updates(payload: Dict[str, Any]) -> Dict[str, Any]:
+    updates: Dict[str, Any] = {}
+    if 'gender' in payload:
+        updates['gender'] = _normalize_gender(payload.get('gender'))
+    if 'height_cm' in payload:
+        updates['height_cm'] = _normalize_int(payload.get('height_cm'), 100, 250)
+    if 'weight_kg' in payload:
+        updates['weight_kg'] = _normalize_float(payload.get('weight_kg'), 20, 300)
+    if 'age' in payload:
+        updates['age'] = _normalize_int(payload.get('age'), 5, 120)
+    if 'expertise' in payload:
+        expertise = str(payload.get('expertise') or '').strip()
+        updates['expertise'] = expertise[:200] if expertise else None
+    return updates
+
+
+def _serialize_datetime(value: Any) -> Optional[str]:
+    if hasattr(value, 'isoformat'):
+        return value.isoformat()
+    text = str(value or '').strip()
+    return text or None
+
+
+def _role_name(role: str) -> str:
+    return {
+        'coach': '教练',
+        'vip': 'VIP用户',
+        'normal': '普通用户',
+    }.get(role, '普通用户')
+
+
+def _identity_badge_text(role: str) -> str:
+    return '教练' if role == 'coach' else 'VIP'
+
+
+def _identity_badge_style(role: str) -> str:
+    return {
+        'coach': 'coach',
+        'vip': 'vip',
+        'normal': 'normal',
+    }.get(role, 'normal')
+
+
+def _resolve_ai_remaining(role: str, ai_ask_count: int) -> int:
+    if role in {'vip', 'coach'}:
+        return -1
+    return max(0, AI_FREE_LIMIT - ai_ask_count)
+
+
+def _resolve_checkin_reward(role: str) -> int:
+    return CHECKIN_COIN_REWARD if role in {'normal', 'vip'} else 0
+
+
+def _build_vip_benefits() -> list[Dict[str, str]]:
+    return [dict(item) for item in VIP_BENEFITS]
+
+
+def _serialize_user_row(row: Dict[str, Any], coach_busy: Optional[bool] = None) -> Dict[str, Any]:
+    if not row:
+        return {}
+
+    role = _normalize_role(row.get('role')) or 'normal'
+    ai_ask_count = int(row.get('ai_ask_count') or 0)
+    coach_status = _normalize_coach_status(row.get('coach_status'))
+    coin_balance = max(0, int(row.get('coin_balance') or 0))
+    if role == 'coach' and coach_busy is not None:
+        coach_status = 'busy' if coach_busy else 'idle'
+
+    return {
+        'id': int(row.get('user_id') or row.get('id') or 0),
+        'username': row.get('username') or '',
+        'email': row.get('email') or '',
+        'avatar_url': row.get('avatar_url') or '',
+        'phone': row.get('phone') or '',
+        'gender': row.get('gender') or '',
+        'height_cm': int(row.get('height_cm') or 0) or None,
+        'weight_kg': float(row.get('weight_kg') or 0) or None,
+        'age': int(row.get('age') or 0) or None,
+        'login_type': row.get('login_type') or 'account',
+        'wechat_openid': row.get('wechat_openid') or '',
+        'role': role,
+        'role_name': _role_name(role),
+        'identity_badge_text': _identity_badge_text(role),
+        'identity_badge_style': _identity_badge_style(role),
+        'ai_ask_count': ai_ask_count,
+        'ai_ask_limit': -1 if role in {'vip', 'coach'} else AI_FREE_LIMIT,
+        'ai_remaining': _resolve_ai_remaining(role, ai_ask_count),
+        'ai_unlimited': role in {'vip', 'coach'},
+        'coin_balance': coin_balance,
+        'show_coin_balance': role in {'normal', 'vip'},
+        'vip_active': role == 'vip',
+        'vip_open_cost': VIP_OPEN_COST,
+        'can_activate_vip': role == 'normal' and coin_balance >= VIP_OPEN_COST,
+        'vip_opened_at': _serialize_datetime(row.get('vip_opened_at')),
+        'checkin_coin_reward': _resolve_checkin_reward(role),
+        'expertise': row.get('expertise') or '',
+        'coach_status': coach_status,
+        'coach_status_text': '忙碌' if coach_status == 'busy' else '空闲',
+        'created_at': _serialize_datetime(row.get('created_at')),
+        'updated_at': _serialize_datetime(row.get('updated_at')),
+    }
+
+
+def _ensure_column(cursor, table: str, column: str, definition_sql: str) -> None:
+    cursor.execute(f"SHOW COLUMNS FROM {table} LIKE %s", (column,))
+    if not cursor.fetchone():
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition_sql}")
+
+
+def _ensure_index(cursor, table: str, key_name: str, ddl_sql: str) -> None:
+    cursor.execute(f"SHOW INDEX FROM {table} WHERE Key_name = %s", (key_name,))
+    if not cursor.fetchone():
+        cursor.execute(ddl_sql)
+
+
+def ensure_user_profile_columns() -> bool:
+    ensure_upload_dirs()
+    if not check_db_connection():
+        return False
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return False
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        _ensure_column(cursor, 'users', 'phone', "VARCHAR(20) NULL")
+        _ensure_column(cursor, 'users', 'gender', "VARCHAR(10) NULL")
+        _ensure_column(cursor, 'users', 'height_cm', 'INT NULL')
+        _ensure_column(cursor, 'users', 'weight_kg', 'DECIMAL(5,1) NULL')
+        _ensure_column(cursor, 'users', 'age', 'INT NULL')
+        _ensure_column(cursor, 'users', 'login_type', "VARCHAR(20) NOT NULL DEFAULT 'account'")
+        _ensure_column(cursor, 'users', 'wechat_openid', 'VARCHAR(100) NULL')
+        _ensure_column(cursor, 'users', 'role', "VARCHAR(20) NOT NULL DEFAULT 'normal'")
+        _ensure_column(cursor, 'users', 'ai_ask_count', 'INT NOT NULL DEFAULT 0')
+        _ensure_column(cursor, 'users', 'coin_balance', 'INT NOT NULL DEFAULT 0')
+        _ensure_column(cursor, 'users', 'expertise', 'VARCHAR(255) NULL')
+        _ensure_column(cursor, 'users', 'coach_status', "VARCHAR(20) NOT NULL DEFAULT 'idle'")
+        _ensure_column(cursor, 'users', 'vip_opened_at', 'DATETIME NULL')
+        _ensure_index(cursor, 'users', 'uk_users_phone', 'ALTER TABLE users ADD UNIQUE KEY uk_users_phone (phone)')
+        _ensure_index(cursor, 'users', 'uk_users_wechat_openid', 'ALTER TABLE users ADD UNIQUE KEY uk_users_wechat_openid (wechat_openid)')
+        cursor.execute("UPDATE users SET role = 'normal' WHERE role IS NULL OR role = ''")
+        cursor.execute("UPDATE users SET ai_ask_count = 0 WHERE ai_ask_count IS NULL")
+        cursor.execute("UPDATE users SET coin_balance = 0 WHERE coin_balance IS NULL")
+        cursor.execute("UPDATE users SET coach_status = 'idle' WHERE coach_status IS NULL OR coach_status = ''")
+        connection.commit()
+        return True
+    except Error as exc:
+        print(f"Failed to ensure user profile columns: {exc}")
+        connection.rollback()
+        return False
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def ensure_coach_feature_tables() -> bool:
+    if not check_db_connection():
+        return False
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return False
+
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS coach_binding_requests (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                student_id INT NOT NULL,
+                coach_id INT NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending',
+                request_note VARCHAR(255) DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_cbr_student_status (student_id, status),
+                INDEX idx_cbr_coach_status (coach_id, status),
+                CONSTRAINT fk_cbr_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_cbr_coach FOREIGN KEY (coach_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS coach_bindings (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                student_id INT NOT NULL,
+                coach_id INT NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'active',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                accepted_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                ended_at TIMESTAMP NULL DEFAULT NULL,
+                INDEX idx_cb_student_status (student_id, status),
+                INDEX idx_cb_coach_status (coach_id, status),
+                CONSTRAINT fk_cb_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_cb_coach FOREIGN KEY (coach_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS coach_chat_messages (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                student_id INT NOT NULL,
+                coach_id INT NOT NULL,
+                sender_id INT NOT NULL,
+                receiver_id INT NOT NULL,
+                message_type VARCHAR(20) NOT NULL DEFAULT 'text',
+                content TEXT,
+                media_url VARCHAR(255) DEFAULT NULL,
+                metadata_json TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_ccm_room_time (student_id, coach_id, created_at),
+                CONSTRAINT fk_ccm_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_ccm_coach FOREIGN KEY (coach_id) REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_ccm_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_ccm_receiver FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS coach_live_sessions (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                student_id INT NOT NULL,
+                coach_id INT NOT NULL,
+                created_by INT NOT NULL,
+                mode VARCHAR(30) NOT NULL DEFAULT 'one_way_video',
+                status VARCHAR(20) NOT NULL DEFAULT 'pending',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_cls_room_status (student_id, coach_id, status),
+                CONSTRAINT fk_cls_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_cls_coach FOREIGN KEY (coach_id) REFERENCES users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_cls_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        connection.commit()
+        return True
+    except Error as exc:
+        print(f"Failed to ensure coach feature tables: {exc}")
+        connection.rollback()
+        return False
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _load_user_role(cursor, user_id: int) -> str:
+    cursor.execute('SELECT role FROM users WHERE id = %s LIMIT 1', (user_id,))
+    row = cursor.fetchone() or {}
+    return _normalize_role(row.get('role')) or 'normal'
+
+
+def _coach_is_busy(cursor, coach_id: int) -> bool:
+    cursor.execute(
+        """
+        SELECT id
+        FROM coach_bindings
+        WHERE coach_id = %s AND status = 'active'
+        LIMIT 1
+        """,
+        (coach_id,),
+    )
+    return bool(cursor.fetchone())
+
+
+def _student_has_active_binding(cursor, student_id: int) -> bool:
+    cursor.execute(
+        """
+        SELECT id
+        FROM coach_bindings
+        WHERE student_id = %s AND status = 'active'
+        LIMIT 1
+        """,
+        (student_id,),
+    )
+    return bool(cursor.fetchone())
+
+
+def get_user_profile(user_id: int) -> Dict[str, Any]:
+    if user_id <= 0:
+        return {}
+    if not ensure_user_profile_columns() or not ensure_coach_feature_tables():
+        return {}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT id, username, email, avatar_url, phone, gender, height_cm, weight_kg, age,
+                   login_type, wechat_openid, role, ai_ask_count, coin_balance, expertise,
+                   coach_status, vip_opened_at, created_at, updated_at
+            FROM users
+            WHERE id = %s
+            LIMIT 1
+            """,
+            (user_id,),
+        )
+        row = cursor.fetchone() or {}
+        coach_busy = None
+        if row and (_normalize_role(row.get('role')) or 'normal') == 'coach':
+            coach_busy = _coach_is_busy(cursor, user_id)
+        return _serialize_user_row(row, coach_busy)
+    except Error as exc:
+        print(f"Failed to get user profile: {exc}")
+        return {}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def update_user_profile(user_id: int, payload: Dict[str, Any]) -> Dict[str, Any]:
+    if user_id <= 0:
+        return {'success': False, 'message': '无效的用户'}
+    if not ensure_user_profile_columns():
+        return {'success': False, 'message': 'database unavailable'}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable'}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute('SELECT id, role FROM users WHERE id = %s LIMIT 1', (user_id,))
+        user_row = cursor.fetchone()
+        if not user_row:
+            return {'success': False, 'message': '用户不存在'}
+        current_role = _normalize_role(user_row.get('role')) or 'normal'
+
+        updates: Dict[str, Any] = {}
+        if 'username' in payload:
+            username = _sanitize_username(payload.get('username'))
+            if not username:
+                return {'success': False, 'message': '请输入用户名'}
+            cursor.execute('SELECT id FROM users WHERE username = %s AND id <> %s LIMIT 1', (username, user_id))
+            if cursor.fetchone():
+                return {'success': False, 'message': '用户名已存在'}
+            updates['username'] = username
+
+        if 'phone' in payload:
+            phone_raw = payload.get('phone')
+            phone = None if phone_raw in (None, '') else _normalize_phone(phone_raw)
+            if phone_raw not in (None, '') and not phone:
+                return {'success': False, 'message': '请输入正确的手机号'}
+            if phone:
+                cursor.execute('SELECT id FROM users WHERE phone = %s AND id <> %s LIMIT 1', (phone, user_id))
+                if cursor.fetchone():
+                    return {'success': False, 'message': '手机号已存在'}
+            updates['phone'] = phone
+
+        if 'avatar_url' in payload:
+            avatar_url = str(payload.get('avatar_url') or '').strip()
+            updates['avatar_url'] = avatar_url or None
+
+        updates.update(_build_profile_updates(payload))
+        if current_role != 'coach' and 'expertise' in updates:
+            updates['expertise'] = None
+
+        if not updates:
+            return {'success': True, 'message': 'no changes', 'user': get_user_profile(user_id)}
+
+        columns = ', '.join(f"{key} = %s" for key in updates)
+        values = list(updates.values()) + [user_id]
+        cursor.execute(f"UPDATE users SET {columns} WHERE id = %s", values)
+        connection.commit()
+        return {'success': True, 'message': 'updated', 'user': get_user_profile(user_id)}
+    except Error as exc:
+        print(f"Failed to update user profile: {exc}")
+        connection.rollback()
+        return {'success': False, 'message': '更新失败'}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def update_user_avatar(user_id: int, avatar_url: str) -> bool:
+    if user_id <= 0 or not ensure_user_profile_columns():
+        return False
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return False
+
+    cursor = connection.cursor()
+    try:
+        cursor.execute('UPDATE users SET avatar_url = %s WHERE id = %s', (avatar_url or None, user_id))
+        connection.commit()
+        return cursor.rowcount >= 0
+    except Error as exc:
+        print(f"Failed to update user avatar: {exc}")
+        connection.rollback()
+        return False
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_exercise_images(exercise_type: str) -> list[Dict[str, Any]]:
+    if not check_db_connection():
+        return []
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return []
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT id, exercise_type, image_path, description, created_at
+            FROM exercise_images
+            WHERE exercise_type = %s
+            ORDER BY id ASC
+            """,
+            (exercise_type,),
+        )
+        rows = []
+        for row in cursor.fetchall() or []:
+            rows.append({
+                'id': int(row.get('id') or 0),
+                'exercise_type': row.get('exercise_type') or '',
+                'image_path': row.get('image_path') or '',
+                'description': row.get('description') or '',
+                'created_at': _serialize_datetime(row.get('created_at')),
+            })
+        return rows
+    except Error as exc:
+        print(f"Failed to get exercise images: {exc}")
+        return []
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def save_exercise_record(
+    user_id: int,
+    exercise_type: str,
+    score: float,
+    count: int,
+    duration: Optional[int] = None,
+    video_path: Optional[str] = None,
+    image_path: Optional[str] = None,
+    feedback: Optional[str] = None,
+) -> bool:
+    if user_id <= 0 or not check_db_connection():
+        return False
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return False
+
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """
+            INSERT INTO exercise_records
+            (user_id, exercise_type, score, count, duration, video_path, image_path, feedback)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                user_id,
+                exercise_type,
+                round(float(score or 0), 2),
+                int(count or 0),
+                int(duration or 0) if duration not in (None, '') else None,
+                video_path,
+                image_path,
+                feedback,
+            ),
+        )
+        connection.commit()
+        return True
+    except Error as exc:
+        print(f"Failed to save exercise record: {exc}")
+        connection.rollback()
+        return False
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_ai_quota(user_id: int) -> Dict[str, Any]:
+    profile = get_user_profile(int(user_id or 0))
+    if not profile:
+        return {'success': False, 'allowed': False, 'message': '请先登录后再使用 AI 提问'}
+
+    role = profile.get('role') or 'normal'
+    ai_ask_count = int(profile.get('ai_ask_count') or 0)
+    remaining = _resolve_ai_remaining(role, ai_ask_count)
+    allowed = role in {'vip', 'coach'} or remaining > 0
+    return {
+        'success': True,
+        'allowed': allowed,
+        'role': role,
+        'role_name': profile.get('role_name') or _role_name(role),
+        'ai_ask_count': ai_ask_count,
+        'limit': -1 if role in {'vip', 'coach'} else AI_FREE_LIMIT,
+        'remaining': remaining,
+        'unlimited': role in {'vip', 'coach'},
+        'message': '' if allowed else '普通用户 AI 提问次数已用完，升级为VIP可开放更多次数',
+    }
+
+
+def consume_ai_quota(user_id: int) -> Dict[str, Any]:
+    if user_id <= 0 or not ensure_user_profile_columns():
+        return {'success': False, 'allowed': False}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'allowed': False}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute('SELECT role, ai_ask_count FROM users WHERE id = %s LIMIT 1', (user_id,))
+        row = cursor.fetchone() or {}
+        role = _normalize_role(row.get('role')) or 'normal'
+        ai_ask_count = int(row.get('ai_ask_count') or 0)
+        if role == 'normal':
+            cursor.execute('UPDATE users SET ai_ask_count = %s WHERE id = %s', (ai_ask_count + 1, user_id))
+            connection.commit()
+        return get_ai_quota(user_id)
+    except Error as exc:
+        print(f"Failed to consume ai quota: {exc}")
+        connection.rollback()
+        return {'success': False, 'allowed': False}
+    finally:
+        cursor.close()
+        connection.close()
+
+def _build_coach_card(row: Dict[str, Any], busy: bool, request_status: str = '') -> Dict[str, Any]:
+    user = _serialize_user_row(row, busy)
+    return {
+        'id': user.get('id'),
+        'username': user.get('username'),
+        'avatar_url': user.get('avatar_url'),
+        'gender': user.get('gender'),
+        'height_cm': user.get('height_cm'),
+        'weight_kg': user.get('weight_kg'),
+        'age': user.get('age'),
+        'expertise': user.get('expertise'),
+        'status': 'busy' if busy else 'idle',
+        'status_text': '忙碌' if busy else '空闲',
+        'request_status': request_status,
+        'request_status_text': '待处理' if request_status == 'pending' else '',
+        'can_select': (not busy) and request_status != 'pending',
+    }
+
+
+def _build_student_summary(cursor, student_id: int) -> Dict[str, Any]:
+    since = datetime.now() - timedelta(days=7)
+    cursor.execute(
+        """
+        SELECT COUNT(*) AS total_count,
+               COALESCE(AVG(score), 0) AS avg_score,
+               COALESCE(SUM(COALESCE(duration, 0)), 0) AS total_duration
+        FROM exercise_records
+        WHERE user_id = %s AND created_at >= %s
+        """,
+        (student_id, since),
+    )
+    row = cursor.fetchone() or {}
+    total_duration_seconds = float(row.get('total_duration') or 0)
+    return {
+        'count': int(row.get('total_count') or 0),
+        'avg_score': round(float(row.get('avg_score') or 0), 1),
+        'duration_minutes': round(total_duration_seconds / 60.0, 1),
+    }
+
+
+def _build_recent_records(cursor, student_id: int, limit: int = 5) -> list[Dict[str, Any]]:
+    cursor.execute(
+        """
+        SELECT id, exercise_type, score, count, duration, feedback, created_at
+        FROM exercise_records
+        WHERE user_id = %s
+        ORDER BY created_at DESC
+        LIMIT %s
+        """,
+        (student_id, limit),
+    )
+    rows = []
+    for row in cursor.fetchall() or []:
+        rows.append({
+                'id': int(row.get('id') or 0),
+            'exercise_type': row.get('exercise_type') or '',
+            'score': round(float(row.get('score') or 0), 1),
+            'count': int(row.get('count') or 0),
+            'duration_minutes': round(float(row.get('duration') or 0) / 60.0, 1),
+            'feedback': row.get('feedback') or '',
+            'created_at': _serialize_datetime(row.get('created_at')),
+        })
+    return rows
+
+
+def get_coach_cards(student_id: int) -> Dict[str, Any]:
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable', 'cards': []}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable', 'cards': []}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        role = _load_user_role(cursor, student_id)
+        if role != 'vip':
+            return {'success': False, 'message': '升级为vip后才可进入', 'cards': []}
+
+        request_status_map: Dict[int, str] = {}
+        cursor.execute(
+            """
+            SELECT coach_id, status
+            FROM coach_binding_requests
+            WHERE student_id = %s AND status = 'pending'
+            ORDER BY id DESC
+            """,
+            (student_id,),
+        )
+        for row in cursor.fetchall() or []:
+            request_status_map[int(row.get('coach_id') or 0)] = str(row.get('status') or '')
+
+        cursor.execute(
+            """
+            SELECT id, username, avatar_url, gender, height_cm, weight_kg, age,
+                   role, ai_ask_count, expertise, coach_status, created_at, updated_at
+            FROM users
+            WHERE role = 'coach'
+            ORDER BY updated_at DESC, id DESC
+            """
+        )
+        cards = []
+        for row in cursor.fetchall() or []:
+            coach_id = int(row.get('id') or 0)
+            cards.append(_build_coach_card(row, _coach_is_busy(cursor, coach_id), request_status_map.get(coach_id, '')))
+        cards.sort(key=lambda item: (item['status'] != 'idle', item['username']))
+        return {'success': True, 'cards': cards}
+    except Error as exc:
+        print(f"Failed to get coach cards: {exc}")
+        return {'success': False, 'message': '加载教练列表失败', 'cards': []}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_binding_status(user_id: int) -> Dict[str, Any]:
+    profile = get_user_profile(user_id)
+    if not profile:
+        return {'success': False, 'message': '用户不存在'}
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable'}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable'}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        role = profile.get('role') or 'normal'
+        if role == 'coach':
+            cursor.execute(
+                """
+                SELECT b.id, b.student_id, b.coach_id, b.status, b.accepted_at,
+                       u.id AS user_id, u.username, u.avatar_url, u.gender, u.height_cm, u.weight_kg, u.age,
+                       u.role, u.ai_ask_count, u.expertise, u.coach_status, u.created_at, u.updated_at
+                FROM coach_bindings b
+                JOIN users u ON u.id = b.student_id
+                WHERE b.coach_id = %s AND b.status = 'active'
+                ORDER BY b.id DESC
+                LIMIT 1
+                """,
+                (user_id,),
+            )
+            active = cursor.fetchone()
+            cursor.execute("SELECT COUNT(*) AS total FROM coach_binding_requests WHERE coach_id = %s AND status = 'pending'", (user_id,))
+            pending_total = int((cursor.fetchone() or {}).get('total') or 0)
+            active_binding = None
+            if active:
+                student_id = int(active.get('user_id') or 0)
+                active_binding = {
+                    'id': int(active.get('id') or 0),
+                    'status': active.get('status') or 'active',
+                    'accepted_at': _serialize_datetime(active.get('accepted_at')),
+                    'target_user': _serialize_user_row(active),
+                    'student_summary': _build_student_summary(cursor, student_id),
+                    'recent_records': _build_recent_records(cursor, student_id),
+                }
+            return {
+                'success': True,
+                'role': role,
+                'role_name': profile.get('role_name'),
+                'has_active_binding': bool(active_binding),
+                'active_binding': active_binding,
+                'pending_count': pending_total,
+            }
+
+        cursor.execute(
+            """
+            SELECT b.id, b.student_id, b.coach_id, b.status, b.accepted_at,
+                   u.id AS user_id, u.username, u.avatar_url, u.gender, u.height_cm, u.weight_kg, u.age,
+                   u.role, u.ai_ask_count, u.expertise, u.coach_status, u.created_at, u.updated_at
+            FROM coach_bindings b
+            JOIN users u ON u.id = b.coach_id
+            WHERE b.student_id = %s AND b.status = 'active'
+            ORDER BY b.id DESC
+            LIMIT 1
+            """,
+            (user_id,),
+        )
+        active = cursor.fetchone()
+        if active:
+            return {
+                'success': True,
+                'role': role,
+                'role_name': profile.get('role_name'),
+                'has_active_binding': True,
+                'active_binding': {
+                    'id': int(active.get('id') or 0),
+                    'status': active.get('status') or 'active',
+                    'accepted_at': _serialize_datetime(active.get('accepted_at')),
+                    'target_user': _build_coach_card(active, True),
+                },
+                'pending_request': None,
+            }
+
+        cursor.execute(
+            """
+            SELECT r.id, r.status, r.request_note, r.created_at,
+                   u.id AS user_id, u.username, u.avatar_url, u.gender, u.height_cm, u.weight_kg, u.age,
+                   u.role, u.ai_ask_count, u.expertise, u.coach_status, u.created_at AS user_created_at, u.updated_at
+            FROM coach_binding_requests r
+            JOIN users u ON u.id = r.coach_id
+            WHERE r.student_id = %s AND r.status = 'pending'
+            ORDER BY r.id DESC
+            LIMIT 1
+            """,
+            (user_id,),
+        )
+        pending = cursor.fetchone()
+        pending_request = None
+        if pending:
+            pending_request = {
+                'id': int(pending.get('id') or 0),
+                'status': pending.get('status') or 'pending',
+                'created_at': _serialize_datetime(pending.get('created_at')),
+                'target_user': _build_coach_card(pending, False, 'pending'),
+            }
+        return {
+            'success': True,
+            'role': role,
+            'role_name': profile.get('role_name'),
+            'has_active_binding': False,
+            'active_binding': None,
+            'pending_request': pending_request,
+        }
+    except Error as exc:
+        print(f"Failed to get binding status: {exc}")
+        return {'success': False, 'message': '加载绑定状态失败'}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def request_bind_coach(student_id: int, coach_id: int, note: str = '') -> Dict[str, Any]:
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable'}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable'}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        if _load_user_role(cursor, student_id) != 'vip':
+            return {'success': False, 'message': '升级为vip后才可进入'}
+        if _load_user_role(cursor, coach_id) != 'coach':
+            return {'success': False, 'message': '该用户不是教练'}
+        if _student_has_active_binding(cursor, student_id):
+            return {'success': False, 'message': '你已绑定私人教练'}
+        if _coach_is_busy(cursor, coach_id):
+            return {'success': False, 'message': '该教练当前忙碌，暂时不能绑定'}
+
+        cursor.execute("SELECT id FROM coach_binding_requests WHERE student_id = %s AND status = 'pending' LIMIT 1", (student_id,))
+        if cursor.fetchone():
+            return {'success': False, 'message': '你已有待处理的绑定申请'}
+
+        cursor.execute(
+            """
+            INSERT INTO coach_binding_requests (student_id, coach_id, status, request_note)
+            VALUES (%s, %s, 'pending', %s)
+            """,
+            (student_id, coach_id, str(note or '')[:255] or None),
+        )
+        connection.commit()
+        return {'success': True, 'message': '绑定申请已提交', 'request_id': int(cursor.lastrowid)}
+    except Error as exc:
+        print(f"Failed to request coach binding: {exc}")
+        connection.rollback()
+        return {'success': False, 'message': '提交绑定申请失败'}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_coach_dashboard(coach_id: int) -> Dict[str, Any]:
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable', 'pending_requests': [], 'active_students': []}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable', 'pending_requests': [], 'active_students': []}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        if _load_user_role(cursor, coach_id) != 'coach':
+            return {'success': False, 'message': '仅教练可查看', 'pending_requests': [], 'active_students': []}
+
+        cursor.execute(
+            """
+            SELECT r.id, r.student_id, r.coach_id, r.status, r.request_note, r.created_at,
+                   u.id AS user_id, u.username, u.avatar_url, u.gender, u.height_cm, u.weight_kg, u.age,
+                   u.role, u.ai_ask_count, u.expertise, u.coach_status, u.created_at AS user_created_at, u.updated_at
+            FROM coach_binding_requests r
+            JOIN users u ON u.id = r.student_id
+            WHERE r.coach_id = %s AND r.status = 'pending'
+            ORDER BY r.created_at DESC
+            """,
+            (coach_id,),
+        )
+        pending_requests = []
+        for row in cursor.fetchall() or []:
+            student_id = int(row.get('user_id') or 0)
+            pending_requests.append({
+                'id': int(row.get('id') or 0),
+                'status': row.get('status') or 'pending',
+                'request_note': row.get('request_note') or '',
+                'created_at': _serialize_datetime(row.get('created_at')),
+                'student': _serialize_user_row(row),
+                'student_summary': _build_student_summary(cursor, student_id),
+            })
+
+        cursor.execute(
+            """
+            SELECT b.id, b.student_id, b.coach_id, b.status, b.accepted_at,
+                   u.id AS user_id, u.username, u.avatar_url, u.gender, u.height_cm, u.weight_kg, u.age,
+                   u.role, u.ai_ask_count, u.expertise, u.coach_status, u.created_at, u.updated_at
+            FROM coach_bindings b
+            JOIN users u ON u.id = b.student_id
+            WHERE b.coach_id = %s AND b.status = 'active'
+            ORDER BY b.accepted_at DESC
+            """,
+            (coach_id,),
+        )
+        active_students = []
+        for row in cursor.fetchall() or []:
+            student_id = int(row.get('user_id') or 0)
+            active_students.append({
+                'id': int(row.get('id') or 0),
+                'status': row.get('status') or 'active',
+                'accepted_at': _serialize_datetime(row.get('accepted_at')),
+                'student': _serialize_user_row(row),
+                'student_summary': _build_student_summary(cursor, student_id),
+                'recent_records': _build_recent_records(cursor, student_id),
+            })
+        return {'success': True, 'pending_requests': pending_requests, 'active_students': active_students}
+    except Error as exc:
+        print(f"Failed to get coach dashboard: {exc}")
+        return {'success': False, 'message': '加载学员信息失败', 'pending_requests': [], 'active_students': []}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _insert_system_message(cursor, student_id: int, coach_id: int, content: str, metadata: Optional[Dict[str, Any]] = None) -> None:
+    cursor.execute(
+        """
+        INSERT INTO coach_chat_messages
+        (student_id, coach_id, sender_id, receiver_id, message_type, content, media_url, metadata_json)
+        VALUES (%s, %s, %s, %s, 'system', %s, NULL, %s)
+        """,
+        (student_id, coach_id, coach_id, student_id, content, json.dumps(metadata or {}, ensure_ascii=False)),
+    )
+
+
+def respond_bind_request(coach_id: int, request_id: int, action: str) -> Dict[str, Any]:
+    normalized_action = 'accept' if str(action or '').strip().lower() in {'accept', 'accepted', 'approve'} else 'reject'
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable'}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable'}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        if _load_user_role(cursor, coach_id) != 'coach':
+            return {'success': False, 'message': '仅教练可处理申请'}
+
+        cursor.execute(
+            """
+            SELECT id, student_id, coach_id, status
+            FROM coach_binding_requests
+            WHERE id = %s AND coach_id = %s
+            LIMIT 1
+            """,
+            (request_id, coach_id),
+        )
+        request_row = cursor.fetchone()
+        if not request_row or request_row.get('status') != 'pending':
+            return {'success': False, 'message': '申请不存在或已处理'}
+
+        student_id = int(request_row.get('student_id') or 0)
+        if normalized_action == 'reject':
+            cursor.execute("UPDATE coach_binding_requests SET status = 'rejected' WHERE id = %s", (request_id,))
+            connection.commit()
+            return {'success': True, 'message': '已拒绝绑定申请'}
+
+        if _coach_is_busy(cursor, coach_id):
+            return {'success': False, 'message': '你当前已有绑定学员'}
+        if _student_has_active_binding(cursor, student_id):
+            return {'success': False, 'message': '该学员已绑定其他教练'}
+
+        cursor.execute("UPDATE coach_binding_requests SET status = 'accepted' WHERE id = %s", (request_id,))
+        cursor.execute(
+            """
+            UPDATE coach_binding_requests
+            SET status = 'rejected'
+            WHERE coach_id = %s AND student_id <> %s AND status = 'pending'
+            """,
+            (coach_id, student_id),
+        )
+        cursor.execute(
+            """
+            UPDATE coach_binding_requests
+            SET status = 'rejected'
+            WHERE student_id = %s AND coach_id <> %s AND status = 'pending'
+            """,
+            (student_id, coach_id),
+        )
+        cursor.execute(
+            """
+            INSERT INTO coach_bindings (student_id, coach_id, status)
+            VALUES (%s, %s, 'active')
+            """,
+            (student_id, coach_id),
+        )
+        cursor.execute("UPDATE users SET coach_status = 'busy' WHERE id = %s", (coach_id,))
+        _insert_system_message(cursor, student_id, coach_id, '已成功建立一对一辅导关系，后续可在聊天中发送文字、图片、视频和实时指导请求。')
+        connection.commit()
+        return {'success': True, 'message': '已接受绑定申请'}
+    except Error as exc:
+        print(f"Failed to respond bind request: {exc}")
+        connection.rollback()
+        return {'success': False, 'message': '处理绑定申请失败'}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _resolve_active_binding(cursor, user_id: int, target_user_id: int) -> Optional[Dict[str, Any]]:
+    role = _load_user_role(cursor, user_id)
+    if role == 'coach':
+        cursor.execute(
+            """
+            SELECT id, student_id, coach_id, status
+            FROM coach_bindings
+            WHERE coach_id = %s AND student_id = %s AND status = 'active'
+            LIMIT 1
+            """,
+            (user_id, target_user_id),
+        )
+    else:
+        cursor.execute(
+            """
+            SELECT id, student_id, coach_id, status
+            FROM coach_bindings
+            WHERE student_id = %s AND coach_id = %s AND status = 'active'
+            LIMIT 1
+            """,
+            (user_id, target_user_id),
+        )
+    row = cursor.fetchone()
+    if row:
+        row['requester_role'] = role
+    return row
+
+
+def get_chat_room(user_id: int, target_user_id: int) -> Dict[str, Any]:
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable', 'messages': []}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable', 'messages': []}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        binding = _resolve_active_binding(cursor, user_id, target_user_id)
+        if not binding:
+            return {'success': False, 'message': '当前尚未建立一对一辅导关系', 'messages': []}
+
+        student_id = int(binding.get('student_id') or 0)
+        coach_id = int(binding.get('coach_id') or 0)
+        cursor.execute(
+            """
+            SELECT id, sender_id, receiver_id, message_type, content, media_url, metadata_json, created_at
+            FROM coach_chat_messages
+            WHERE student_id = %s AND coach_id = %s
+            ORDER BY created_at ASC, id ASC
+            """,
+            (student_id, coach_id),
+        )
+        messages = []
+        for row in cursor.fetchall() or []:
+            metadata = {}
+            try:
+                metadata = json.loads(row.get('metadata_json') or '{}')
+            except (TypeError, ValueError):
+                metadata = {}
+            messages.append({
+                'id': int(row.get('id') or 0),
+                'sender_id': int(row.get('sender_id') or 0),
+                'receiver_id': int(row.get('receiver_id') or 0),
+                'message_type': row.get('message_type') or 'text',
+                'content': row.get('content') or '',
+                'media_url': row.get('media_url') or '',
+                'metadata': metadata,
+                'created_at': _serialize_datetime(row.get('created_at')),
+                'is_self': int(row.get('sender_id') or 0) == user_id,
+            })
+
+        payload = {
+            'success': True,
+            'binding_id': int(binding.get('id') or 0),
+            'student_id': student_id,
+            'coach_id': coach_id,
+            'peer_profile': get_user_profile(target_user_id),
+            'messages': messages,
+        }
+        if binding.get('requester_role') == 'coach':
+            payload['student_summary'] = _build_student_summary(cursor, student_id)
+            payload['recent_records'] = _build_recent_records(cursor, student_id)
+        return payload
+    except Error as exc:
+        print(f"Failed to get chat room: {exc}")
+        return {'success': False, 'message': '加载聊天记录失败', 'messages': []}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def send_chat_message(sender_id: int, receiver_id: int, content: str = '', message_type: str = 'text', media_url: str = '', metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    normalized_type = str(message_type or 'text').strip().lower()
+    if normalized_type not in CHAT_MESSAGE_TYPES:
+        normalized_type = 'text'
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable'}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable'}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        binding = _resolve_active_binding(cursor, sender_id, receiver_id)
+        if not binding:
+            return {'success': False, 'message': '当前尚未建立一对一辅导关系'}
+
+        normalized_content = str(content or '').strip()
+        normalized_media_url = str(media_url or '').strip()
+        if normalized_type == 'text' and not normalized_content:
+            return {'success': False, 'message': '消息内容不能为空'}
+        if normalized_type in {'image', 'video'} and not normalized_media_url:
+            return {'success': False, 'message': '请先上传媒体文件'}
+
+        student_id = int(binding.get('student_id') or 0)
+        coach_id = int(binding.get('coach_id') or 0)
+        cursor.execute(
+            """
+            INSERT INTO coach_chat_messages
+            (student_id, coach_id, sender_id, receiver_id, message_type, content, media_url, metadata_json)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                student_id,
+                coach_id,
+                sender_id,
+                receiver_id,
+                normalized_type,
+                normalized_content or None,
+                normalized_media_url or None,
+                json.dumps(metadata or {}, ensure_ascii=False),
+            ),
+        )
+        connection.commit()
+        return {
+            'success': True,
+            'message': '发送成功',
+            'chat_message': {
+                'id': int(cursor.lastrowid),
+                'sender_id': sender_id,
+                'receiver_id': receiver_id,
+                'message_type': normalized_type,
+                'content': normalized_content,
+                'media_url': normalized_media_url,
+                'metadata': metadata or {},
+                'created_at': datetime.now().isoformat(),
+                'is_self': True,
+            },
+        }
+    except Error as exc:
+        print(f"Failed to send chat message: {exc}")
+        connection.rollback()
+        return {'success': False, 'message': '发送消息失败'}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def save_chat_media(user_id: int, upload: UploadFile, contents: bytes) -> Dict[str, Any]:
+    ensure_upload_dirs()
+    extension = Path(upload.filename or '').suffix.lower()
+    allowed = ALLOWED_IMAGE_EXTENSIONS | ALLOWED_VIDEO_EXTENSIONS
+    if extension not in allowed:
+        return {'success': False, 'message': '仅支持图片或视频文件'}
+
+    media_type = 'image' if extension in ALLOWED_IMAGE_EXTENSIONS else 'video'
+    filename = f"chat_{user_id}_{uuid.uuid4().hex}{extension}"
+    target_path = CHAT_MEDIA_DIR / filename
+    try:
+        with open(target_path, 'wb') as file_obj:
+            file_obj.write(contents)
+    except OSError as exc:
+        print(f"Failed to save chat media: {exc}")
+        return {'success': False, 'message': '保存媒体文件失败'}
+
+    return {
+        'success': True,
+        'message': 'uploaded',
+        'media_type': media_type,
+        'media_url': f"/static/uploads/coach_media/{filename}",
+    }
+
+
+def create_live_guidance_request(student_id: int, coach_id: int) -> Dict[str, Any]:
+    if not ensure_coach_feature_tables():
+        return {'success': False, 'message': 'database unavailable'}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {'success': False, 'message': 'database unavailable'}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        binding = _resolve_active_binding(cursor, student_id, coach_id)
+        if not binding:
+            return {'success': False, 'message': '当前尚未建立一对一辅导关系'}
+        if int(binding.get('student_id') or 0) != student_id:
+            return {'success': False, 'message': '仅学员可以发起实时指导'}
+
+        cursor.execute(
+            """
+            INSERT INTO coach_live_sessions (student_id, coach_id, created_by, mode, status)
+            VALUES (%s, %s, %s, 'one_way_video', 'pending')
+            """,
+            (student_id, coach_id, student_id),
+        )
+        session_id = int(cursor.lastrowid)
+        _insert_system_message(cursor, student_id, coach_id, '学员发起了实时视频指导请求：学员开启摄像头，教练通过聊天进行动作纠正。', {'session_id': session_id, 'mode': 'one_way_video'})
+        connection.commit()
+        return {'success': True, 'message': '已向教练发起实时指导请求', 'session_id': session_id}
+    except Error as exc:
+        print(f"Failed to create live guidance request: {exc}")
+        connection.rollback()
+        return {'success': False, 'message': '发起实时指导失败'}
+    finally:
+        cursor.close()
+        connection.close()
+def _wechat_credentials_ready() -> bool:
+    return bool(WECHAT_APP_ID and WECHAT_APP_SECRET)
+
+
+def _wechat_json_request(url: str, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    data = None
+    headers = {"Accept": "application/json"}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json; charset=utf-8"
+
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers=headers,
+        method="POST" if data is not None else "GET",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            charset = response.headers.get_content_charset() or "utf-8"
+            raw = response.read().decode(charset, errors="ignore")
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="ignore")
+        try:
+            return json.loads(raw) if raw else {"errcode": exc.code, "errmsg": str(exc)}
+        except Exception:
+            return {"errcode": exc.code, "errmsg": raw or str(exc)}
+    except Exception as exc:
+        return {"errcode": -1, "errmsg": str(exc)}
+
+
+def _build_wechat_url(path: str, params: Dict[str, Any]) -> str:
+    return f"https://api.weixin.qq.com{path}?{urllib.parse.urlencode(params)}"
+
+
+def _compose_wechat_error(action: str, data: Dict[str, Any], default_message: str) -> str:
+    errcode = data.get("errcode")
+    errmsg = str(data.get("errmsg") or "").strip()
+    suffix = []
+    if errcode not in (None, "", 0, "0"):
+        suffix.append(f"errcode={errcode}")
+    if errmsg:
+        suffix.append(errmsg)
+    if suffix:
+        return f"{action}: {'; '.join(suffix)}"
+    return f"{action}: {default_message}"
+
+
+def _exchange_wechat_code(login_code: Any) -> Dict[str, Any]:
+    code = str(login_code or "").strip()
+    if not code:
+        return {"success": False, "message": "Missing WeChat login code"}
+    if not _wechat_credentials_ready():
+        return {"success": False, "message": WECHAT_CONFIG_ERROR_MESSAGE}
+
+    data = _wechat_json_request(
+        _build_wechat_url(
+            "/sns/jscode2session",
+            {
+                "appid": WECHAT_APP_ID,
+                "secret": WECHAT_APP_SECRET,
+                "js_code": code,
+                "grant_type": "authorization_code",
+            },
+        )
+    )
+
+    openid = _normalize_wechat_openid(data.get("openid"))
+    session_key = str(data.get("session_key") or "").strip()
+    if data.get("errcode") or not openid or not session_key:
+        return {
+            "success": False,
+            "message": _compose_wechat_error("WeChat login failed", data, "code2session failed"),
+        }
+
+    return {
+        "success": True,
+        "openid": openid,
+        "session_key": session_key,
+        "unionid": str(data.get("unionid") or "").strip() or None,
+    }
+
+
+def _get_wechat_access_token(force_refresh: bool = False) -> Dict[str, Any]:
+    now = datetime.utcnow()
+    cached_value = str(WECHAT_ACCESS_TOKEN_CACHE.get("value") or "")
+    cached_expire = WECHAT_ACCESS_TOKEN_CACHE.get("expires_at") or datetime.min
+    if not force_refresh and cached_value and cached_expire > now:
+        return {"success": True, "access_token": cached_value}
+
+    if not _wechat_credentials_ready():
+        return {"success": False, "message": WECHAT_CONFIG_ERROR_MESSAGE}
+
+    data = _wechat_json_request(
+        _build_wechat_url(
+            "/cgi-bin/token",
+            {
+                "grant_type": "client_credential",
+                "appid": WECHAT_APP_ID,
+                "secret": WECHAT_APP_SECRET,
+            },
+        )
+    )
+
+    access_token = str(data.get("access_token") or "").strip()
+    if data.get("errcode") or not access_token:
+        return {
+            "success": False,
+            "message": _compose_wechat_error("Failed to get WeChat access_token", data, "token request failed"),
+        }
+
+    expires_in = int(data.get("expires_in") or 7200)
+    WECHAT_ACCESS_TOKEN_CACHE["value"] = access_token
+    WECHAT_ACCESS_TOKEN_CACHE["expires_at"] = now + timedelta(seconds=max(expires_in - 300, 300))
+    return {"success": True, "access_token": access_token}
+
+
+def login_wechat_user(payload: Dict[str, Any]) -> Dict[str, Any]:
+    code = str(payload.get("code") or "").strip()
+    if not code:
+        return {"success": False, "message": "缂傚倸鍊搁崐鎼佸磹閹间礁纾归柟闂寸绾惧綊鏌熼梻瀵割槮缁炬儳缍婇弻鐔兼⒒鐎靛壊妲紒鐐劤缂嶅﹪寮婚悢鍏尖拻閻庨潧澹婂Σ顔剧磼閻愵剙鍔ょ紓宥咃躬瀵鎮㈤崗灏栨嫽闁诲酣娼ф竟濠偽ｉ鍓х＜闁绘劦鍓欓崝銈囩磽瀹ュ拑韬€殿喖顭烽幃銏ゅ礂鐏忔牗瀚介梺璇查叄濞佳勭珶婵犲伣锝夘敊閸撗咃紲闂佺粯鍔﹂崜娆撳礉閵堝洨纾界€广儱鎷戦煬顒傗偓娈垮枛椤兘骞冮姀銈呯閻忓繑鐗楃€氫粙姊虹拠鏌ュ弰婵炰匠鍕彾濠电姴浼ｉ敐澶樻晩闁告挆鍜冪闯濠电偠鎻徊浠嬪箹椤愶妇鈧攱淇婇悙顏勨偓銈夊磻閸曨垁鍥垂椤愶紕绠氶梺姹囧灮椤牏绮堢€ｎ偁浜滈柡宥冨妽閻ㄦ垿鏌ｉ妶鍌氫壕闂傚倸鍊风粈浣圭珶婵犲洤纾婚柛娑卞姸閸濆嫷娼ㄩ柍褜鍓熼妴渚€骞橀幇浣告倯婵犮垼娉涢鍌炲箯閾忓湱纾藉ù锝呭閸庡繑绻涚涵椋庣瘈妞ゃ垺鎸歌灃闁告劦浜為敍婊勭節閵忥絾纭鹃柡鍫墴瀵娊顢楅埀顒勫煘閹达附鏅柛鏇ㄥ墯濮ｅ牓鎮楃憴鍕闁哥姵鐗犻妴浣糕槈濮楀棙鍍靛銈嗗坊閸嬫捇鏌℃担闈涒偓婵嗩潖缂佹鐟归柍褜鍓欓…鍥樄闁炽儻绠撳畷濂稿Ψ閵壯嶇吹闂備礁鎲￠〃鍫ュ磹椤愶箑绠虫俊銈傚亾闂佸崬娲弻鏇熷緞濞戞粌鎮呴梺褰掓敱濡炶棄顫忛搹瑙勫厹闁告侗鍘哄Ч妤呮⒑缁嬫鍎愰柣鈺婂灦瀹曟椽鍩€椤掍降浜滈柟鍝勭Х閸忓苯顭胯閺佸寮婚弴銏犲耿婵°倐鍋撻柡鍡悼閳ь剝顫夊ú鏍х暦椤掑嫬鐓″璺好￠悢濂夌叆闁归偊鍠氶弳銈夋⒑閸濆嫭婀伴柣鈺婂灠椤曪綁骞橀鍢夆晠鏌曟竟顖氬€搁幗瀣磽閸屾艾鈧娆㈤敓鐘茬；闁告洦鍘鹃惌鎾舵喐閻楀牆绗掗柦鍐枑缁绘盯骞嬪▎蹇曚患闁哥儐鍨跺娲濞戣京鍙氭繝纰樷偓铏枠濠碘剝鎸抽獮鍥偋閸碍瀚奸梺鍝勵槺閸嬬偞鍒婃禒瀣鐎光偓閸曨剛鍘搁梺鍛婄矆缁€浣圭閻愮繝绻嗛柛娆忣槸婵秵顨ラ悙鎼劷闁逞屽墯缁嬫帡鏁嬪銈呭閹稿墽妲愰幘瀛樺闁革富鍘稿Σ鍫濐渻閵堝棗鐏ラ柟鍐查叄閸┿垽骞樺ú缁樻櫍闂佺粯鍔忛弲婊堝棘閳ь剟姊绘担鍝ユ瀮婵☆偄瀚灋婵°倓鑳堕々鍙夌節闂堟稓澧㈢痪鎯с偢閹綊宕堕鍕婵犫拃鍕闁靛洤瀚板鎾敂閸℃鎴犵磽娴ｈ櫣甯涚紒璇插€块敐鐐测攽鐎ｅ灚鏅ｉ梺缁樻煥閹芥粏銇愰幖浣光拻闁稿本鐟чˇ锕€顭块悷甯含鐎规洘鍨块獮鎺懳旈埀顒傚婵犳碍鐓曟繛鎴炵懄缂嶆垿鏌ｉ幘瀵哥畵妞ゎ叀娉曢幑鍕瑹椤栨艾澹嗙紓鍌欐祰椤曆兾涘┑瀣摕闁挎繂顦粻娑㈡煕韫囨挻鎲搁柣鈺侀叄濮婃椽鏌呴悙鑼跺濠⒀屽灦閺岋絽螖娴ｅ湱顦伴梺绯曟杺閸ㄨ棄顕ｉ鈧畷濂告偄閸涘﹦褰囬梻鍌欒兌椤牓寮甸鍕殞闁告挆鍛箵濠电偞鍨堕敃鈺併€掓繝姘厪闁割偅绻冮ˉ鐘差熆瑜滈崜娑氭閹烘鏁婇柟顖ｇ仢閵忋倕纭€?code"}
+
+    session_result = _exchange_wechat_code(code)
+    if not session_result.get("success"):
+        return session_result
+
+    if not check_db_connection():
+        return {"success": False, "message": "database unavailable"}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {"success": False, "message": "database unavailable"}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        wechat_openid = session_result["openid"]
+        cursor.execute("SELECT id FROM users WHERE wechat_openid = %s LIMIT 1", (wechat_openid,))
+        existing = cursor.fetchone()
+        if not existing:
+            return {"success": False, "message": "WeChat account is not registered. Please use quick registration first"}
+
+        cursor.execute("UPDATE users SET login_type = %s WHERE id = %s", ("wechat", existing["id"]))
+        connection.commit()
+        return {"success": True, "message": "login success", "user": get_user_profile(existing["id"])}
+    except Error as e:
+        print(f"Failed to login wechat user: {e}")
+        connection.rollback()
+        return {"success": False, "message": "WeChat login failed"}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def login_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
+    account = str(payload.get("account") or payload.get("username") or "").strip()
+    password = str(payload.get("password") or "")
+    if not account:
+        return {"success": False, "message": "Please enter an account"}
+    if not password:
+        return {"success": False, "message": "Please enter a password"}
+
+    if not check_db_connection():
+        return {"success": False, "message": "database unavailable"}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {"success": False, "message": "database unavailable"}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        normalized_phone = _normalize_phone(account)
+        cursor.execute(
+            """
+            SELECT id, password
+            FROM users
+            WHERE username = %s OR email = %s OR phone = %s
+            LIMIT 1
+            """,
+            (account, account, normalized_phone),
+        )
+        existing = cursor.fetchone()
+        if not existing:
+            return {"success": False, "message": "Account not found"}
+
+        password_check = _verify_password(password, existing.get("password"))
+        if not password_check.get("success"):
+            return {"success": False, "message": "Invalid account or password"}
+
+        if password_check.get("needs_upgrade"):
+            cursor.execute(
+                "UPDATE users SET password = %s, login_type = %s WHERE id = %s",
+                (_hash_password(password), "account", existing["id"]),
+            )
+        else:
+            cursor.execute("UPDATE users SET login_type = %s WHERE id = %s", ("account", existing["id"]))
+        connection.commit()
+        return {"success": True, "message": "login success", "user": get_user_profile(existing["id"])}
+    except Error as e:
+        print(f"Failed to login account user: {e}")
+        connection.rollback()
+        return {"success": False, "message": "Account login failed"}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _normalize_registration_phone(payload: Dict[str, Any], required: bool = True) -> Dict[str, Any]:
+    phone_raw = payload.get("phone")
+    if phone_raw in (None, ""):
+        if required:
+            return {"success": False, "message": "Please enter a phone number"}
+        return {"success": True, "phone": None}
+
+    phone = _normalize_phone(phone_raw)
+    if not phone:
+        return {"success": False, "message": "Please enter a valid phone number"}
+    return {"success": True, "phone": phone}
+
+
+def _ensure_unique_generated_email_value(cursor, namespace: str, seed: str) -> str:
+    base_email = _build_local_email(namespace, seed)
+    if "@" not in base_email:
+        base_email = f"{namespace}_{uuid.uuid4().hex[:8]}@versionsport.local"
+
+    local_part, domain_part = base_email.split("@", 1)
+    candidate = base_email
+    index = 1
+    while True:
+        cursor.execute("SELECT id FROM users WHERE email = %s LIMIT 1", (candidate,))
+        if not cursor.fetchone():
+            return candidate
+        candidate = f"{local_part}_{index}@{domain_part}"
+        index += 1
+
+
+def register_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
+    username = _sanitize_username(payload.get("username"))
+    password = str(payload.get("password") or "")
+    avatar_url = str(payload.get("avatar_url") or "").strip() or None
+    updates = _build_profile_updates(payload)
+    phone_result = _normalize_registration_phone(payload, required=True)
+
+    if not username:
+        return {"success": False, "message": "Please enter a username"}
+    if len(password) < 6:
+        return {"success": False, "message": "Password must be at least 6 characters"}
+    if not phone_result.get("success"):
+        return phone_result
+
+    if not check_db_connection():
+        return {"success": False, "message": "database unavailable"}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {"success": False, "message": "database unavailable"}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT id FROM users WHERE username = %s LIMIT 1", (username,))
+        if cursor.fetchone():
+            return {"success": False, "message": "Username already registered"}
+
+        phone = phone_result.get("phone")
+        if phone:
+            cursor.execute("SELECT id FROM users WHERE phone = %s LIMIT 1", (phone,))
+            if cursor.fetchone():
+                return {"success": False, "message": "Phone number already registered"}
+
+        email = _ensure_unique_generated_email_value(cursor, "account", username)
+        cursor.execute(
+            """
+            INSERT INTO users (username, password, email, phone, avatar_url, gender, height_cm, weight_kg, age, login_type)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                username,
+                _hash_password(password),
+                email,
+                phone,
+                avatar_url,
+                updates.get("gender"),
+                updates.get("height_cm"),
+                updates.get("weight_kg"),
+                updates.get("age"),
+                "account",
+            ),
+        )
+        connection.commit()
+        return {"success": True, "message": "register success", "user": get_user_profile(cursor.lastrowid)}
+    except Error as e:
+        print(f"Failed to register account user: {e}")
+        connection.rollback()
+        return {"success": False, "message": "Account registration failed"}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def login_or_register_wechat(payload: Dict[str, Any]) -> Dict[str, Any]:
+    code = str(payload.get("code") or "").strip()
+    if code:
+        session_result = _exchange_wechat_code(code)
+        if not session_result.get("success"):
+            return session_result
+        wechat_openid = session_result["openid"]
+    else:
+        wechat_openid = _normalize_wechat_openid(payload.get("wechat_openid"))
+        if not wechat_openid:
+            return {"success": False, "message": "Missing WeChat openid"}
+
+    username = _sanitize_username(payload.get("username")) or f"wechat_user_{wechat_openid[-4:]}"
+    avatar_url = str(payload.get("avatar_url") or "").strip() or None
+    updates = _build_profile_updates(payload)
+    password_result = _resolve_register_password(payload, f"wechat::{wechat_openid}")
+    phone_result = _normalize_registration_phone(payload, required=True)
+    if not password_result.get("success"):
+        return password_result
+    if not phone_result.get("success"):
+        return phone_result
+
+    if not check_db_connection():
+        return {"success": False, "message": "database unavailable"}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {"success": False, "message": "database unavailable"}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT id FROM users WHERE wechat_openid = %s LIMIT 1", (wechat_openid,))
+        existing = cursor.fetchone()
+
+        if existing:
+            return {"success": False, "message": "WeChat account already registered. Please log in directly"}
+
+        phone = phone_result.get("phone")
+        if phone:
+            cursor.execute("SELECT id FROM users WHERE phone = %s LIMIT 1", (phone,))
+            if cursor.fetchone():
+                return {"success": False, "message": "Phone number already registered"}
+
+        username = _ensure_unique_username(cursor, username)
+        email = _ensure_unique_generated_email_value(cursor, "wechat", wechat_openid)
+        cursor.execute(
+            """
+            INSERT INTO users (username, password, email, phone, avatar_url, gender, height_cm, weight_kg, age, login_type, wechat_openid)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                username,
+                password_result["password_hash"],
+                email,
+                phone,
+                avatar_url,
+                updates.get("gender"),
+                updates.get("height_cm"),
+                updates.get("weight_kg"),
+                updates.get("age"),
+                "wechat",
+                wechat_openid,
+            ),
+        )
+        connection.commit()
+        return {"success": True, "message": "register success", "user": get_user_profile(cursor.lastrowid)}
+    except Error as e:
+        print(f"Failed to login or register wechat user: {e}")
+        connection.rollback()
+        return {"success": False, "message": "WeChat quick registration failed"}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _read_json_payload(data: Any) -> Dict[str, Any]:    return data if isinstance(data, dict) else {}
+
+
+def _save_avatar_file(user_id: int, upload: UploadFile, contents: bytes) -> Dict[str, Any]:
+    ensure_upload_dirs()
+    extension = os.path.splitext(upload.filename or "")[1].lower() or ".png"
+    filename = f"user_{user_id}_{uuid.uuid4().hex}{extension}"
+    target_path = AVATAR_DIR / filename
+
+    try:
+        with open(target_path, "wb") as file_obj:
+            file_obj.write(contents)
+    except PermissionError as exc:
+        print(f"Avatar storage permission error: {exc}")
+        return {"success": False, "message": "Avatar storage directory is not writable on the server"}
+    except OSError as exc:
+        print(f"Failed to write avatar file: {exc}")
+        return {"success": False, "message": "Failed to save avatar file"}
+
+    avatar_url = f"/static/uploads/avatars/{filename}"
+    if not update_user_avatar(user_id, avatar_url):
+        return {"success": False, "message": "Failed to update user avatar"}
+
+    return {"success": True, "message": "uploaded", "avatar_url": avatar_url, "user": get_user_profile(user_id)}
+
+def _normalize_filename(upload: UploadFile) -> str:
+    return (upload.filename or "").strip().lower()
+
+
+def _normalize_mime(upload: UploadFile) -> str:
+    return (upload.content_type or "").strip().lower()
+
+
+def _pick_upload(primary: Optional[UploadFile], fallback: Optional[UploadFile]) -> Optional[UploadFile]:
+    return primary or fallback
+
+
+def _limit_text(text: str, max_len: int = 200) -> str:
+    source = (text or "").strip()
+    return source if len(source) <= max_len else source[:max_len].rstrip()
+
+
+def _format_score_items(detailed_scores: Dict[str, Any]) -> str:
+    if not detailed_scores:
+        return "No detailed score items"
+
+    name_map = {
+        "angle": "Angle",
+        "amplitude": "Range of motion",
+        "speed": "Speed",
+        "symmetry": "Symmetry",
+        "alignment": "Alignment",
+        "leg_width": "Leg width",
+    }
+    lines = []
+    for key, value in detailed_scores.items():
+        label = name_map.get(key, key)
+        try:
+            score = round(float(value), 2)
+        except Exception:
+            score = 0
+        lines.append(f"- {label}: {score}")
+    return "\n".join(lines)
+
+
+def _build_rule_based_advice(exercise_type: str, total_score: float, detailed_scores: Dict[str, Any]) -> str:
+    if total_score >= 90:
+        diagnosis = "Overall movement quality is stable and strong."
+    elif total_score >= 75:
+        diagnosis = "Overall movement quality is good, with a few areas to refine."
+    else:
+        diagnosis = "Movement stability needs work. Slow down and focus on control first."
+
+    suggestion_map = {
+        "angle": "Improve joint angle control and slow down the movement to find the correct force path.",
+        "amplitude": "Try to complete the full range of motion and avoid half reps.",
+        "speed": "Keep a consistent rhythm and especially control the lowering phase.",
+        "symmetry": "Left and right sides are imbalanced. Add unilateral corrective work.",
+        "alignment": "Brace the core and keep the trunk aligned throughout the movement.",
+        "leg_width": "Keep a stable stance width and avoid drifting too wide or too narrow.",
+    }
+    target_map = {
+        "squat": "Track the knees over the toes and keep the trunk stable when standing up.",
+        "pushup": "Keep shoulders, hips, and ankles in one line and drive naturally through the elbows.",
+        "plank": "Avoid sagging or hiking the hips, and keep the core engaged.",
+        "lunge": "Drop vertically and keep the front knee stable over the toes.",
+        "jumping_jack": "Open arms and legs in sync and land with a consistent stance width.",
+        "shoulder_press": "Press vertically and avoid shrugging at the top.",
+        "bicep_curl": "Keep the elbows close to the torso and avoid swinging the upper arms.",
+    }
+
+    weak_items = []
+    for key, value in (detailed_scores or {}).items():
+        try:
+            score = float(value)
+        except Exception:
+            continue
+        if score < 75:
+            weak_items.append((score, key))
+
+    weak_items.sort(key=lambda item: item[0])
+    suggestions = [suggestion_map[key] for _, key in weak_items[:2] if key in suggestion_map]
+    if not suggestions:
+        suggestions.append("Keep the current pace and maintain stable execution.")
+
+    advice = "\n".join([
+        f"- Diagnosis: {diagnosis}",
+        f"- Suggestions: {'; '.join(suggestions)}",
+        f"- Exercise cue: {target_map.get(exercise_type, 'Focus on rhythm, stability, and breathing.')}",
+    ])
+    return _limit_text(advice, 200)
+
+
+def _build_ai_prompt(exercise_type: str, result: Dict[str, Any], detailed_scores: Dict[str, Any]) -> str:
+    total_score = result.get("score")
+    if total_score is None:
+        total_score = (result.get("summary") or {}).get("avg_score", 0)
+
+    base_feedback = result.get("feedback") or (result.get("summary") or {}).get("most_common_feedback", "")
+    score_items_text = _format_score_items(detailed_scores)
+
+    return (
+        "You are a professional movement coach. Based on the following information, provide concise correction advice in Simplified Chinese.\n"
+        f"Exercise type: {exercise_type}\n"
+        f"Total score: {round(float(total_score or 0), 2)}\n"
+        f"Existing feedback: {base_feedback}\n"
+        f"Detailed scores:\n{score_items_text}\n"
+        "Please answer in Simplified Chinese, use a Markdown list, keep it under 200 Chinese characters, and follow this structure:\n"
+        "- 闂傚倸鍊搁崐鎼佸磹閹间礁纾归柟闂寸绾惧湱鈧懓瀚崳纾嬨亹閹烘垹鍊為悷婊冪箻瀵娊鏁冮崒娑氬幈濡炪値鍘介崹鍨濠靛鐓曟繛鍡楃箳缁犲鏌＄仦绋垮⒉鐎垫澘瀚埀顒婄秵娴滄繈顢欓崨顓涙斀闁绘劕寮堕埢鏇灻瑰鍕煀婵炴彃鐏濋埞鎴︽偐椤旇偐浼囧┑鐐差槹閻╊垶銆侀弽顓炲耿婵＄偟绮悗娲⒑閹肩偛鍔撮柛鎾村哺閸╂盯骞嬮敂瑙ｆ嫽闂佸壊鍋嗛崰宥囨鏉堛劋绻嗛柛娆忣槹鐏忥箓鏌″畝瀣瘈鐎规洏鍔戦、娆撴倷椤掆偓閸ㄩ亶姊? ...\n"
+        "- 闂傚倸鍊搁崐鎼佸磹閹间礁纾圭€瑰嫭鍣磋ぐ鎺戠倞妞ゆ帒顦伴弲顏堟偡濠婂啰效婵犫偓娓氣偓濮婅櫣绱掑Ο铏逛紘濠碘槅鍋勭€氼喗绔熼弴鐔虹瘈婵﹩鍘鹃崣鍡椻攽閻樼粯娑ф俊顐幖鍗遍柛婵勫劤濡垶鏌熺憴鍕Е婵炲吋鍔楃槐鎺旂磼濡偐鐤勫┑鈽嗗亜閸燁偊鍩ユ径濠庢僵妞ゆ垼妫勮ぐ娆戠磽閸屾瑨鍏岄柛瀣尭閻ｅ嘲螣缂佹ê寮块梺闈涚墕椤︻垳绮婚悙鐑樼厪濠电偛鐏濋崝瀛樼箾缁楀搫濮傞柡灞界Х椤т線鏌涢幘璺烘灆闁活參绠栧铏圭矙鐠恒劎浼囬梺绋款儐閻╊垰顕? ...\n"
+        "- 闂傚倸鍊搁崐鎼佸磹閹间礁纾归柟闂寸绾惧綊鏌熼梻瀵割槮缁炬儳缍婇弻锝夊箣閿濆憛鎾绘煕閵堝懎顏柡灞剧洴椤㈡洟鏁愰崱娆樻К缂備胶鍋撻崕鍐差焽閿熺姴钃熼柨婵嗩槸椤懘鏌曡箛濠冩珖闁告梹鎮傚鍝勑ч崶褉鍋撳┑鍫笉闁哄稁鍘奸拑鐔衡偓骞垮劚椤︻垱瀵奸悩缁樼厱闁哄洢鍔屾晶顔界箾閸滃啰鎮肩紒杈ㄦ尰閹峰懘鎮烽弶娆炬綌婵＄偑鍊戦崝灞轿涘▎鎴犵煔閺夊牄鍔庣弧鈧梺鎼炲労閻忔稖顦归柡灞剧☉閳藉宕￠悙瀵镐邯婵犵數鍋涢幊宀勫磹濠靛棭娼? ..."
+    )
+
+
+def _call_external_ai(prompt: str) -> Optional[str]:
+    if not AI_API_BASE_URL or not AI_API_KEY:
+        return None
+
+    payload = {
+        "model": AI_MODEL,
+        "messages": [
+            {"role": "system", "content": "You are a professional movement analysis coach. Always answer in Simplified Chinese."},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.3,
+    }
+
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        AI_API_BASE_URL,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {AI_API_KEY}",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return ((((data or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or None)
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+        return None
+
+
+def _extract_detailed_scores(result: Dict[str, Any]) -> Dict[str, Any]:
+    if result.get("detailed_scores"):
+        return result["detailed_scores"]
+
+    summary = result.get("summary") or {}
+    if summary.get("detailed_scores_avg"):
+        return summary.get("detailed_scores_avg") or {}
+
+    frames = result.get("frames") or []
+    accum: Dict[str, float] = {}
+    counts: Dict[str, int] = {}
+    for frame in frames:
+        detailed = frame.get("detailed_scores") or {}
+        for key, value in detailed.items():
+            try:
+                numeric = float(value)
+            except Exception:
+                continue
+            accum[key] = accum.get(key, 0.0) + numeric
+            counts[key] = counts.get(key, 0) + 1
+
+    avg_scores = {}
+    for key, total in accum.items():
+        if counts.get(key):
+            avg_scores[key] = round(total / counts[key], 2)
+    return avg_scores
+
+
+def generate_ai_feedback(exercise_type: str, result: Dict[str, Any]) -> str:
+    detailed_scores = _extract_detailed_scores(result)
+    total_score = result.get("score")
+    if total_score is None:
+        total_score = (result.get("summary") or {}).get("avg_score", 0)
+
+    prompt = _build_ai_prompt(exercise_type, result, detailed_scores)
+    ai_text = _call_external_ai(prompt)
+    if ai_text:
+        return _limit_text(ai_text, 200)
+
+    return _build_rule_based_advice(exercise_type, float(total_score or 0), detailed_scores)
+
+
+def _coach_doc_to_prompt_text(doc: Dict[str, Any]) -> str:
+    title = str(doc.get("title") or "").strip()
+    summary = str(doc.get("summary") or "").strip()
+    steps = [str(item).strip() for item in (doc.get("steps") or []) if str(item).strip()]
+    mistakes = [str(item).strip() for item in (doc.get("mistakes") or []) if str(item).strip()]
+    breathing = str(doc.get("breathing") or "").strip()
+    progression = str(doc.get("progression") or "").strip()
+
+    sections = []
+    if title:
+        sections.append(f"Topic: {title}")
+    if summary:
+        sections.append(f"Summary: {summary}")
+    if steps:
+        sections.append("Key steps: " + "; ".join(steps))
+    if mistakes:
+        sections.append("Common mistakes: " + "; ".join(mistakes))
+    if breathing:
+        sections.append(f"Breathing: {breathing}")
+    if progression:
+        sections.append(f"Progression: {progression}")
+    return "\\n".join(sections)
+
+
+
+def _coach_doc_to_card(doc: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": doc.get("id"),
+        "title": doc.get("title"),
+        "summary": doc.get("summary"),
+        "keywords": list(doc.get("keywords") or [])[:3],
+    }
+
+
+
+def _normalize_chat_history(history: Any, limit: int = 6) -> list[Dict[str, str]]:
+    if not isinstance(history, list):
+        return []
+
+    normalized: list[Dict[str, str]] = []
+    for item in history[-limit:]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "").strip().lower()
+        content = _limit_text(str(item.get("content") or "").strip(), 300)
+        if role not in {"user", "assistant"} or not content:
+            continue
+        normalized.append({"role": role, "content": content})
+    return normalized
+
+
+
+def _score_coach_doc(question: str, doc: Dict[str, Any]) -> int:
+    normalized_question = str(question or "").strip().lower()
+    if not normalized_question:
+        return 0
+
+    score = 0
+    title = str(doc.get("title") or "").strip().lower()
+    if title and title in normalized_question:
+        score += len(title) + 6
+
+    for keyword in doc.get("keywords") or []:
+        token = str(keyword or "").strip().lower()
+        if token and token in normalized_question:
+            score += max(5, len(token) + 2)
+
+    return score
+
+
+
+def _retrieve_coach_knowledge(question: str, limit: int = 3) -> list[Dict[str, Any]]:
+    ranked = []
+    for index, doc in enumerate(COACH_KNOWLEDGE_BASE):
+        ranked.append((_score_coach_doc(question, doc), -index, doc))
+
+    ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    selected = [item[2] for item in ranked if item[0] > 0][:limit]
+
+    if not selected:
+        selected = [COACH_KNOWLEDGE_BASE[0]]
+
+    general_doc = next((doc for doc in COACH_KNOWLEDGE_BASE if doc.get("id") == "general_training"), None)
+    if general_doc and all(doc.get("id") != general_doc.get("id") for doc in selected) and len(selected) < limit:
+        selected.append(general_doc)
+
+    return selected[:limit]
+
+
+
+def _build_coach_suggestions(knowledge_docs: list[Dict[str, Any]]) -> list[str]:
+    suggestions: list[str] = []
+    for doc in knowledge_docs:
+        for item in doc.get("suggested_questions") or []:
+            question = str(item or "").strip()
+            if question and question not in suggestions:
+                suggestions.append(question)
+
+    for item in COACH_DEFAULT_SUGGESTIONS:
+        if item not in suggestions:
+            suggestions.append(item)
+
+    return suggestions[:4]
+
+
+
+def _safe_int(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+
+def _safe_float(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+
+def _merge_coach_user_profile(user_id: int, user_profile: Any = None) -> Dict[str, Any]:
+    merged: Dict[str, Any] = {}
+    if isinstance(user_profile, dict):
+        merged.update(user_profile)
+
+    if user_id > 0:
+        try:
+            fetched_profile = get_user_profile(user_id) or {}
+            if isinstance(fetched_profile, dict):
+                merged = {**merged, **fetched_profile}
+        except Exception as exc:
+            print(f"Failed to load coach user profile: {exc}")
+
+    return merged
+
+
+
+def _build_basic_profile_context(user_profile: Dict[str, Any]) -> str:
+    if not user_profile:
+        return "No basic profile details are available yet."
+
+    profile_parts = []
+    username = str(user_profile.get("username") or "").strip()
+    if username:
+        profile_parts.append(f"nickname {username}")
+
+    gender = str(user_profile.get("gender") or "").strip()
+    if gender:
+        profile_parts.append(f"gender {gender}")
+
+    age = _safe_int(user_profile.get("age"))
+    if age > 0:
+        profile_parts.append(f"age {age}")
+
+    height_cm = _safe_int(user_profile.get("height_cm"))
+    if height_cm > 0:
+        profile_parts.append(f"height {height_cm} cm")
+
+    weight_kg = _safe_float(user_profile.get("weight_kg"))
+    if weight_kg > 0:
+        profile_parts.append(f"weight {round(weight_kg, 1)} kg")
+
+    if not profile_parts:
+        return "No basic profile details are available yet."
+    return "Basic profile: " + ", ".join(profile_parts) + "."
+
+
+
+def _build_user_training_context(user_id: int, user_profile: Any = None) -> str:
+    merged_profile = _merge_coach_user_profile(user_id, user_profile)
+    profile_text = _build_basic_profile_context(merged_profile)
+
+    if user_id <= 0:
+        return f"{profile_text} No signed-in workout history is available yet."
+
+    history_payload = get_user_history_summary(user_id, "week")
+    summary = history_payload.get("summary") or {}
+    count = int(summary.get("count") or 0)
+    duration_minutes = round(float(summary.get("duration_minutes") or 0), 1)
+    avg_score = round(float(summary.get("avg_score") or 0), 1)
+    exercise_stats = history_payload.get("exercise_stats") or []
+
+    if count <= 0:
+        return (
+            f"{profile_text} The user has no workout records in the last 7 days. "
+            "Treat them like a beginner and keep advice conservative."
+        )
+
+    top_exercises = []
+    for item in exercise_stats[:3]:
+        exercise_type = str(item.get("exercise_type") or "").strip()
+        label = EXERCISE_LABELS.get(exercise_type, exercise_type or "Unknown exercise")
+        sessions = int(item.get("sessions") or 0)
+        if sessions > 0:
+            top_exercises.append(f"{label} x{sessions}")
+
+    top_text = ", ".join(top_exercises) if top_exercises else "no dominant exercise yet"
+    return (
+        f"{profile_text} Last 7 days: {count} sessions, {duration_minutes} minutes total, average score {avg_score}. "
+        f"Most frequent exercises: {top_text}. "
+        "Please tailor progression advice to the user's recent workload and body profile."
+    )
+def _build_ai_coach_prompt(question: str, knowledge_docs: list[Dict[str, Any]], history: list[Dict[str, str]], user_context: str) -> str:
+    history_text = "\n".join(
+        f"{'User' if item['role'] == 'user' else 'Assistant'}: {item['content']}"
+        for item in history
+    ) or "No prior conversation."
+    knowledge_text = "\n\n".join(_coach_doc_to_prompt_text(doc) for doc in knowledge_docs)
+
+    return (
+        "You are an AI fitness coach. Answer in Simplified Chinese.\n"
+        "Prioritize safe, practical advice based on the provided knowledge base.\n"
+        "Do not give medical diagnoses or risky instructions.\n"
+        "If the user lacks training history, keep progression advice conservative.\n"
+        "If basic profile details are available, use them to personalize intensity, cue priority, recovery suggestions, and examples.\n"
+        "Do not mechanically repeat all private profile fields in the answer unless they are directly relevant to the question.\n\n"
+        f"User context:\n{user_context}\n\n"
+        f"Conversation history:\n{history_text}\n\n"
+        f"Knowledge base:\n{knowledge_text}\n\n"
+        f"Current question:\n{question}\n\n"
+        "Use this response structure:\n"
+        "1. Give a direct answer first.\n"
+        "2. Provide 2 to 3 practical form cues.\n"
+        "3. Point out 1 to 2 common mistakes.\n"
+        "4. Add a safe progression suggestion if it fits.\n"
+    )
+def _build_coach_fallback_answer(knowledge_docs: list[Dict[str, Any]], user_context: str) -> str:
+    doc = knowledge_docs[0] if knowledge_docs else COACH_KNOWLEDGE_BASE[0]
+    title = str(doc.get("title") or "Training guidance").strip()
+    summary = str(doc.get("summary") or "").strip()
+    steps = [str(item).strip() for item in (doc.get("steps") or [])[:3] if str(item).strip()]
+    mistakes = [str(item).strip() for item in (doc.get("mistakes") or [])[:3] if str(item).strip()]
+    progression = str(doc.get("progression") or "").strip()
+
+    user_tip = ""
+    lowered_context = user_context.lower()
+    if "no workout records" in lowered_context or "beginner" in lowered_context:
+        user_tip = "Start with low volume and focus on stable technique before increasing difficulty."
+    elif "average score" in lowered_context:
+        user_tip = "Keep improving technique consistency before chasing speed or load."
+
+    answer_parts = []
+    if summary:
+        answer_parts.append(f"{title}: {summary}")
+    if steps:
+        answer_parts.append("Key points: " + "; ".join(steps))
+    if mistakes:
+        answer_parts.append("Avoid: " + "; ".join(mistakes))
+    if progression:
+        answer_parts.append(f"Progression: {progression}")
+    if user_tip:
+        answer_parts.append(user_tip)
+    return "\\n".join(answer_parts)
+
+
+
+def generate_ai_coach_answer(question: str, history: Any = None, user_id: int = 0, user_profile: Any = None) -> Dict[str, Any]:
+    normalized_question = _limit_text(str(question or "").strip(), 300)
+    if not normalized_question:
+        return {"success": False, "message": "Question cannot be empty."}
+
+    normalized_history = _normalize_chat_history(history)
+    knowledge_docs = _retrieve_coach_knowledge(normalized_question)
+    user_context = _build_user_training_context(user_id, user_profile)
+    prompt = _build_ai_coach_prompt(normalized_question, knowledge_docs, normalized_history, user_context)
+    ai_text = _call_external_ai(prompt)
+    answer = _limit_text(ai_text, 600) if ai_text else _build_coach_fallback_answer(knowledge_docs, user_context)
+
+    return {
+        "success": True,
+        "question": normalized_question,
+        "answer": answer,
+        "knowledge_cards": [_coach_doc_to_card(doc) for doc in knowledge_docs],
+        "suggested_questions": _build_coach_suggestions(knowledge_docs),
+        "user_context": user_context,
+    }
+def ensure_daily_checkin_table() -> bool:
+    if not check_db_connection():
+        return False
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return False
+
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS daily_checkins (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                checkin_date DATE NOT NULL,
+                total_sessions INT NOT NULL DEFAULT 0,
+                total_duration_seconds INT NOT NULL DEFAULT 0,
+                avg_score DECIMAL(5,2) NOT NULL DEFAULT 0,
+                exercise_stats_json TEXT,
+                last_exercise_at DATETIME DEFAULT NULL,
+                reward_coins INT NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uk_daily_checkins_user_date (user_id, checkin_date),
+                INDEX idx_daily_checkins_user (user_id),
+                CONSTRAINT fk_daily_checkins_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        _ensure_column(cursor, 'daily_checkins', 'reward_coins', 'INT NOT NULL DEFAULT 0')
+        cursor.execute("UPDATE daily_checkins SET reward_coins = 0 WHERE reward_coins IS NULL")
+        connection.commit()
+        return True
+    except Error as e:
+        print(f"Failed to ensure daily checkin table: {e}")
+        connection.rollback()
+        return False
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _get_range_start(range_type: str) -> datetime:
+    now = datetime.now()
+    today_start = datetime(now.year, now.month, now.day)
+    if range_type == "today":
+        return today_start
+    if range_type == "week":
+        return today_start - timedelta(days=6)
+    if range_type == "month":
+        return today_start - timedelta(days=29)
+    return today_start
+
+
+def _empty_history_payload(user_id: int, normalized_range: str) -> Dict[str, Any]:
+    return {
+        "user_id": user_id,
+        "range": normalized_range,
+        "summary": {"count": 0, "duration_minutes": 0, "avg_score": 0},
+        "exercise_stats": [],
+        "daily_duration": [],
+        "daily_score": [],
+        "score_trend": {
+            "active_days": 0,
+            "start_score": 0,
+            "latest_score": 0,
+            "change_value": 0,
+            "change_label": "0.0",
+            "highest_score": 0,
+            "lowest_score": 0,
+            "trend_direction": "flat",
+        },
+    }
+
+def _normalize_duration_seconds(duration: Optional[float], video_path: Optional[str] = None) -> float:
+    if duration is None:
+        return 0.0
+    try:
+        value = float(duration)
+    except (TypeError, ValueError):
+        return 0.0
+
+    if value <= 0:
+        return 0.0
+
+    if video_path and value > 60:
+        return round(value / 30.0, 2)
+    return round(value, 2)
+
+
+def _fetch_exercise_rows(user_id: int, start_date: datetime, end_date: datetime) -> Optional[list[Dict[str, Any]]]:
+    if not check_db_connection():
+        return None
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return None
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT id, exercise_type, score, count, duration, video_path, image_path, created_at
+            FROM exercise_records
+            WHERE user_id = %s AND created_at >= %s AND created_at <= %s
+            ORDER BY created_at ASC
+            """,
+            (user_id, start_date, end_date),
+        )
+        return cursor.fetchall() or []
+    except Error as e:
+        print(f"Failed to get exercise rows: {e}")
+        return None
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _build_daily_score_payload(daily_score_map: Dict[str, Dict[str, float]]) -> list[Dict[str, Any]]:
+    daily_score = []
+    for date_key, bucket in daily_score_map.items():
+        count = int(bucket.get("count") or 0)
+        total = float(bucket.get("total") or 0)
+        avg_score = round(total / count, 1) if count else 0
+        daily_score.append({
+            "date": date_key,
+            "avg_score": avg_score,
+            "session_count": count,
+        })
+    return daily_score
+
+def _build_score_trend(daily_score: list[Dict[str, Any]]) -> Dict[str, Any]:
+    active_days = [item for item in daily_score if int(item.get("session_count") or 0) > 0]
+    valid_scores = [float(item.get("avg_score") or 0) for item in active_days]
+    if not valid_scores:
+        return {
+            "active_days": 0,
+            "start_score": 0,
+            "latest_score": 0,
+            "change_value": 0,
+            "change_label": "0.0",
+            "highest_score": 0,
+            "lowest_score": 0,
+            "trend_direction": "flat",
+        }
+
+    start_score = round(valid_scores[0], 1)
+    latest_score = round(valid_scores[-1], 1)
+    change_value = round(latest_score - start_score, 1)
+    if change_value > 0:
+        change_label = f"+{change_value:.1f}"
+        trend_direction = "up"
+    elif change_value < 0:
+        change_label = f"{change_value:.1f}"
+        trend_direction = "down"
+    else:
+        change_label = "0.0"
+        trend_direction = "flat"
+
+    return {
+        "active_days": len(valid_scores),
+        "start_score": start_score,
+        "latest_score": latest_score,
+        "change_value": change_value,
+        "change_label": change_label,
+        "highest_score": round(max(valid_scores), 1),
+        "lowest_score": round(min(valid_scores), 1),
+        "trend_direction": trend_direction,
+    }
+
+def _build_history_summary(rows: list[Dict[str, Any]], normalized_range: str, start_date: datetime, now: datetime) -> Dict[str, Any]:
+    total_sessions = len(rows)
+    total_score = 0.0
+    total_duration_seconds = 0.0
+    exercise_buckets: Dict[str, Dict[str, Any]] = defaultdict(lambda: {
+        "exercise_type": "",
+        "sessions": 0,
+        "duration_seconds": 0.0,
+        "score_total": 0.0,
+    })
+
+    daily_duration_map: Dict[str, float] = {}
+    daily_score_map: Dict[str, Dict[str, float]] = {}
+    days = 1 if normalized_range == "today" else (7 if normalized_range == "week" else 30)
+    for offset in range(days):
+        day = start_date + timedelta(days=offset)
+        if day > now:
+            break
+        day_key = day.strftime("%Y-%m-%d")
+        daily_duration_map[day_key] = 0.0
+        daily_score_map[day_key] = {"total": 0.0, "count": 0}
+
+    for row in rows:
+        exercise_type = row.get("exercise_type") or "unknown"
+        score = float(row.get("score") or 0)
+        duration_seconds = _normalize_duration_seconds(row.get("duration"), row.get("video_path"))
+        created_at = row.get("created_at")
+        day_key = created_at.strftime("%Y-%m-%d") if created_at else start_date.strftime("%Y-%m-%d")
+
+        total_score += score
+        total_duration_seconds += duration_seconds
+
+        bucket = exercise_buckets[exercise_type]
+        bucket["exercise_type"] = exercise_type
+        bucket["sessions"] += 1
+        bucket["duration_seconds"] += duration_seconds
+        bucket["score_total"] += score
+
+        daily_duration_map[day_key] = daily_duration_map.get(day_key, 0.0) + duration_seconds
+        daily_score_bucket = daily_score_map.setdefault(day_key, {"total": 0.0, "count": 0})
+        daily_score_bucket["total"] += score
+        daily_score_bucket["count"] += 1
+
+    exercise_stats = []
+    for exercise_type, bucket in exercise_buckets.items():
+        avg_score = round(bucket["score_total"] / bucket["sessions"], 1) if bucket["sessions"] else 0
+        duration_minutes = round(bucket["duration_seconds"] / 60.0, 1)
+        exercise_stats.append({
+            "exercise_type": exercise_type,
+            "sessions": bucket["sessions"],
+            "duration_minutes": duration_minutes,
+            "avg_score": avg_score,
+        })
+
+    exercise_stats.sort(key=lambda item: (-item["duration_minutes"], -item["avg_score"], item["exercise_type"]))
+
+    daily_duration = [
+        {"date": date_key, "duration_minutes": round(seconds / 60.0, 1)}
+        for date_key, seconds in daily_duration_map.items()
+    ]
+    daily_score = _build_daily_score_payload(daily_score_map)
+    score_trend = _build_score_trend(daily_score)
+
+    avg_score = round(total_score / total_sessions, 1) if total_sessions else 0
+    return {
+        "summary": {
+            "count": total_sessions,
+            "duration_minutes": round(total_duration_seconds / 60.0, 1),
+            "avg_score": avg_score,
+        },
+        "exercise_stats": exercise_stats,
+        "daily_duration": daily_duration,
+        "daily_score": daily_score,
+        "score_trend": score_trend,
+    }
+
+def get_user_history_summary(user_id: int, range_type: str = "today") -> Dict[str, Any]:
+    normalized_range = range_type if range_type in {"today", "week", "month"} else "today"
+    start_date = _get_range_start(normalized_range)
+    now = datetime.now()
+    rows = _fetch_exercise_rows(user_id, start_date, now)
+    if rows is None:
+        return _empty_history_payload(user_id, normalized_range)
+
+    return {
+        "user_id": user_id,
+        "range": normalized_range,
+        **_build_history_summary(rows, normalized_range, start_date, now),
+    }
+
+
+def _get_today_checkin_row(user_id: int) -> Optional[Dict[str, Any]]:
+    if user_id <= 0 or not ensure_daily_checkin_table():
+        return None
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return None
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT id, checkin_date, total_sessions, total_duration_seconds, avg_score,
+                   exercise_stats_json, last_exercise_at, reward_coins, created_at, updated_at
+            FROM daily_checkins
+            WHERE user_id = %s AND checkin_date = %s
+            LIMIT 1
+            """,
+            (user_id, datetime.now().date()),
+        )
+        return cursor.fetchone()
+    except Error as e:
+        print(f"Failed to query today checkin: {e}")
+        return None
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def sync_today_checkin_snapshot(user_id: int, create_if_missing: bool = False) -> bool:
+    if user_id <= 0 or not ensure_daily_checkin_table():
+        return False
+
+    history_payload = get_user_history_summary(user_id, "today")
+    summary = history_payload.get("summary") or {}
+    exercise_stats = history_payload.get("exercise_stats") or []
+    today_date = datetime.now().date()
+    total_sessions = int(summary.get("count") or 0)
+    total_duration_seconds = int(round(float(summary.get("duration_minutes") or 0) * 60))
+    avg_score = float(summary.get("avg_score") or 0)
+    serialized_stats = json.dumps(exercise_stats, ensure_ascii=False)
+    last_exercise_at = datetime.now() if total_sessions > 0 else None
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return False
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            "SELECT id FROM daily_checkins WHERE user_id = %s AND checkin_date = %s LIMIT 1",
+            (user_id, today_date),
+        )
+        existing = cursor.fetchone()
+
+        if not existing and not create_if_missing:
+            return True
+
+        if existing:
+            cursor.execute(
+                """
+                UPDATE daily_checkins
+                SET total_sessions = %s,
+                    total_duration_seconds = %s,
+                    avg_score = %s,
+                    exercise_stats_json = %s,
+                    last_exercise_at = %s
+                WHERE id = %s
+                """,
+                (total_sessions, total_duration_seconds, avg_score, serialized_stats, last_exercise_at, existing["id"]),
+            )
+        else:
+            cursor.execute(
+                """
+                INSERT INTO daily_checkins
+                (user_id, checkin_date, total_sessions, total_duration_seconds, avg_score, exercise_stats_json, last_exercise_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (user_id, today_date, total_sessions, total_duration_seconds, avg_score, serialized_stats, last_exercise_at),
+            )
+
+        connection.commit()
+        return True
+    except Error as e:
+        print(f"Failed to sync today checkin snapshot: {e}")
+        connection.rollback()
+        return False
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_today_checkin_status(user_id: int) -> Dict[str, Any]:
+    history_payload = get_user_history_summary(user_id, "today")
+    row = _get_today_checkin_row(user_id)
+    user_profile = get_user_profile(user_id) if user_id > 0 else {}
+    checkin_time = row.get("created_at") if row else None
+    updated_at = row.get("updated_at") if row else None
+
+    return {
+        "user_id": user_id,
+        "date": datetime.now().date().isoformat(),
+        "checked_in": bool(row),
+        "checkin_time": checkin_time.isoformat() if checkin_time else None,
+        "updated_at": updated_at.isoformat() if updated_at else None,
+        "reward_coins": int(row.get("reward_coins") or 0) if row else 0,
+        "coin_balance": int(user_profile.get("coin_balance") or 0),
+        "user": user_profile,
+        "summary": history_payload.get("summary") or {"count": 0, "duration_minutes": 0, "avg_score": 0},
+        "exercise_stats": history_payload.get("exercise_stats") or [],
+    }
+
+
+def submit_today_checkin(user_id: int) -> Dict[str, Any]:
+    if user_id <= 0:
+        return {"success": False, "message": "user_id must be a positive integer"}
+    if not ensure_daily_checkin_table() or not ensure_user_profile_columns():
+        return {"success": False, "message": "database unavailable"}
+
+    history_payload = get_user_history_summary(user_id, "today")
+    summary = history_payload.get("summary") or {}
+    exercise_stats = history_payload.get("exercise_stats") or []
+    today_date = datetime.now().date()
+    total_sessions = int(summary.get("count") or 0)
+    total_duration_seconds = int(round(float(summary.get("duration_minutes") or 0) * 60))
+    avg_score = float(summary.get("avg_score") or 0)
+    serialized_stats = json.dumps(exercise_stats, ensure_ascii=False)
+    last_exercise_at = datetime.now() if total_sessions > 0 else None
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {"success": False, "message": "database unavailable"}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT id, role FROM users WHERE id = %s LIMIT 1", (user_id,))
+        user_row = cursor.fetchone()
+        if not user_row:
+            return {"success": False, "message": "用户不存在"}
+
+        role = _normalize_role(user_row.get("role")) or "normal"
+        reward_coins = _resolve_checkin_reward(role)
+
+        cursor.execute(
+            """
+            SELECT id, reward_coins
+            FROM daily_checkins
+            WHERE user_id = %s AND checkin_date = %s
+            LIMIT 1
+            """,
+            (user_id, today_date),
+        )
+        existing = cursor.fetchone()
+        earned_coins = 0
+
+        if existing:
+            cursor.execute(
+                """
+                UPDATE daily_checkins
+                SET total_sessions = %s,
+                    total_duration_seconds = %s,
+                    avg_score = %s,
+                    exercise_stats_json = %s,
+                    last_exercise_at = %s
+                WHERE id = %s
+                """,
+                (total_sessions, total_duration_seconds, avg_score, serialized_stats, last_exercise_at, existing["id"]),
+            )
+        else:
+            earned_coins = reward_coins
+            cursor.execute(
+                """
+                INSERT INTO daily_checkins
+                (user_id, checkin_date, total_sessions, total_duration_seconds, avg_score, exercise_stats_json, last_exercise_at, reward_coins)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (user_id, today_date, total_sessions, total_duration_seconds, avg_score, serialized_stats, last_exercise_at, earned_coins),
+            )
+            if earned_coins > 0:
+                cursor.execute(
+                    "UPDATE users SET coin_balance = coin_balance + %s WHERE id = %s",
+                    (earned_coins, user_id),
+                )
+
+        connection.commit()
+
+        latest_status = get_today_checkin_status(user_id)
+        if existing:
+            message = "今日已完成签到"
+        elif earned_coins > 0:
+            message = f"签到成功，获得{earned_coins}金币"
+        else:
+            message = "签到成功"
+
+        return {
+            "success": True,
+            "message": message,
+            "earned_coins": earned_coins,
+            **latest_status,
+        }
+    except Error as e:
+        print(f"Failed to submit today checkin: {e}")
+        connection.rollback()
+        return {"success": False, "message": "签到失败"}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_vip_overview(user_id: int) -> Dict[str, Any]:
+    profile = get_user_profile(user_id)
+    if not profile:
+        return {"success": False, "message": "用户不存在"}
+
+    role = profile.get("role") or "normal"
+    coin_balance = int(profile.get("coin_balance") or 0)
+    missing_coins = max(0, VIP_OPEN_COST - coin_balance)
+
+    return {
+        "success": True,
+        "user": profile,
+        "benefits": _build_vip_benefits(),
+        "vip_open_cost": VIP_OPEN_COST,
+        "can_activate": role == "normal" and coin_balance >= VIP_OPEN_COST,
+        "missing_coins": missing_coins,
+        "already_vip": role == "vip",
+        "is_coach": role == "coach",
+    }
+
+
+def activate_vip_membership(user_id: int) -> Dict[str, Any]:
+    if user_id <= 0:
+        return {"success": False, "message": "无效的用户"}
+    if not ensure_user_profile_columns():
+        return {"success": False, "message": "database unavailable"}
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return {"success": False, "message": "database unavailable"}
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT id, role, coin_balance FROM users WHERE id = %s LIMIT 1", (user_id,))
+        user_row = cursor.fetchone()
+        if not user_row:
+            return {"success": False, "message": "用户不存在"}
+
+        role = _normalize_role(user_row.get("role")) or "normal"
+        coin_balance = max(0, int(user_row.get("coin_balance") or 0))
+
+        if role == "coach":
+            return {"success": False, "message": "教练身份无需开通VIP"}
+        if role == "vip":
+            return {"success": True, "message": "已开通VIP", "user": get_user_profile(user_id)}
+        if coin_balance < VIP_OPEN_COST:
+            return {"success": False, "message": f"金币不足，还差{VIP_OPEN_COST - coin_balance}金币", "missing_coins": VIP_OPEN_COST - coin_balance}
+
+        cursor.execute(
+            """
+            UPDATE users
+            SET coin_balance = coin_balance - %s,
+                role = 'vip',
+                vip_opened_at = COALESCE(vip_opened_at, NOW())
+            WHERE id = %s
+            """,
+            (VIP_OPEN_COST, user_id),
+        )
+        connection.commit()
+        return {
+            "success": True,
+            "message": "VIP开通成功",
+            "user": get_user_profile(user_id),
+            "vip_open_cost": VIP_OPEN_COST,
+        }
+    except Error as exc:
+        print(f"Failed to activate vip membership: {exc}")
+        connection.rollback()
+        return {"success": False, "message": "VIP开通失败"}
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def _normalize_year_month(year: Any, month: Any) -> tuple[int, int]:
+    today = datetime.now()
+
+    try:
+        normalized_year = int(year)
+    except (TypeError, ValueError):
+        normalized_year = today.year
+
+    try:
+        normalized_month = int(month)
+    except (TypeError, ValueError):
+        normalized_month = today.month
+
+    if normalized_year < 2000 or normalized_year > 2100:
+        normalized_year = today.year
+    if normalized_month < 1 or normalized_month > 12:
+        normalized_month = today.month
+
+    return normalized_year, normalized_month
+
+
+def get_checkin_calendar(user_id: int, year: Any = None, month: Any = None) -> Dict[str, Any]:
+    normalized_year, normalized_month = _normalize_year_month(year, month)
+    month_start = datetime(normalized_year, normalized_month, 1).date()
+    if normalized_month == 12:
+        next_month_start = datetime(normalized_year + 1, 1, 1).date()
+    else:
+        next_month_start = datetime(normalized_year, normalized_month + 1, 1).date()
+
+    payload = {
+        "user_id": user_id,
+        "year": normalized_year,
+        "month": normalized_month,
+        "month_label": f"{normalized_year}-{normalized_month:02d}",
+        "month_checkin_days": 0,
+        "total_checkin_days": 0,
+        "checked_dates": [],
+        "today": datetime.now().date().isoformat(),
+    }
+
+    if user_id <= 0 or not ensure_daily_checkin_table():
+        return payload
+
+    connection = get_db_connection()
+    if not connection or not connection.is_connected():
+        return payload
+
+    cursor = connection.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT checkin_date
+            FROM daily_checkins
+            WHERE user_id = %s AND checkin_date >= %s AND checkin_date < %s
+            ORDER BY checkin_date ASC
+            """,
+            (user_id, month_start, next_month_start),
+        )
+        checked_dates = []
+        for row in cursor.fetchall() or []:
+            value = row.get("checkin_date")
+            if hasattr(value, "isoformat"):
+                checked_dates.append(value.isoformat())
+            elif value:
+                checked_dates.append(str(value))
+
+        cursor.execute("SELECT COUNT(*) AS total FROM daily_checkins WHERE user_id = %s", (user_id,))
+        total_row = cursor.fetchone() or {}
+
+        payload["checked_dates"] = checked_dates
+        payload["month_checkin_days"] = len(checked_dates)
+        payload["total_checkin_days"] = int(total_row.get("total") or 0)
+        return payload
+    except Error as e:
+        print(f"Failed to get checkin calendar: {e}")
+        return payload
+    finally:
+        cursor.close()
+        connection.close()
+
+
+admin_features = AdminFeatureSet(
+    base_dir=BASE_DIR,
+    exercise_info=EXERCISE_INFO,
+    check_db_connection=check_db_connection,
+    get_db_connection=get_db_connection,
+    hash_password=_hash_password,
+    verify_password=_verify_password,
+    sanitize_username=_sanitize_username,
+    normalize_phone=_normalize_phone,
+    normalize_gender=_normalize_gender,
+    normalize_int=_normalize_int,
+    normalize_float=_normalize_float,
+    build_local_email=_build_local_email,
+    get_user_profile=get_user_profile,
+    json_response=_json_response,
+    active_sessions=active_sessions,
+    db_pool_getter=lambda: db_pool,
+    wechat_ready=_wechat_credentials_ready,
+    admin_username=os.getenv("ADMIN_USERNAME", "admin").strip() or "admin",
+    admin_password=os.getenv("ADMIN_PASSWORD", "admin123456"),
+    admin_display_name=os.getenv("ADMIN_DISPLAY_NAME", "System Admin").strip() or "System Admin",
+    session_ttl_hours=_env_int("ADMIN_SESSION_TTL_HOURS", 12),
+)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    print("Starting server...")
+    initialize_db_pool()
+    ensure_upload_dirs()
+    ensure_user_profile_columns()
+    ensure_coach_feature_tables()
+    ensure_daily_checkin_table()
+    admin_features.ensure_tables()
+    yield
+    print("Shutting down server...")
+    close_db_pool()
+
+
+app = FastAPI(title="AI Sports Analysis API", version="1.0.0", lifespan=lifespan)
+
+cors_allow_origins = ["*"] if not ALLOWED_ORIGINS or "*" in ALLOWED_ORIGINS else ALLOWED_ORIGINS
+cors_allow_origin_regex = ".*" if "*" in cors_allow_origins else (ALLOWED_ORIGIN_REGEX or None)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_allow_origins,
+    allow_credentials=False if "*" in cors_allow_origins else True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    allow_origin_regex=cors_allow_origin_regex,
+)
+
+if TRUSTED_HOSTS and "*" not in TRUSTED_HOSTS:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=TRUSTED_HOSTS)
+
+admin_features.register_routes(app)
+
+@app.get("/")
+async def root():
+    return {
+        "message": "AI Sports Analysis API",
+        "version": "1.0.0",
+        "supported_modes": ["realtime", "video", "image"],
+        "supported_exercises": list(EXERCISE_INFO.keys()),
+        "admin_portal": "/admin",
+        "api_endpoints": {
+            "realtime": {
+                "websocket": "/ws/analyze/{session_id}/{exercise_type}",
+                "description": "real-time camera analysis",
+            },
+            "video": {
+                "upload": "/analyze_video?exercise_type={type}",
+                "method": "POST",
+                "description": "video upload analysis",
+            },
+            "image": {
+                "upload": "/analyze_image?exercise_type={type}",
+                "method": "POST",
+                "description": "image upload analysis",
+            },
+        },
+    }
+
+
+@app.get("/static/uploads/{file_path:path}")
+async def serve_uploaded_file(file_path: str):
+    target = (UPLOAD_DIR / file_path).resolve()
+    root = UPLOAD_DIR.resolve()
+    if root != target and root not in target.parents:
+        return _json_response(status_code=404, content={"success": False, "error": "file not found"})
+    if not target.is_file():
+        return _json_response(status_code=404, content={"success": False, "error": "file not found"})
+    return FileResponse(str(target))
+
+@app.post("/analyze_frame")
+async def analyze_frame(exercise_type: str = "squat", frame: UploadFile = File(...)):
+    try:
+        if exercise_type not in analyzers:
+            return _json_response(status_code=400, content={"error": f"Unsupported exercise type: {exercise_type}"})
+
+        contents = await frame.read()
+        nparr = np.frombuffer(contents, np.uint8)
+        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if img is None:
+            return _json_response(status_code=400, content={"error": "Unable to decode image"})
+
+        result = analyzers[exercise_type].analyze(img, draw=True)
+        _, buffer = cv2.imencode(".jpg", result["img"])
+        img_base64 = base64.b64encode(buffer).decode("utf-8")
+
+        payload = {
+            "exercise_type": exercise_type,
+            "count": result.get("count", 0),
+            "feedback": result.get("feedback", ""),
+            "score": result.get("score", 0),
+            "stage": result.get("stage", ""),
+            "processed_image": img_base64,
+            "angles": result.get("angles", {}),
+            "detailed_scores": result.get("detailed_scores", {}),
+        }
+        if exercise_type == "plank":
+            payload["hold_time"] = result.get("hold_time", 0)
+
+        return _json_response(content=payload)
+    except Exception as e:
+        return _json_response(status_code=500, content={"error": f"Processing error: {e}"})
+
+
+@app.websocket("/ws/analyze/{session_id}/{exercise_type}")
+async def websocket_analyze(websocket: WebSocket, session_id: str, exercise_type: str):
+    await websocket.accept()
+
+    if exercise_type not in analyzers:
+        await websocket.send_json({"error": f"Unsupported exercise type: {exercise_type}"})
+        await websocket.close()
+        return
+
+    active_sessions[session_id] = {
+        "exercise_type": exercise_type,
+        "analyzer": analyzers[exercise_type],
+        "websocket": websocket,
+    }
+
+    try:
+        while True:
+            data = await websocket.receive_text()
+            message = json.loads(data)
+
+            if message.get("type") == "reset":
+                if hasattr(analyzers[exercise_type], "reset"):
+                    analyzers[exercise_type].reset()
+                await websocket.send_json({"status": "reset_complete"})
+                continue
+
+            if message.get("type") == "frame":
+                frame_data = message.get("data", "")
+                try:
+                    img_bytes = base64.b64decode(frame_data)
+                    nparr = np.frombuffer(img_bytes, np.uint8)
+                    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+                    if img is None:
+                        await websocket.send_json({"type": "error", "message": "Unable to decode image"})
+                        continue
+
+                    result = active_sessions[session_id]["analyzer"].analyze(img, draw=True)
+                    _, buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 80])
+                    img_base64 = base64.b64encode(buffer).decode("utf-8")
+
+                    response = {
+                        "type": "analysis_result",
+                        "count": result.get("count", 0),
+                        "feedback": result.get("feedback", ""),
+                        "score": result.get("score", 0),
+                        "stage": result.get("stage", ""),
+                        "processed_image": img_base64,
+                        "angles": result.get("angles", {}),
+                        "detailed_scores": result.get("detailed_scores", {}),
+                    }
+                    if exercise_type == "plank":
+                        response["hold_time"] = result.get("hold_time", 0)
+
+                    await websocket.send_json(response)
+                except Exception as e:
+                    await websocket.send_json({"type": "error", "message": f"Processing error: {e}"})
+
+            await asyncio.sleep(0.01)
+    except WebSocketDisconnect:
+        active_sessions.pop(session_id, None)
+    except Exception as e:
+        await websocket.send_json({"type": "error", "message": f"Connection error: {e}"})
+        await websocket.close()
+    finally:
+        active_sessions.pop(session_id, None)
+
+
+@app.post("/reset_session/{session_id}")
+async def reset_session(session_id: str, exercise_type: str = "squat"):
+    if exercise_type in analyzers and hasattr(analyzers[exercise_type], "reset"):
+        analyzers[exercise_type].reset()
+        return {"status": "success", "message": "Session reset"}
+    return {"status": "error", "message": "Unable to reset"}
+
+
+@app.get("/health")
+async def health_check():
+    db_status = "connected" if check_db_connection() else "disconnected"
+    return {
+        "status": "healthy",
+        "active_sessions": len(active_sessions),
+        "supported_exercises": list(analyzers.keys()),
+        "database_status": db_status,
+        "database_pool": "active" if db_pool else "inactive",
+        "wechat_login_ready": _wechat_credentials_ready(),
+    }
+
+
+@app.get("/database/check")
+async def check_database():
+    connection_ok = check_db_connection()
+    return {
+        "database_connected": connection_ok,
+        "pool_status": "active" if db_pool else "inactive",
+        "pool_size": getattr(db_pool, "pool_size", 0) if db_pool else 0,
+        "message": "Database connection ok" if connection_ok else "Database connection failed",
+    }
+
+
+@app.post("/debug_upload")
+async def debug_upload(request: Request):
+    try:
+        body = await request.body()
+        form = await request.form()
+        if "file" not in form:
+            return {"status": "error", "message": "No file field", "request_size": len(body)}
+
+        upload = form["file"]
+        data = await upload.read()
+        return {
+            "status": "success",
+            "filename": upload.filename,
+            "file_size": len(data),
+            "content_type": upload.content_type,
+            "request_size": len(body),
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/ai/coach/chat")
+async def ai_coach_chat_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    question = payload.get("question") or payload.get("query") or ""
+    history = payload.get("history") or []
+    user_profile = payload.get("user_profile") or payload.get("user") or {}
+
+    try:
+        user_id = int(payload.get("user_id") or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+
+    quota = get_ai_quota(user_id)
+    if not quota.get("success") or not quota.get("allowed"):
+        return _json_response(
+            status_code=403,
+            content={
+                "success": False,
+                "message": quota.get("message") or "请先登录后使用 AI 教练",
+                "quota": quota,
+            },
+        )
+
+    result = generate_ai_coach_answer(question, history, user_id, user_profile)
+    if result.get("success"):
+        result["quota"] = consume_ai_quota(user_id)
+    else:
+        result["quota"] = quota
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+@app.get("/exercise_info")
+async def get_exercise_info():
+    return {"exercises": admin_features.get_exercise_info_payload()}
+
+
+@app.get("/exercise_images/{exercise_type}")
+async def get_exercise_images_endpoint(exercise_type: str):
+    images = get_exercise_images(exercise_type)
+    return {"images": images}
+
+
+@app.get("/user/profile")
+async def get_user_profile_endpoint(user_id: int = Query(...)):
+    profile = get_user_profile(user_id)
+    return {"success": True, "user": profile}
+
+
+@app.post("/auth/wechat_quick_login")
+async def wechat_quick_login_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    result = login_or_register_wechat(payload)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/auth/wechat_login")
+async def wechat_login_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    result = login_wechat_user(payload)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/auth/account_register")
+async def account_register_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    result = register_account_user(payload)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/auth/account_login")
+async def account_login_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    result = login_account_user(payload)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/user/profile/update")
+async def update_user_profile_endpoint(user_id: int = Query(...), request: Request = None):
+    payload = _read_json_payload(await request.json()) if request else {}
+    result = update_user_profile(user_id, payload)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/user/avatar")
+async def update_user_avatar_endpoint(user_id: int, avatar_url: str):
+    ok = update_user_avatar(user_id, avatar_url)
+    return _json_response(content={"success": ok, "message": "updated" if ok else "failed"})
+
+
+@app.post("/user/avatar/upload")
+async def upload_user_avatar_endpoint(
+    user_id: int = Query(...),
+    avatar: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+):
+    try:
+        upload = _pick_upload(avatar, file)
+        if not upload or not upload.filename:
+            return _json_response(status_code=422, content={"success": False, "error": "No avatar file selected"})
+
+        filename = _normalize_filename(upload)
+        if not any(filename.endswith(ext) for ext in ALLOWED_IMAGE_EXTENSIONS):
+            return _json_response(status_code=422, content={"success": False, "error": "Only jpg/jpeg/png are supported"})
+
+        contents = await upload.read()
+        file_size = len(contents)
+        if file_size == 0:
+            return _json_response(status_code=422, content={"success": False, "error": "Empty file"})
+        if file_size > MAX_IMAGE_BYTES:
+            return _json_response(status_code=422, content={"success": False, "error": "Avatar exceeds 5MB"})
+
+        result = _save_avatar_file(user_id, upload, contents)
+        status_code = 200 if result.get("success") else 500
+        return _json_response(status_code=status_code, content=result)
+    except Exception as e:
+        return _json_response(status_code=500, content={"success": False, "error": f"Avatar upload failed: {e}"})
+
+
+@app.post("/save_exercise_record")
+async def save_exercise_record_endpoint(
+    user_id: int,
+    exercise_type: str,
+    score: float,
+    count: int,
+    duration: Optional[int] = None,
+    video_path: Optional[str] = None,
+    image_path: Optional[str] = None,
+    feedback: Optional[str] = None,
+):
+    ok = save_exercise_record(user_id, exercise_type, score, count, duration, video_path, image_path, feedback)
+    return _json_response(content={"success": ok, "message": "saved" if ok else "failed"})
+
+
+@app.get("/exercise_records/summary")
+async def get_user_history_summary_endpoint(
+    user_id: int = Query(...),
+    range_type: str = Query("today"),
+):
+    return {"success": True, **get_user_history_summary(user_id, range_type)}
+
+
+@app.get("/checkins/today")
+async def get_today_checkin_endpoint(user_id: int = Query(...)):
+    return {"success": True, **get_today_checkin_status(user_id)}
+
+
+@app.post("/checkins/today")
+async def submit_today_checkin_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    try:
+        user_id = int(payload.get("user_id") or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+
+    result = submit_today_checkin(user_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.get("/checkins/calendar")
+async def get_checkin_calendar_endpoint(
+    user_id: int = Query(...),
+    year: Optional[int] = Query(None),
+    month: Optional[int] = Query(None),
+):
+    return {"success": True, **get_checkin_calendar(user_id, year, month)}
+
+
+@app.get("/vip/overview")
+async def get_vip_overview_endpoint(user_id: int = Query(...)):
+    result = get_vip_overview(user_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/vip/activate")
+async def activate_vip_membership_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    try:
+        user_id = int(payload.get("user_id") or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+
+    result = activate_vip_membership(user_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.get("/coach/cards")
+async def get_coach_cards_endpoint(user_id: int = Query(...)):
+    result = get_coach_cards(user_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.get("/coach/binding/status")
+async def get_coach_binding_status_endpoint(user_id: int = Query(...)):
+    result = get_binding_status(user_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/coach/binding/request")
+async def request_coach_binding_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    try:
+        student_id = int(payload.get("student_id") or payload.get("user_id") or 0)
+        coach_id = int(payload.get("coach_id") or 0)
+    except (TypeError, ValueError):
+        student_id = 0
+        coach_id = 0
+    note = str(payload.get("note") or '').strip()
+    result = request_bind_coach(student_id, coach_id, note)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.get("/coach/students/dashboard")
+async def get_coach_dashboard_endpoint(coach_id: int = Query(...)):
+    result = get_coach_dashboard(coach_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/coach/binding/respond")
+async def respond_coach_binding_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    try:
+        coach_id = int(payload.get("coach_id") or payload.get("user_id") or 0)
+        request_id = int(payload.get("request_id") or 0)
+    except (TypeError, ValueError):
+        coach_id = 0
+        request_id = 0
+    action = str(payload.get("action") or '').strip()
+    result = respond_bind_request(coach_id, request_id, action)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.get("/coach/chat/messages")
+async def get_coach_chat_messages_endpoint(user_id: int = Query(...), target_user_id: int = Query(...)):
+    result = get_chat_room(user_id, target_user_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/coach/chat/messages")
+async def send_coach_chat_message_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    try:
+        sender_id = int(payload.get("sender_id") or payload.get("user_id") or 0)
+        receiver_id = int(payload.get("receiver_id") or payload.get("target_user_id") or 0)
+    except (TypeError, ValueError):
+        sender_id = 0
+        receiver_id = 0
+    result = send_chat_message(
+        sender_id,
+        receiver_id,
+        str(payload.get("content") or ''),
+        str(payload.get("message_type") or 'text'),
+        str(payload.get("media_url") or ''),
+        payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {},
+    )
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/coach/chat/media/upload")
+async def upload_coach_chat_media_endpoint(
+    user_id: int = Query(...),
+    image: Optional[UploadFile] = File(None),
+    video: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+):
+    upload = image or video or file
+    if not upload or not upload.filename:
+        return _json_response(status_code=422, content={"success": False, "message": "未选择文件"})
+    contents = await upload.read()
+    result = save_chat_media(user_id, upload, contents)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+
+@app.post("/coach/live/request")
+async def request_live_guidance_endpoint(request: Request):
+    payload = _read_json_payload(await request.json())
+    try:
+        student_id = int(payload.get("student_id") or payload.get("user_id") or 0)
+        coach_id = int(payload.get("coach_id") or payload.get("target_user_id") or 0)
+    except (TypeError, ValueError):
+        student_id = 0
+        coach_id = 0
+    result = create_live_guidance_request(student_id, coach_id)
+    status_code = 200 if result.get("success") else 400
+    return _json_response(status_code=status_code, content=result)
+
+@app.post("/analyze_image")
+async def analyze_image_file(
+    exercise_type: str = Query("squat"),
+    user_id: int = Query(1),
+    image: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+):
+    try:
+        upload = _pick_upload(image, file)
+        if not upload or not upload.filename:
+            return _json_response(status_code=422, content={"error": "No image file selected", "success": False})
+
+        filename = _normalize_filename(upload)
+        if not any(filename.endswith(ext) for ext in ALLOWED_IMAGE_EXTENSIONS):
+            return _json_response(status_code=422, content={"error": "Only jpg/jpeg/png are supported", "success": False})
+
+        contents = await upload.read()
+        file_size = len(contents)
+        if file_size == 0:
+            return _json_response(status_code=422, content={"error": "Empty file", "success": False})
+        if file_size > MAX_IMAGE_BYTES:
+            return _json_response(status_code=422, content={"error": "Image exceeds 5MB", "success": False})
+
+        content_type = _normalize_mime(upload)
+        if content_type and content_type not in ALLOWED_IMAGE_MIME_TYPES:
+            return _json_response(status_code=422, content={"error": "Unsupported image MIME type", "success": False})
+
+        result = file_analyzer.analyze_image(contents, exercise_type)
+        if not result.get("success"):
+            return _json_response(status_code=400, content=result)
+
+        result["ai_feedback"] = generate_ai_feedback(exercise_type, result)
+
+        save_exercise_record(
+            user_id=user_id,
+            exercise_type=exercise_type,
+            score=result.get("score", 0),
+            count=result.get("count", 0),
+            image_path=f"uploads/{upload.filename}" if upload.filename else None,
+            feedback=result.get("feedback", ""),
+        )
+        return _json_response(content=result)
+    except Exception as e:
+        return _json_response(status_code=500, content={"error": f"Processing error: {e}", "success": False})
+
+
+@app.post("/analyze_video")
+async def analyze_video_file(
+    exercise_type: str = Query("squat"),
+    user_id: int = Query(1),
+    video: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+):
+    try:
+        upload = _pick_upload(video, file)
+        if not upload or not upload.filename:
+            return _json_response(status_code=422, content={"error": "No video file selected", "success": False})
+
+        filename = _normalize_filename(upload)
+        if not any(filename.endswith(ext) for ext in ALLOWED_VIDEO_EXTENSIONS):
+            return _json_response(status_code=422, content={"error": "Only mp4/mov/avi/mkv are supported", "success": False})
+
+        contents = await upload.read()
+        file_size = len(contents)
+        if file_size == 0:
+            return _json_response(status_code=422, content={"error": "Empty file", "success": False})
+        if file_size > MAX_VIDEO_BYTES:
+            return _json_response(status_code=422, content={"error": "Video exceeds 50MB", "success": False})
+
+        content_type = _normalize_mime(upload)
+        if content_type and content_type not in ALLOWED_VIDEO_MIME_TYPES:
+            return _json_response(status_code=422, content={"error": "Unsupported video MIME type", "success": False})
+
+        result = file_analyzer.analyze_video(
+            contents,
+            exercise_type,
+            max_duration_seconds=MAX_VIDEO_DURATION_SECONDS,
+        )
+        if not result.get("success"):
+            return _json_response(status_code=400, content=result)
+
+        result["ai_feedback"] = generate_ai_feedback(exercise_type, result)
+
+        summary = result.get("summary", {})
+        save_exercise_record(
+            user_id=user_id,
+            exercise_type=exercise_type,
+            score=summary.get("avg_score", 0),
+            count=summary.get("final_count", 0),
+            duration=max(0, int(round(summary.get("duration_seconds", 0) or 0))),
+            video_path=f"uploads/{upload.filename}" if upload.filename else None,
+            feedback=summary.get("most_common_feedback", ""),
+        )
+        return _json_response(content=result)
+    except Exception as e:
+        return _json_response(status_code=500, content={"error": f"Processing error: {e}", "success": False})
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host=APP_HOST,
+        port=APP_PORT,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+    )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
