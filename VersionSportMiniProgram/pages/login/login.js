@@ -1,6 +1,7 @@
-const API = require('../../utils/api.js')
+const { accountLogin, wechatLogin } = require('../../services/auth.js')
 const config = require('../../utils/config.js')
-const { checkWechatAvailability, requestLoginCode, showUserError } = require('../../utils/wechat-auth.js')
+const { checkWechatAvailability, requestLoginCode } = require('../../utils/wechat-auth.js')
+const { showError } = require('../../core/ui.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 Page({
@@ -96,7 +97,7 @@ Page({
     try {
       if (!(await this.refreshWechat())) return
       const code = await requestLoginCode()
-      const response = await API.wechatLogin({ code })
+      const response = await wechatLogin({ code })
       await this.finalizeLogin(response)
     } catch (error) {
       if (error.code === 'WECHAT_ACCOUNT_NOT_REGISTERED') {
@@ -109,7 +110,7 @@ Page({
           }
         })
       } else {
-        showUserError(error, this.data.text.loginFailed)
+        showError(error, this.data.text.loginFailed)
       }
     } finally {
       this.setData({ submitting: false })
@@ -132,10 +133,10 @@ Page({
 
     this.setData({ submitting: true })
     try {
-      const response = await API.accountLogin({ account, password })
+      const response = await accountLogin({ account, password })
       await this.finalizeLogin(response)
     } catch (error) {
-      showUserError(error, this.data.text.loginFailed)
+      showError(error, this.data.text.loginFailed)
     } finally {
       this.setData({ submitting: false })
     }

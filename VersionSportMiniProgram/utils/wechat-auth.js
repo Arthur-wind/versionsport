@@ -1,5 +1,6 @@
-const API = require('./api.js')
 const config = require('./config.js')
+const { getHealth } = require('../services/auth.js')
+const { formatErrorMessage } = require('../core/ui.js')
 
 // 登录和注册共用服务状态，配置不完整时不申请一次性微信 code。
 async function checkWechatAvailability(page) {
@@ -8,7 +9,7 @@ async function checkWechatAvailability(page) {
   let ready = false
   let message = ''
   try {
-    const health = await API.request('/health', { authenticated: false, timeout: 5000 })
+    const health = await getHealth()
     ready = !!health && health.wechat_login_ready === true
     if (!ready) {
       message = config.useLocalDev
@@ -28,29 +29,6 @@ function createUserError(message, code, extras = {}) {
   error.code = code
   Object.assign(error, extras)
   return error
-}
-
-function formatErrorMessage(error, fallbackMessage) {
-  if (error && typeof error.message === 'string' && error.message.trim()) {
-    return error.message.trim()
-  }
-  return fallbackMessage || '操作失败'
-}
-
-function showUserError(error, fallbackMessage) {
-  const message = formatErrorMessage(error, fallbackMessage)
-  const modalCodes = new Set(['INVALID_DOMAIN', 'TLS_ERROR'])
-
-  if (error && modalCodes.has(error.code)) {
-    wx.showModal({
-      title: '提示',
-      content: message,
-      showCancel: false
-    })
-    return
-  }
-
-  wx.showToast({ title: message, icon: 'none' })
 }
 
 function requestLoginCode() {
@@ -76,7 +54,5 @@ function requestLoginCode() {
 
 module.exports = {
   checkWechatAvailability,
-  formatErrorMessage,
-  requestLoginCode,
-  showUserError
+  requestLoginCode
 }

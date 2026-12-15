@@ -1,4 +1,4 @@
-const API = require('../../utils/api.js')
+const { getExerciseHistorySummary } = require('../../services/records.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
 
 const RANGE_OPTIONS = [
@@ -158,7 +158,7 @@ Page({
     }
 
     try {
-      const response = await API.getExerciseHistorySummary(currentUserId, this.data.currentRange)
+      const response = await getExerciseHistorySummary(currentUserId, this.data.currentRange)
       if (!response || response.success === false) {
         throw new Error((response && (response.message || response.error)) || '获取运动记录失败')
       }

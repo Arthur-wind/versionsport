@@ -1,4 +1,4 @@
-const API = require('../../utils/api.js')
+const { completeTrainingPlan, getTrainingPlanHome, toggleTrainingPlanFavorite } = require('../../services/training.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
 
 const EDITOR_DRAFT_KEY = 'trainingPlanEditorDraft'
@@ -172,7 +172,7 @@ Page({
 
     this.setData({ loading: true })
     try {
-      const response = await API.getTrainingPlanHome(userId)
+      const response = await getTrainingPlanHome(userId)
       const favoriteIds = new Set((response.favorite_templates || []).map((item) => Number(item.id || 0)))
       this.setData({
         overview: response.overview || this.data.overview,
@@ -239,7 +239,7 @@ Page({
     const userId = Number(this.data.currentUser && this.data.currentUser.id)
     if (!templateId || !userId) return
     try {
-      const response = await API.toggleTrainingPlanFavorite({ user_id: userId, template_id: templateId })
+      const response = await toggleTrainingPlanFavorite({ user_id: userId, template_id: templateId })
       wx.showToast({ title: response.message || '操作成功', icon: 'none' })
       await this.loadPlanHome()
     } catch (error) {
@@ -258,7 +258,7 @@ Page({
       success: async (res) => {
         if (!res.confirm) return
         try {
-          const response = await API.completeTrainingPlan({ user_id: userId, plan_id: planId })
+          const response = await completeTrainingPlan({ user_id: userId, plan_id: planId })
           wx.showToast({ title: response.message || '打卡成功', icon: 'success' })
           const app = getApp()
           if (app.loadUserProfile) {

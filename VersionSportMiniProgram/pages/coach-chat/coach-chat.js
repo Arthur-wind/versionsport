@@ -1,5 +1,7 @@
-const layout = require('../coach/chat-layout.js')
-const API = require('../../utils/api.js')
+const layout = require('../../utils/chat-layout.js')
+const { resolveMediaUrl } = require('../../utils/media.js')
+const { getCoachChatMessages, requestLiveGuidance, sendCoachChatMessage, uploadCoachChatMedia } = require('../../services/coach.js')
+const { getTrainingPlanHome, shareCoachTrainingPlan } = require('../../services/training.js')
 
 const EXERCISE_NAME_MAP = {
   squat: '深蹲',
@@ -229,7 +231,7 @@ Page({
       previous = createdAt
       return {
         ...item, timeText,
-        media_url: prior && prior.id === item.id ? prior.media_url : API.resolveMediaUrl(item.media_url),
+        media_url: prior && prior.id === item.id ? prior.media_url : resolveMediaUrl(item.media_url),
         planMeta: item.message_type === 'plan' ? this.normalizePlanMetadata(item.metadata || {}) : null,
         audioMeta: item.message_type === 'audio' ? this.normalizeAudioMetadata(item.metadata || {}) : null
       }
@@ -261,7 +263,7 @@ Page({
     const request = {}
     this.loadingRoom = request
     try {
-      const response = await API.getCoachChatMessages(currentUser.id, targetUserId)
+      const response = await getCoachChatMessages(currentUser.id, targetUserId)
       if (this.destroyed || this.loadingRoom !== request) return
       const raw = response.messages || []
       const latestId = raw.length ? raw[raw.length - 1].id : 0
@@ -420,11 +422,11 @@ Page({
     try {
       if (filePath) {
         const field = payload.message_type === 'audio' ? 'file' : payload.message_type
-        const upload = await API.uploadCoachChatMedia(currentUser.id, filePath, field)
+        const upload = await uploadCoachChatMedia(currentUser.id, filePath, field)
         if (this.destroyed) return false
         payload.media_url = upload.media_url
       }
-      await API.sendCoachChatMessage({
+      await sendCoachChatMessage({
         sender_id: currentUser.id,
         receiver_id: chatTarget.id,
         ...payload
@@ -502,7 +504,7 @@ Page({
 
     this.setData({ showMorePanel: false })
     try {
-      const response = await API.requestLiveGuidance({ student_id: userId, coach_id: coachId })
+      const response = await requestLiveGuidance({ student_id: userId, coach_id: coachId })
       wx.showModal({
         title: '已发起实时指导',
         content: response.message || '请求已发给教练。你也可以进入实时训练，查看动作反馈。',
@@ -541,7 +543,7 @@ Page({
 
     wx.showLoading({ title: '加载中...' })
     try {
-      const response = await API.getTrainingPlanHome(userId)
+      const response = await getTrainingPlanHome(userId)
       let plans = []
       let selectorTitle = ''
       if (sourceType === 1) {
@@ -631,7 +633,7 @@ Page({
         items: selected.items || [],
         template_id: selected.templateId || null
       }
-      await API.shareCoachTrainingPlan(payload)
+      await shareCoachTrainingPlan(payload)
       wx.hideLoading()
       wx.showToast({ title: '训练计划已发布', icon: 'success' })
       await this.loadChatRoom(true)

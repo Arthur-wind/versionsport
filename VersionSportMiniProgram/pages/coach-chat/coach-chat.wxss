@@ -1,4 +1,4 @@
-@import "../coach/chat.wxss";
+@import "../../styles/chat.wxss";
 
 .chat-nav .message-avatar {
   margin-right: 16rpx;

@@ -63,7 +63,7 @@
 
 ## 技术栈
 
-**小程序**：微信原生框架，自定义 `root-nav` 底部导航组件（未使用原生 tabBar），统一 `utils/api.js` 请求层，`utils/websocket.js` 长连接封装。
+**小程序**：微信原生框架，自定义 `root-nav` 底部导航组件（未使用原生 tabBar）；`core/` 提供请求、会话与埋点基础设施，`services/` 按业务域封装接口，`utils/websocket.js` 负责长连接封装。
 
 **后端**：
 
@@ -88,7 +88,7 @@
 ```
 .
 ├── VersionSportMiniProgram/          # 微信小程序
-│   ├── app.js / app.json / app.wxss  # 全局入口、页面注册、全局样式
+│   ├── app.js / app.json / app.wxss  # 组合根、页面注册、全局样式
 │   ├── components/root-nav/          # 自定义底部导航组件
 │   ├── pages/                        # 23 个页面
 │   │   ├── index/                    # 首页
@@ -103,13 +103,22 @@
 │   │   ├── profile*/                 # 我的 / 资料编辑
 │   │   ├── login/ auth/              # 登录与认证
 │   │   └── admin*/                   # 管理后台三个页面
+│   ├── core/                         # 请求、会话、埋点、UI 与管理端守卫
+│   ├── services/                     # 按业务域拆分的接口函数
 │   ├── utils/
-│   │   ├── api.js                    # 统一请求封装（含错误分类与重试）
 │   │   ├── config.js                 # 环境与接口地址
+│   │   ├── media.js                  # 媒体与头像地址解析
+│   │   ├── exercises.js              # 动作定义与评分映射
+│   │   ├── energy.js / foods.js      # 热量计算与食物数据
+│   │   ├── analysis-result.js        # 分析结果展示模型
+│   │   ├── labels.js / coach-materials.js
+│   │   ├── chat-layout.js / coach-status.js
 │   │   ├── websocket.js              # WebSocket 管理
 │   │   ├── wechat-auth.js            # 微信登录
-│   │   ├── exercises.js              # 动作定义与评分映射
 │   │   └── root-nav.js               # 根页面导航栈
+│   ├── styles/chat.wxss              # 教练会话共用样式
+│   ├── tests/                        # Node 单元测试与结构校验（不打包）
+│   ├── docs/architecture.md          # 小程序架构说明
 │   └── images/                       # 图标与动作示意图
 │
 ├── VersionSport/                     # 后端服务
@@ -194,7 +203,8 @@
 - 所有源码统一 **UTF-8 无 BOM**；中文文案使用直接中文字符，不使用 `\uXXXX` 转义。
 - 小程序所有页面在 `app.json` 中注册；新增页面需同时提供 `.js` / `.json` / `.wxml` / `.wxss` 四件套。
 - 页面事件绑定名需在对应 `.js` 中存在实现，否则点击无响应。
-- `app.js` 重写了全局 `Page`，自动为交互方法埋点（`/app/usage/track`），开发环境默认关闭。
+- `app.js` 是小程序组合根；`core/tracking.js` 包装全局 `Page` 自动为交互方法埋点（`/app/usage/track`），开发环境默认关闭。
+- 小程序架构与分层说明见 [小程序架构说明](VersionSportMiniProgram/docs/architecture.md)；改动后可在 `VersionSportMiniProgram/` 运行 `npm test`。
 
 ---
 

@@ -1,8 +1,11 @@
-const API = require('../../utils/api.js')
+const { getEnergyDay } = require('../../services/energy.js')
+const { getToken: getSessionToken } = require('../../core/session.js')
+const { getTodayCheckin, submitTodayCheckin } = require('../../services/checkins.js')
+const { getExerciseHistorySummary } = require('../../services/records.js')
 const { ROOT_ROUTES, consumePendingRootPage, openRootPage } = require('../../utils/root-nav.js')
 const { today, dateLabel, chinaTime } = require('../../utils/energy.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
-const { coachStatus } = require('../coach/coach-status.js')
+const { coachStatus } = require('../../utils/coach-status.js')
 
 function number(value) {
   return Math.round((Number(value) || 0) * 10) / 10
@@ -40,13 +43,13 @@ Page({
 
   async reload() {
     const app = getApp()
-    const token = API.getSessionToken()
+    const token = getSessionToken()
     const loggedIn = app.isLoggedIn()
     const day = today()
     const hour = chinaTime().getUTCHours()
     const hello = hour < 6 ? '你好' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好'
     const requestId = this.requestId = (this.requestId || 0) + 1
-    const current = () => requestId === this.requestId && token === API.getSessionToken()
+    const current = () => requestId === this.requestId && token === getSessionToken()
     const setUser = user => {
       this.setData({
         greeting: user && user.username ? hello + '，' + user.username : hello + '，动起来吧',
@@ -65,14 +68,14 @@ Page({
     const id = app.globalData.userId
     await Promise.all([
       app.loadUserProfile().then(user => { if (current() && user) setUser(user) }),
-      API.getEnergyDay(day)
+      getEnergyDay(day)
         .then(energy => {
           if (current()) this.setData({ energy: { intake: energy.intake_kcal, burn: energy.exercise_kcal } })
         })
         .catch(() => { if (current()) this.setData({ energy: null, energyError: true }) }),
-      API.getTodayCheckin(id)
+      getTodayCheckin(id)
         .catch(error => {
-          if (error.statusCode === 404 && current()) return API.getExerciseHistorySummary(id, 'today')
+          if (error.statusCode === 404 && current()) return getExerciseHistorySummary(id, 'today')
           throw error
         })
         .then(result => { if (current()) this.setData(summaryState(result)) })
@@ -89,12 +92,12 @@ Page({
     const token = this.token
     this.setData({ submitting: true })
     try {
-      const result = await API.submitTodayCheckin(app.globalData.userId)
-      if (token !== API.getSessionToken()) return
+      const result = await submitTodayCheckin(app.globalData.userId)
+      if (token !== getSessionToken()) return
       this.setData(summaryState(result))
       wx.showToast({ title: result.message || '签到成功', icon: 'success' })
     } catch (error) {
-      if (token === API.getSessionToken()) wx.showToast({ title: error.message || '签到失败，请重试', icon: 'none' })
+      if (token === getSessionToken()) wx.showToast({ title: error.message || '签到失败，请重试', icon: 'none' })
     } finally {
       this.setData({ submitting: false })
     }

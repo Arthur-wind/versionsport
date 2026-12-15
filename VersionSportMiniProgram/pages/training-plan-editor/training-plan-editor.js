@@ -1,4 +1,4 @@
-const API = require('../../utils/api.js')
+const { createTrainingPlan, createTrainingPlanTemplate, shareCoachTrainingPlan } = require('../../services/training.js')
 const { exerciseOptions } = require('../../utils/exercises.js')
 
 const EDITOR_DRAFT_KEY = 'trainingPlanEditorDraft'
@@ -462,7 +462,7 @@ Page({
 
     this.setData({ submitting: true })
     try {
-      const response = await API.createTrainingPlanTemplate({
+      const response = await createTrainingPlanTemplate({
         user_id: Number(this.data.currentUser && this.data.currentUser.id),
         ...payload
       })
@@ -483,7 +483,7 @@ Page({
 
     this.setData({ submitting: true })
     try {
-      const response = await API.createTrainingPlan({
+      const response = await createTrainingPlan({
         user_id: Number(this.data.currentUser && this.data.currentUser.id),
         ...payload
       })
@@ -508,7 +508,7 @@ Page({
 
     this.setData({ submitting: true })
     try {
-      const response = await API.shareCoachTrainingPlan({
+      const response = await shareCoachTrainingPlan({
         coach_id: Number(this.data.currentUser && this.data.currentUser.id),
         student_id: this.data.targetUserId,
         ...payload
@@ -559,8 +559,8 @@ Page({
     this.setData({ submitting: true })
     const userId = Number(this.data.currentUser && this.data.currentUser.id)
     try {
-      await API.createTrainingPlanTemplate({ user_id: userId, ...payload })
-      await API.shareCoachTrainingPlan({
+      await createTrainingPlanTemplate({ user_id: userId, ...payload })
+      await shareCoachTrainingPlan({
         coach_id: userId,
         student_id: this.data.targetUserId,
         ...payload

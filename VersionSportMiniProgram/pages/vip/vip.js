@@ -1,4 +1,4 @@
-const API = require('../../utils/api.js')
+const { activateVipMembership, getVipOverview } = require('../../services/vip.js')
 
 function resolveRoleText(role) {
   if (role === 'coach') return '教练'
@@ -89,7 +89,7 @@ Page({
     this.fetchingOverview = true
     this.setData({ loading: true })
     try {
-      const response = await API.getVipOverview(app.globalData.userId)
+      const response = await getVipOverview(app.globalData.userId)
       const user = (response && response.user) || null
       const sessionUser = user ? (app.applyUserSession(user) || user) : null
       const overview = {
@@ -147,7 +147,7 @@ Page({
       })
       if (!confirmed) return
 
-      const response = await API.activateVipMembership({ user_id: userId })
+      const response = await activateVipMembership({ user_id: userId })
       const user = (response && response.user) || null
       if (user) {
         getApp().applyUserSession(user)

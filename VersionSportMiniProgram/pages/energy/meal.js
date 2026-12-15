@@ -1,4 +1,5 @@
-const API = require('../../utils/api.js')
+const { addMeal, deleteMeal, getEnergyDay, updateMeal } = require('../../services/energy.js')
+const { getToken: getSessionToken } = require('../../core/session.js')
 const foods = require('../../utils/foods.js')
 const { meals, today, dateLabel, chinaTime } = require('../../utils/energy.js')
 
@@ -18,7 +19,7 @@ Page({
   },
 
   onLoad(options) {
-    this.token = API.getSessionToken()
+    this.token = getSessionToken()
     if (!this.token) return wx.redirectTo({ url: '/pages/login/login' })
     const date = options.date || today()
     const id = Number(options.id) || null
@@ -37,8 +38,8 @@ Page({
   async loadEntry() {
     this.setData({ loading: true, error: '' })
     try {
-      const result = await API.getEnergyDay(this.data.date)
-      if (!this.token || this.token !== API.getSessionToken()) return
+      const result = await getEnergyDay(this.data.date)
+      if (!this.token || this.token !== getSessionToken()) return
       const item = result.meals.find(meal => meal.id === this.data.id)
       if (!item) throw new Error('这条饮食已删除，请返回刷新')
       const selected = foods.find(food => food.name === item.food_name &&
@@ -101,7 +102,7 @@ Page({
       date, meal_type: type, food_name: foodName, calories: Number(total),
       quantity: grams ? Number(grams) : null, unit: grams ? '克' : ''
     }
-    return this.submit(() => id ? API.updateMeal(id, meal) : API.addMeal({ ...meal, client_record_key: this.recordKey }))
+    return this.submit(() => id ? updateMeal(id, meal) : addMeal({ ...meal, client_record_key: this.recordKey }))
   },
 
   remove() {
@@ -110,21 +111,21 @@ Page({
       title: '删除这条饮食？', content: '删除后会重新统计当天的摄入热量。',
       confirmText: '删除', confirmColor: '#bf4725',
       success: result => {
-        if (result.confirm) this.submit(() => API.deleteMeal(this.data.id))
+        if (result.confirm) this.submit(() => deleteMeal(this.data.id))
       }
     })
   },
 
   async submit(action) {
-    if (this.data.busy || !this.token || this.token !== API.getSessionToken()) return
+    if (this.data.busy || !this.token || this.token !== getSessionToken()) return
     this.setData({ busy: true })
     try {
       await action()
-      if (this.token && this.token === API.getSessionToken()) {
+      if (this.token && this.token === getSessionToken()) {
         wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/energy/energy' }) })
       }
     } catch (error) {
-      if (!this.token || this.token !== API.getSessionToken()) return
+      if (!this.token || this.token !== getSessionToken()) return
       this.setData({ busy: false })
       this.showError(error.message || '保存失败，请重试')
     }

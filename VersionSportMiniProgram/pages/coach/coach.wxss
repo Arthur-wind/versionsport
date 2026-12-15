@@ -1,4 +1,4 @@
-@import "./chat.wxss";
+@import "../../styles/chat.wxss";
 
 .chat-page {
   background: linear-gradient(175deg, #E9F5EB 0%, #F7F7F2 38%);

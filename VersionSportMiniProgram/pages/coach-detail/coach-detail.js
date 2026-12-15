@@ -1,23 +1,5 @@
-const API = require('../../utils/api.js')
-
-function buildMaterialSections(application) {
-  if (!application || !application.materials) return []
-  const materials = application.materials || {}
-  const sections = [
-    { key: 'national_certificates', title: '国家职业资格证书', note: '', urls: materials.national_certificates || [] },
-    { key: 'cbba_certificates', title: 'CBBA 证书', note: materials.cbba_note || '', urls: materials.cbba_certificates || [] },
-    { key: 'emergency_certificates', title: '急救证书', note: '', urls: materials.emergency_certificates || [] },
-    { key: 'physique_photos', title: '训练痕迹形体照', note: '', urls: materials.physique_photos || [] },
-    { key: 'competition_results', title: '竞赛成绩', note: materials.competition_note || '', urls: materials.competition_results || [] },
-    { key: 'international_certificates', title: '国际认证', note: materials.international_note || '', urls: materials.international_certificates || [] },
-    { key: 'health_reports', title: '健康证明', note: '', urls: materials.health_reports || [] },
-    { key: 'no_crime_records', title: '无犯罪记录证明', note: '', urls: materials.no_crime_records || [] },
-    { key: 'success_case_images', title: '成功案例', note: materials.success_cases_note || '', urls: materials.success_case_images || [] }
-  ]
-  return sections
-    .map((item) => ({ ...item, urls: (item.urls || []).map((url) => API.resolveMediaUrl(url)) }))
-    .filter((item) => item.urls.length || item.note)
-}
+const { getCoachDetail } = require('../../services/coach.js')
+const { buildMaterialSections } = require('../../utils/coach-materials.js')
 
 Page({
   data: {
@@ -40,7 +22,7 @@ Page({
   async loadDetail(coachId, viewerId) {
     this.setData({ loading: true })
     try {
-      const response = await API.getCoachDetail(coachId, viewerId)
+      const response = await getCoachDetail(coachId, viewerId)
       this.setData({
         loading: false,
         coach: response.coach || null,

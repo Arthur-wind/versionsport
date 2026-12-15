@@ -1,5 +1,5 @@
-const API = require('../../utils/api.js')
-const { formatErrorMessage, showUserError } = require('../../utils/wechat-auth.js')
+const { updateUserProfile, uploadUserAvatar } = require('../../services/user.js')
+const { formatErrorMessage, showError } = require('../../core/ui.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 const GENDER_OPTIONS = ['\u7537', '\u5973']
@@ -239,7 +239,7 @@ Page({
       }, 300)
     } catch (error) {
       this.setData({ loggingOut: false })
-      showUserError(error, this.data.text.logoutTitle)
+      showError(error, this.data.text.logoutTitle)
     }
   },
 
@@ -265,7 +265,7 @@ Page({
 
     this.setData({ saving: true })
     try {
-      const updateResponse = await API.updateUserProfile(this.data.userId, {
+      const updateResponse = await updateUserProfile(this.data.userId, {
         username,
         phone,
         expertise: this.data.role === 'coach' ? this.data.expertise : '',
@@ -281,7 +281,7 @@ Page({
 
       if (this.data.localAvatarPath) {
         try {
-          const uploadResponse = await API.uploadUserAvatar(this.data.userId, this.data.localAvatarPath)
+          const uploadResponse = await uploadUserAvatar(this.data.userId, this.data.localAvatarPath)
           user = (uploadResponse && uploadResponse.user) || user
         } catch (error) {
           avatarUploadError = error
@@ -315,7 +315,7 @@ Page({
       wx.showToast({ title: this.data.text.saveSuccess, icon: 'success' })
       setTimeout(() => wx.navigateBack(), 500)
     } catch (error) {
-      showUserError(error, this.data.text.saveFailed)
+      showError(error, this.data.text.saveFailed)
     } finally {
       this.setData({ saving: false })
     }

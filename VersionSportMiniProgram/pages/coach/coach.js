@@ -1,6 +1,7 @@
-const API = require('../../utils/api.js')
-const { coachStatus } = require('./coach-status.js')
-const layout = require('./chat-layout.js')
+const { coachChat } = require('../../services/ai-coach.js')
+const { coachStatus } = require('../../utils/coach-status.js')
+const layout = require('../../utils/chat-layout.js')
+const { getToken: getSessionToken } = require('../../core/session.js')
 
 const DEFAULT_SUGGESTIONS = [
   '如何正确做深蹲？',
@@ -93,7 +94,8 @@ Page({
     }
 
     // Keep this conversation in memory only, for the current sign-in.
-    const { userId, sessionToken } = app.globalData
+    const { userId } = app.globalData
+    const sessionToken = getSessionToken()
     const previous = app.coachConversation
     if (!previous || previous.userId !== userId || previous.sessionToken !== sessionToken) {
       app.coachConversation = {
@@ -227,7 +229,7 @@ Page({
     conversation.pending = true
     this.renderConversation()
     try {
-      const response = await API.coachChat({
+      const response = await coachChat({
         question, history, user_id: Number(conversation.userId),
         user_profile: this.buildUserProfilePayload(), source
       })

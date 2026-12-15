@@ -1,3 +1,4 @@
+/* 教练对话与会话页共用的聊天布局样式 */
 page {
   height: 100%;
   background: #F7F7F2;

@@ -1,4 +1,6 @@
-const API = require('../../utils/api.js')
+const { getEnergyDay } = require('../../services/energy.js')
+const { getToken: getSessionToken } = require('../../core/session.js')
+const { buildQuery } = require('../../core/http.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 const { today, shiftDay, dateLabel, mealGroups, durationLabel } = require('../../utils/energy.js')
 
@@ -29,7 +31,7 @@ Page({
 
   async loadDay(date, reset = false) {
     const requestId = this.requestId = (this.requestId || 0) + 1
-    const token = API.getSessionToken()
+    const token = getSessionToken()
     this.setData({
       date, label: dateLabel(date, date.slice(0, 4) !== this.data.today.slice(0, 4)),
       loading: !!token, error: '',
@@ -37,8 +39,8 @@ Page({
     })
     if (!token) return
     try {
-      const day = await API.getEnergyDay(date)
-      if (requestId !== this.requestId || token !== API.getSessionToken()) return
+      const day = await getEnergyDay(date)
+      if (requestId !== this.requestId || token !== getSessionToken()) return
       if (day.date !== date) throw new Error('日期不匹配，请刷新')
       this.setData({
         day,
@@ -46,7 +48,7 @@ Page({
         activities: day.exercises.map(item => ({ ...item, duration: durationLabel(item.duration_seconds) }))
       })
     } catch (error) {
-      if (requestId !== this.requestId || token !== API.getSessionToken()) return
+      if (requestId !== this.requestId || token !== getSessionToken()) return
       this.setData({ day: null, groups: [], activities: [], error: error.message || '暂时无法读取记录' })
     } finally {
       if (requestId === this.requestId) this.setData({ loading: false })
@@ -65,7 +67,7 @@ Page({
   addMeal(event) {
     if (!this.data.loggedIn) return this.login()
     const { type, id } = event.currentTarget.dataset
-    const url = '/pages/energy/meal' + API.buildQuery({ date: this.data.date, type, id })
+    const url = '/pages/energy/meal' + buildQuery({ date: this.data.date, type, id })
     wx.navigateTo({ url })
   },
 

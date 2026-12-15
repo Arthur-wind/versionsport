@@ -1,4 +1,5 @@
-const API = require('../../utils/api.js')
+const { resolveMediaUrl } = require('../../utils/media.js')
+const { getCoachApplicationStatus, submitCoachApplication, uploadCoachApplicationMedia } = require('../../services/coach.js')
 
 const SECTION_DEFINITIONS = [
   { field: 'national_certificates', title: '国家职业资格证书', desc: '必填：健身教练国家职业资格证书', required: true, max: 3 },
@@ -36,7 +37,7 @@ function createEmptyForm() {
 function buildUploadSections(form = {}) {
   return SECTION_DEFINITIONS.map((item) => ({
     ...item,
-    urls: (form[item.field] || []).map((url) => API.resolveMediaUrl(url)),
+    urls: (form[item.field] || []).map((url) => resolveMediaUrl(url)),
     noteValue: item.noteField ? String(form[item.noteField] || '') : ''
   }))
 }
@@ -72,7 +73,7 @@ Page({
     this.setData({ loading: true })
     try {
       const user = await app.loadUserProfile(true) || (app.globalData && app.globalData.userInfo) || null
-      const response = await API.getCoachApplicationStatus(user.id)
+      const response = await getCoachApplicationStatus(user.id)
       const latestUser = response.user ? (app.applyUserSession(response.user) || response.user) : user
       const role = (latestUser && latestUser.role) || 'normal'
       const blocked = role === 'coach' || role === 'admin'
@@ -161,7 +162,7 @@ Page({
     const nextUrls = [...(this.data.form[field] || [])]
     try {
       for (const filePath of filePaths) {
-        const response = await API.uploadCoachApplicationMedia(userId, filePath, 'image')
+        const response = await uploadCoachApplicationMedia(userId, filePath, 'image')
         if (response && response.media_url) {
           nextUrls.push(response.media_url)
         }
@@ -189,7 +190,7 @@ Page({
   previewSectionImage(e) {
     const field = String(e.currentTarget.dataset.field || '')
     const current = String(e.currentTarget.dataset.url || '')
-    const urls = ((this.data.form && this.data.form[field]) || []).map((url) => API.resolveMediaUrl(url))
+    const urls = ((this.data.form && this.data.form[field]) || []).map((url) => resolveMediaUrl(url))
     if (!current || !urls.length) return
     wx.previewImage({ current, urls })
   },
@@ -211,7 +212,7 @@ Page({
 
     this.setData({ submitting: true })
     try {
-      const response = await API.submitCoachApplication({
+      const response = await submitCoachApplication({
         user_id: userId,
         form: this.data.form
       })

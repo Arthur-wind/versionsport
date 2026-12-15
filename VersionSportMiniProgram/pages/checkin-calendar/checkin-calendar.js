@@ -1,4 +1,4 @@
-const API = require('../../utils/api.js')
+const { getCheckinCalendar } = require('../../services/checkins.js')
 
 const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -111,7 +111,7 @@ Page({
 
     this.setData({ loading: true })
     try {
-      const response = await API.getCheckinCalendar(userId, year, month)
+      const response = await getCheckinCalendar(userId, year, month)
       const normalizedYear = Number(response.year || year)
       const normalizedMonth = Number(response.month || month)
       const today = String(response.today || '')

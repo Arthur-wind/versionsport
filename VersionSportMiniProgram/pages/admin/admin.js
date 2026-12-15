@@ -1,4 +1,6 @@
-const API = require('../../utils/api.js')
+const { getAdminCoachApplications, getAdminOverview } = require('../../services/admin.js')
+const { roleLabel: resolveRoleLabel } = require('../../utils/labels.js')
+const { requireAdmin } = require('../../core/auth-guard.js')
 
 const APPLICATION_STATUS_OPTIONS = [
   { label: '全部', value: '' },
@@ -6,13 +8,6 @@ const APPLICATION_STATUS_OPTIONS = [
   { label: '已通过', value: 'approved' },
   { label: '已驳回', value: 'rejected' }
 ]
-
-function resolveRoleLabel(role) {
-  if (role === 'vip') return 'VIP用户'
-  if (role === 'coach') return '教练'
-  if (role === 'admin') return '管理员'
-  return '普通用户'
-}
 
 function buildApplicationList(applications = []) {
   return applications.map((application) => {
@@ -61,23 +56,8 @@ Page({
   },
 
   async loadDashboard() {
-    const app = getApp()
-    if (!app.isLoggedIn || !app.isLoggedIn()) {
-      wx.showToast({ title: '请先登录', icon: 'none' })
-      setTimeout(() => wx.navigateTo({ url: '/pages/login/login' }), 250)
-      return
-    }
-
-    const user = await app.loadUserProfile(true) || (app.globalData && app.globalData.userInfo) || null
-    if (!user || user.role !== 'admin') {
-      wx.showModal({
-        title: '无权限',
-        content: '只有管理员可以进入管理后台。',
-        showCancel: false,
-        success: () => wx.navigateBack({ delta: 1 })
-      })
-      return
-    }
+    const user = await requireAdmin('只有管理员可以进入管理后台。')
+    if (!user) return
 
     this.setData({ currentUser: user, loading: true })
     await Promise.all([this.loadOverview(), this.loadApplications()])
@@ -88,7 +68,7 @@ Page({
     const userId = Number((this.data.currentUser && this.data.currentUser.id) || 0)
     if (!userId) return
     try {
-      const response = await API.getAdminOverview(userId, 14, 6)
+      const response = await getAdminOverview(userId, 14, 6)
       this.setData({
         overview: response.overview || this.data.overview,
         dailySeries: response.daily_series || [],
@@ -105,7 +85,7 @@ Page({
     if (!userId) return
     this.setData({ loadingApplications: true })
     try {
-      const response = await API.getAdminCoachApplications(userId, this.data.applicationStatus)
+      const response = await getAdminCoachApplications(userId, this.data.applicationStatus)
       this.setData({ applications: buildApplicationList(response.applications || []) })
     } catch (error) {
       wx.showToast({ title: (error && error.message) || '申请列表加载失败', icon: 'none' })

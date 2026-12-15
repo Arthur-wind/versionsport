@@ -1,4 +1,4 @@
-const API = require('../../utils/api.js')
+const { saveExerciseRecord } = require('../../services/records.js')
 const { openExerciseSocket } = require('../../utils/websocket.js')
 const { exerciseLabelMap, scoreLabelMap, scoreOrder } = require('../../utils/exercises.js')
 
@@ -207,7 +207,7 @@ Page({
     }
     this.setData({ saving: true })
     try {
-      await API.saveExerciseRecord(this.savedSummary)
+      await saveExerciseRecord(this.savedSummary)
       this.setData({ recordSaved: true })
       wx.showToast({ title: '已保存到运动记录', icon: 'success' })
     } catch (error) {

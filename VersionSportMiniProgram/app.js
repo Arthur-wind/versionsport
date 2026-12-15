@@ -1,69 +1,43 @@
-const API = require('./utils/api.js')
-const config = require('./utils/config.js')
-const { exerciseOptions } = require('./utils/exercises.js')
+const session = require('./core/session.js')
+const tracking = require('./core/tracking.js')
+const { setUnauthorizedHandler } = require('./core/http.js')
+const { DEFAULT_AVATAR, resolveAvatarUrl } = require('./utils/media.js')
+const authService = require('./services/auth.js')
+const { getUserProfile } = require('./services/user.js')
 
-const OriginalPage = Page
-const SESSION_STORAGE_KEY = 'versionsportSession'
-const USAGE_DEBOUNCE_MS = 800
-const LIFECYCLE_METHODS = new Set(['onLoad', 'onShow', 'onReady', 'onHide', 'onUnload', 'onPullDownRefresh', 'onReachBottom', 'onShareAppMessage', 'onShareTimeline', 'onPageScroll', 'onTabItemTap'])
+const LEGACY_SESSION_KEYS = ['userId', 'userInfo', 'isLoggedIn']
+const LEGACY_CACHE_KEYS = ['exerciseHistory', 'todayStats', 'userSettings']
 
-function shouldTrackActionMethod(name) {
-  if (!name || LIFECYCLE_METHODS.has(name) || /Input$/i.test(name)) return false
-  return /^(on[A-Z]|handle[A-Z]|goTo[A-Z]|open[A-Z]|choose[A-Z]|send[A-Z]|request[A-Z])/.test(name)
-}
-
-Page = function wrapPage(pageConfig = {}) {
-  Object.keys(pageConfig).forEach((name) => {
-    if (typeof pageConfig[name] !== 'function' || !shouldTrackActionMethod(name)) return
-    const originalMethod = pageConfig[name]
-    pageConfig[name] = function trackedAction(...args) {
-      try {
-        const app = getApp && getApp()
-        if (app && typeof app.trackUsage === 'function') {
-          void Promise.resolve(app.trackUsage({
-            eventType: 'tap',
-            eventName: name,
-            pagePath: this.route || '',
-            extra: { route: this.route || '' }
-          })).catch(() => {})
-        }
-      } catch (error) {}
-      return originalMethod.apply(this, args)
-    }
-  })
-
-  const originalOnShow = pageConfig.onShow
-  pageConfig.onShow = function onShowWithTracking(...args) {
-    try {
-      const app = getApp && getApp()
-      if (app && typeof app.trackPageView === 'function') {
-        void Promise.resolve(app.trackPageView(this.route || '')).catch(() => {})
-      }
-    } catch (error) {}
-
-    if (typeof originalOnShow === 'function') {
-      return originalOnShow.apply(this, args)
-    }
-    return undefined
-  }
-  return OriginalPage(pageConfig)
-}
+// 必须在任何页面注册前安装，才能拦截 Page()。
+tracking.installPageTracking()
 
 App({
   onLaunch() {
     wx.removeStorageSync('analysisResultPayload')
+    setUnauthorizedHandler((token) => this.expireUserSession(token))
     this.restoreSession()
   },
 
   restoreSession() {
-    const session = wx.getStorageSync(SESSION_STORAGE_KEY)
-    const restored = session && session.apiBase === config.API_BASE
-      && this.applyUserSession(session.user, { token: session.token, persist: false })
-    if (!restored) this.clearUserSession()
+    const restored = session.restore()
+    if (restored) {
+      this.syncSessionState()
+      return
+    }
+    this.clearUserSession()
+  },
+
+  syncSessionState() {
+    const user = session.getUser()
+    this.globalData.userId = session.getUserId()
+    this.globalData.sessionToken = session.getToken()
+    this.globalData.isLoggedIn = session.isLoggedIn()
+    this.globalData.userInfo = user
+    this.globalData.avatarUrl = (user && user.avatarUrl) || this.globalData.defaultAvatar
   },
 
   isLoggedIn() {
-    return !!this.globalData.sessionToken && Number(this.globalData.userId || 0) > 0
+    return session.isLoggedIn()
   },
 
   startUserSession(response) {
@@ -72,69 +46,35 @@ App({
   },
 
   resolveAvatarUrl(url) {
-    const value = String(url || '').trim()
-    if (!value) return this.globalData.defaultAvatar
-    if (/^https?:\/\//.test(value)) return value
-    if (value.startsWith('wxfile://') || value.startsWith('file://') || value.startsWith('data:')) return value
-    if (value.startsWith('/images/')) return value
-    const normalized = value.startsWith('/') ? value : `/${value}`
-    return `${config.API_BASE}${normalized}`
+    return resolveAvatarUrl(url, this.globalData.defaultAvatar)
   },
 
   applyUserSession(user, options = {}) {
-    const resolvedUserId = Number((user && user.id) || 0)
-    const currentUserId = this.globalData.userId
-    const token = options.token || (currentUserId === resolvedUserId && this.globalData.sessionToken)
-    if (!Number.isInteger(resolvedUserId) || resolvedUserId <= 0 || typeof token !== 'string' || !token.trim()) {
-      return null
-    }
-
-    const rawAvatarUrl = (user && (user.avatar_url || user.avatarUrl)) || ''
-    const avatarUrl = this.resolveAvatarUrl(rawAvatarUrl)
-    const normalizedUser = {
-      ...(currentUserId === resolvedUserId ? this.globalData.userInfo : null),
-      ...(user || {}),
-      id: resolvedUserId,
-      avatar_url: rawAvatarUrl,
-      avatarUrl
-    }
-
-    this.globalData.userId = resolvedUserId
-    this.globalData.sessionToken = token
-    this.globalData.isLoggedIn = true
-    this.globalData.avatarUrl = avatarUrl
-    this.globalData.userInfo = normalizedUser
-
-    if (options.persist !== false) {
-      wx.setStorageSync(SESSION_STORAGE_KEY, { apiBase: config.API_BASE, token, user: normalizedUser })
-    }
-
-    return normalizedUser
+    const normalized = session.set(user, options)
+    if (!normalized) return null
+    this.syncSessionState()
+    return normalized
   },
 
   clearUserSession() {
     this.coachConversation = null
+    session.clear()
     this.globalData.userId = 0
     this.globalData.isLoggedIn = false
     this.globalData.sessionToken = ''
     this.globalData.userInfo = null
     this.globalData.avatarUrl = this.globalData.defaultAvatar
 
-    wx.removeStorageSync(SESSION_STORAGE_KEY)
-    wx.removeStorageSync('userId')
-    wx.removeStorageSync('userInfo')
-    wx.removeStorageSync('isLoggedIn')
+    LEGACY_SESSION_KEYS.forEach((key) => wx.removeStorageSync(key))
   },
 
   clearLocalCache() {
     this.globalData.analysisResult = null
-    wx.removeStorageSync('exerciseHistory')
-    wx.removeStorageSync('todayStats')
-    wx.removeStorageSync('userSettings')
+    LEGACY_CACHE_KEYS.forEach((key) => wx.removeStorageSync(key))
   },
 
   async logout() {
-    const revoke = this.isLoggedIn() ? API.logout() : Promise.resolve()
+    const revoke = this.isLoggedIn() ? authService.logout() : Promise.resolve()
     this.clearUserSession()
     this.clearLocalCache()
     try {
@@ -146,7 +86,7 @@ App({
   },
 
   expireUserSession(token) {
-    if (!token || this.globalData.sessionToken !== token) return
+    if (!session.isTokenCurrent(token)) return
     this.clearUserSession()
     this.clearLocalCache()
     wx.reLaunch({ url: '/pages/login/login?reason=expired' })
@@ -154,12 +94,13 @@ App({
 
   loadUserProfile() {
     if (!this.isLoggedIn()) return Promise.resolve(null)
-    const { sessionToken, userId, userInfo } = this.globalData
-    if (this.profileRequest && this.profileRequest.token === sessionToken) return this.profileRequest.promise
+    const token = session.getToken()
+    const userInfo = this.globalData.userInfo
+    if (this.profileRequest && this.profileRequest.token === token) return this.profileRequest.promise
 
-    const promise = API.getUserProfile(userId)
+    const promise = getUserProfile(session.getUserId())
       .then((res) => {
-        if (this.globalData.sessionToken !== sessionToken || !res || !res.user) return null
+        if (session.getToken() !== token || !res || !res.user) return null
         // 刷新资料期间，提问或编辑资料可能已写入更晚的账号状态。
         if (this.globalData.userInfo !== userInfo) return this.globalData.userInfo
         return this.applyUserSession(res.user)
@@ -168,49 +109,16 @@ App({
       .finally(() => {
         if (this.profileRequest && this.profileRequest.promise === promise) this.profileRequest = null
       })
-    this.profileRequest = { token: sessionToken, promise }
+    this.profileRequest = { token, promise }
     return promise
   },
 
-  async trackUsage(payload = {}) {
-    if (!config.enableUsageTracking || !this.isLoggedIn()) {
-      return false
-    }
-
-    const eventType = String(payload.eventType || payload.event_type || 'page_view').trim() || 'page_view'
-    const eventName = String(payload.eventName || payload.event_name || payload.pagePath || payload.page_path || eventType).trim() || 'unknown'
-    const pagePath = String(payload.pagePath || payload.page_path || '').trim()
-    const dedupeEnabled = payload.dedupe !== false
-    const key = `${eventType}::${eventName}::${pagePath}`
-    const now = Date.now()
-
-    if (dedupeEnabled && this.globalData.lastUsageKey === key && now - this.globalData.lastUsageTime < USAGE_DEBOUNCE_MS) {
-      return false
-    }
-
-    this.globalData.lastUsageKey = key
-    this.globalData.lastUsageTime = now
-
-    try {
-      await API.trackAppUsage({
-        user_id: Number(this.globalData.userId || 0),
-        event_type: eventType,
-        event_name: eventName,
-        page_path: pagePath,
-        extra: payload.extra || {}
-      })
-      return true
-    } catch (error) {
-      return false
-    }
+  trackUsage(payload = {}) {
+    return tracking.trackUsage(payload)
   },
 
   trackPageView(route = '') {
-    return this.trackUsage({
-      eventType: 'page_view',
-      eventName: route || 'page_view',
-      pagePath: route || ''
-    })
+    return tracking.trackPageView(route)
   },
 
   globalData: {
@@ -219,11 +127,8 @@ App({
     isLoggedIn: false,
     userInfo: null,
     analysisResult: null,
-    avatarUrl: '/images/icons/default.png',
-    defaultAvatar: '/images/icons/default.png',
-    currentExercise: 'squat',
-    exerciseTypes: exerciseOptions,
-    lastUsageKey: '',
-    lastUsageTime: 0
+    avatarUrl: DEFAULT_AVATAR,
+    defaultAvatar: DEFAULT_AVATAR,
+    currentExercise: 'squat'
   }
 })

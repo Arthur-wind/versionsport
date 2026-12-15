@@ -1,4 +1,4 @@
-const API = require('../../utils/api.js')
+const { getExerciseHistorySummary } = require('../../services/records.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 function resolveRoleLabel(role) {
@@ -144,7 +144,7 @@ Page({
     }
 
     try {
-      const response = await API.getExerciseHistorySummary(app.globalData.userId, 'today')
+      const response = await getExerciseHistorySummary(app.globalData.userId, 'today')
       const summary = response.summary || {}
       this.setData({
         todayStats: {

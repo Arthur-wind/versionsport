@@ -1,4 +1,6 @@
-const API = require('../../utils/api.js')
+const { getTrainingPlanHome } = require('../../services/training.js')
+const { getToken: getSessionToken } = require('../../core/session.js')
+const { analyzeImage, analyzeVideo } = require('../../services/analysis.js')
 const { exerciseOptions, exerciseGuideMap } = require('../../utils/exercises.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
@@ -114,7 +116,7 @@ Page({
       return null
     }
 
-    this.planSummaryRequest = API.getTrainingPlanHome(userId)
+    this.planSummaryRequest = getTrainingPlanHome(userId)
       .then((response) => {
         const overview = response.overview || {}
         const pendingCount = Number(overview.pending_count || 0)
@@ -338,7 +340,7 @@ Page({
       return
     }
 
-    const token = API.getSessionToken()
+    const token = getSessionToken()
     this.setData({ isUploading: true })
     wx.showLoading({ title: '正在分析…', mask: true })
 
@@ -350,8 +352,8 @@ Page({
         this.uploadRequest = { filePath, exerciseType: currentExercise, key: `upload-${Date.now()}-${Math.random().toString(36).slice(2)}` }
       }
       result = uploadType === 'video'
-        ? await API.analyzeVideo(filePath, currentExercise, this.uploadRequest.key)
-        : await API.analyzeImage(filePath, currentExercise, this.uploadRequest.key)
+        ? await analyzeVideo(filePath, currentExercise, this.uploadRequest.key)
+        : await analyzeImage(filePath, currentExercise, this.uploadRequest.key)
     } catch (error) {
       result = { success: false, error: error.message }
     } finally {
@@ -360,7 +362,7 @@ Page({
     }
 
     const pages = getCurrentPages()
-    if (API.getSessionToken() !== token || pages[pages.length - 1] !== this) return
+    if (getSessionToken() !== token || pages[pages.length - 1] !== this) return
     if (result && result.success) {
       this.toAnalysisResultPage(result, uploadType)
       this.closeUploadModal()

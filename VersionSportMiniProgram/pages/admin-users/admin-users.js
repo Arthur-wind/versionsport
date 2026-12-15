@@ -1,4 +1,11 @@
-const API = require('../../utils/api.js')
+const { resolveMediaUrl } = require('../../utils/media.js')
+const { getAdminUsers, updateAdminUserRole } = require('../../services/admin.js')
+const {
+  applicationStatusLabel: resolveApplicationText,
+  loginTypeLabel: resolveLoginTypeText,
+  roleLabel: resolveRoleText
+} = require('../../utils/labels.js')
+const { requireAdmin } = require('../../core/auth-guard.js')
 
 const ROLE_OPTIONS = [
   { label: '全部', value: '' },
@@ -13,25 +20,6 @@ const ROLE_ACTIONS = [
   { label: '设为VIP用户', value: 'vip' },
   { label: '设为教练', value: 'coach' }
 ]
-
-function resolveRoleText(role) {
-  if (role === 'vip') return 'VIP用户'
-  if (role === 'coach') return '教练'
-  if (role === 'admin') return '管理员'
-  return '普通用户'
-}
-
-function resolveLoginTypeText(loginType) {
-  if (loginType === 'wechat') return '微信登录'
-  return '账号登录'
-}
-
-function resolveApplicationText(status) {
-  if (status === 'pending') return '教练申请待审核'
-  if (status === 'approved') return '教练申请已通过'
-  if (status === 'rejected') return '教练申请未通过'
-  return ''
-}
 
 function buildUserCard(user = {}) {
   const metaParts = [
@@ -66,7 +54,7 @@ function buildUserCard(user = {}) {
 
   return {
     ...user,
-    avatarUrl: user.avatar_url ? API.resolveMediaUrl(user.avatar_url) : '/images/icons/default.png',
+    avatarUrl: user.avatar_url ? resolveMediaUrl(user.avatar_url) : '/images/icons/default.png',
     roleText: user.role_name || resolveRoleText(user.role),
     metaLine: metaParts.join(' / '),
     contactLine: contactParts.join(' / '),
@@ -96,23 +84,8 @@ Page({
   },
 
   async bootstrap() {
-    const app = getApp()
-    if (!app.isLoggedIn || !app.isLoggedIn()) {
-      wx.showToast({ title: '请先登录', icon: 'none' })
-      setTimeout(() => wx.navigateTo({ url: '/pages/login/login' }), 250)
-      return
-    }
-
-    const user = await app.loadUserProfile(true) || (app.globalData && app.globalData.userInfo) || null
-    if (!user || user.role !== 'admin') {
-      wx.showModal({
-        title: '无权限',
-        content: '只有管理员可以进入用户管理页面。',
-        showCancel: false,
-        success: () => wx.navigateBack({ delta: 1 })
-      })
-      return
-    }
+    const user = await requireAdmin('只有管理员可以进入用户管理页面。')
+    if (!user) return
 
     this.setData({ currentUser: user })
     this.loadUsers()
@@ -124,7 +97,7 @@ Page({
 
     this.setData({ loading: true })
     try {
-      const response = await API.getAdminUsers(adminId, String(this.data.keyword || '').trim(), this.data.roleFilter)
+      const response = await getAdminUsers(adminId, String(this.data.keyword || '').trim(), this.data.roleFilter)
       const users = (response.users || []).map(buildUserCard)
       this.setData({ users })
     } catch (error) {
@@ -185,7 +158,7 @@ Page({
 
     this.setData({ submittingRole: true })
     try {
-      const response = await API.updateAdminUserRole({
+      const response = await updateAdminUserRole({
         admin_user_id: Number((this.data.currentUser && this.data.currentUser.id) || 0),
         target_user_id: Number(user.id || 0),
         role: nextRole

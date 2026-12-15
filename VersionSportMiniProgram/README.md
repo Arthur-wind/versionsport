@@ -41,25 +41,49 @@ AI 运动识别与纠正平台的用户端，配合 `../VersionSport` 的 FastAP
 
 ```
 VersionSportMiniProgram/
-├── app.js                    # 全局入口，重写 Page 实现自动埋点
+├── app.js                    # 组合根：恢复会话、安装埋点、接管 401 失效处理
 ├── app.json                  # 页面注册与窗口配置
 ├── app.wxss                  # 全局样式与设计变量
+├── core/                     # 与页面无关的基础设施
+│   ├── http.js               # 请求/上传、错误分类、401 会话失效回调
+│   ├── session.js            # 登录态唯一来源与本地持久化
+│   ├── tracking.js           # 使用埋点与 Page 包装
+│   ├── ui.js                 # 统一提示与错误文案
+│   └── auth-guard.js         # 管理端身份校验
+├── services/                 # 按业务域拆分的接口函数
+│   ├── auth.js / user.js
+│   ├── analysis.js / records.js / checkins.js
+│   ├── training.js / coach.js / ai-coach.js
+│   └── energy.js / vip.js / admin.js / usage.js
+├── utils/                    # 工具、常量、展示模型与平台适配
+│   ├── config.js             # 环境判定与接口地址
+│   ├── media.js              # 媒体地址与头像地址解析
+│   ├── exercises.js          # 动作定义与评分档位
+│   ├── energy.js / foods.js  # 热量计算与食物数据
+│   ├── analysis-result.js    # 分析结果展示模型
+│   ├── labels.js             # 身份 / 登录方式等统一文案
+│   ├── coach-materials.js    # 教练申请材料整理
+│   ├── chat-layout.js / coach-status.js
+│   ├── websocket.js          # 实时反馈长连接
+│   ├── wechat-auth.js        # wx.login 与微信登录可用性
+│   └── root-nav.js           # 根页面导航栈管理
+├── styles/chat.wxss          # 教练对话与会话页共用样式
 ├── components/root-nav/      # 自定义底部导航（首页 / 运动 / 热量 / 我的）
 ├── pages/                    # 23 个页面
-├── utils/
-│   ├── api.js                # 请求封装：错误分类、超时、上传重试
-│   ├── config.js             # 环境判定与接口地址
-│   ├── websocket.js          # 实时反馈长连接
-│   ├── wechat-auth.js        # wx.login 换取会话
-│   ├── exercises.js          # 动作定义与评分档位
-│   ├── energy.js             # 记录日期和餐次汇总
-│   ├── foods.js              # 每 100 克食物的参考热量与来源
-│   └── root-nav.js           # 根页面导航栈管理
+├── tests/                    # Node 单元测试与结构校验（不随小程序打包）
+├── docs/architecture.md      # 分层架构、数据流与技术债说明
+├── package.json              # 仅开发期测试脚本，无运行时依赖
 ├── images/                   # 图标与动作示意图
 └── project.config.json       # 项目配置（AppID 填这里）
 ```
 
 导航说明：项目**未使用原生 tabBar**，而是用 `components/root-nav` 自绘底栏，配合 `utils/root-nav.js` 的 `openRootPage()` 维护页面栈（同级切换用 redirectTo，跨根用 reLaunch）。
+
+## 架构与分层
+
+- 页面只处理视图状态与事件，通过 `services/*` 调用接口，通过 `core/session.js` 读取当前登录态。
+- `core/http.js` 负责 `wx.request` / `wx.uploadFile`、错误分类与 401 会话失效；`services/*` 只描述接口路径与参数。
+- 共享的展示逻辑放在 `utils/`，共享样式放在 `styles/`；页面之间不互相 `require`。详见[架构说明](docs/architecture.md)。
 
 ## 运行
 
@@ -67,6 +91,19 @@ VersionSportMiniProgram/
 2. 在微信开发者工具中导入本目录。使用应用 AppID 或工具支持的测试模式。开发环境默认访问 `127.0.0.1:8001`，模拟器调试时在本地设置勾选「不校验合法域名」。
 3. 用账号密码注册并登录，手机号可留空。查看「运动」「运动记录」和签到。实时训练结束后点击「保存训练」。真实微信登录需要在工具里使用自己的小程序 AppID，并在后端 `.env` 填写同一个应用的 AppID 与 AppSecret。
 4. 微信真机调试时，让手机和电脑使用同一局域网，修改 `utils/config.js` 的 `LOCAL_DEV_HOST`。后端要监听局域网地址，并在 `TRUSTED_HOSTS` 中允许该 IP。体验版或正式版使用 `RELEASE_API_BASE` 指定 HTTPS 域名，WebSocket 地址自动使用 WSS。后台需要配置 `request`、`uploadFile`、`downloadFile` 和 `socket` 合法域名。[小程序网络通信](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html)
+
+## 测试与校验
+
+需要 Node.js 18 或更新版本，仅用于开发检查；小程序运行不依赖 npm 包。在 `VersionSportMiniProgram` 目录执行：
+
+```bash
+npm test        # 单元测试 + 结构校验
+npm run check   # 仅运行结构校验
+```
+
+- 单元测试覆盖会话持久化、请求错误分类与 401 处理、接口服务、日期与热量工具、分析结果模型、教练展示工具。
+- 结构校验覆盖页面四件套登记、组件引用、页面跳转路径、WXML 事件处理器、`require` / 解构导入、JS/JSON 语法和 `app.js` 兼容入口。
+- 测试与文档已通过 `project.config.json` 的 `packOptions.ignore` 排除，不会进入小程序包。
 
 ## 每日热量
 
@@ -80,7 +117,7 @@ VersionSportMiniProgram/
 
 ## 接口约定
 
-`utils/api.js` 统一处理请求、上传和登录会话。切换后端地址后需重新登录。图片和视频分析成功后由服务端尝试保存记录，结果页显示实际保存状态。
+`services/*.js` 按业务域封装接口，`core/http.js` 统一处理请求、上传、错误分类和 401 会话失效，`core/session.js` 是登录态的唯一来源。页面不再直接持有请求细节。切换后端地址后需重新登录。图片和视频分析成功后由服务端尝试保存记录，结果页显示实际保存状态。
 
 服务启动时自动创建 `meal_entries` 表。热量接口按登录会话识别用户，`GET /energy/day?date=YYYY-MM-DD` 返回日汇总、食物和分动作记录。新增使用 `POST /energy/meals`，网络失败重试复用同一 `client_record_key`。编辑和删除分别使用 `PUT` 和 `DELETE /energy/meals/{id}`。
 
@@ -93,3 +130,4 @@ AI 教练的回复会标注来源。可先问「如何正确做深蹲」，再�
 - 所有源码 **UTF-8 无 BOM**
 - 中文文案直接写中文字符，不使用 `\uXXXX` 转义
 - 页面事件绑定名必须与 `.js` 中的方法同名
+- 共享逻辑放在 `core/`、`services/` 或 `utils/`，共享样式放在 `styles/`；`pages/` 下只保留页面本身

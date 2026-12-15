@@ -34,3 +34,6 @@ VersionSportMiniProgram/project.private.config.json
 
 # ---- 临时调试文件 ----
 VersionSportMiniProgram/tmp*.json
+
+# ---- 小程序开发期依赖 ----
+VersionSportMiniProgram/node_modules/

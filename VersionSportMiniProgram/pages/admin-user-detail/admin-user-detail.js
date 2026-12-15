@@ -1,37 +1,12 @@
-const API = require('../../utils/api.js')
+const { resolveMediaUrl } = require('../../utils/media.js')
+const { getAdminUserDetail } = require('../../services/admin.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
-
-function resolveRoleText(role) {
-  if (role === 'vip') return 'VIP用户'
-  if (role === 'coach') return '教练'
-  if (role === 'admin') return '管理员'
-  return '普通用户'
-}
-
-function resolveLoginTypeText(loginType) {
-  if (loginType === 'wechat') return '微信登录'
-  return '账号登录'
-}
-
-function buildMaterialSections(application) {
-  if (!application || !application.materials) return []
-  const materials = application.materials || {}
-  const sections = [
-    { key: 'national_certificates', title: '国家职业资格证书', note: '', urls: materials.national_certificates || [] },
-    { key: 'cbba_certificates', title: 'CBBA 证书', note: materials.cbba_note || '', urls: materials.cbba_certificates || [] },
-    { key: 'emergency_certificates', title: '急救证书', note: '', urls: materials.emergency_certificates || [] },
-    { key: 'physique_photos', title: '训练痕迹形体照', note: '', urls: materials.physique_photos || [] },
-    { key: 'competition_results', title: '竞赛成绩', note: materials.competition_note || '', urls: materials.competition_results || [] },
-    { key: 'international_certificates', title: '国际认证证书', note: materials.international_note || '', urls: materials.international_certificates || [] },
-    { key: 'health_reports', title: '健康证明', note: '', urls: materials.health_reports || [] },
-    { key: 'no_crime_records', title: '无犯罪记录证明', note: '', urls: materials.no_crime_records || [] },
-    { key: 'success_case_images', title: '成功案例', note: materials.success_cases_note || '', urls: materials.success_case_images || [] }
-  ]
-
-  return sections
-    .map((item) => ({ ...item, urls: (item.urls || []).map((url) => API.resolveMediaUrl(url)) }))
-    .filter((item) => item.note || item.urls.length)
-}
+const { buildMaterialSections } = require('../../utils/coach-materials.js')
+const {
+  loginTypeLabel: resolveLoginTypeText,
+  roleLabel: resolveRoleText
+} = require('../../utils/labels.js')
+const { requireAdmin } = require('../../core/auth-guard.js')
 
 function buildInfoItems(user = {}) {
   const aiText = user.ai_unlimited ? '不限次数' : `${Math.max(0, Number(user.ai_remaining || 0))}/3 次`
@@ -150,23 +125,8 @@ Page({
   },
 
   async bootstrap() {
-    const app = getApp()
-    if (!app.isLoggedIn || !app.isLoggedIn()) {
-      wx.showToast({ title: '请先登录', icon: 'none' })
-      setTimeout(() => wx.navigateTo({ url: '/pages/login/login' }), 250)
-      return
-    }
-
-    const user = await app.loadUserProfile(true) || (app.globalData && app.globalData.userInfo) || null
-    if (!user || user.role !== 'admin') {
-      wx.showModal({
-        title: '无权限',
-        content: '只有管理员可以查看用户详情。',
-        showCancel: false,
-        success: () => wx.navigateBack({ delta: 1 })
-      })
-      return
-    }
+    const user = await requireAdmin('只有管理员可以查看用户详情。')
+    if (!user) return
 
     this.setData({ currentUser: user })
     this.loadDetail()
@@ -179,7 +139,7 @@ Page({
 
     this.setData({ loading: true })
     try {
-      const response = await API.getAdminUserDetail(adminId, targetUserId)
+      const response = await getAdminUserDetail(adminId, targetUserId)
       const user = response.user || {}
       const coachApplication = response.coach_application || null
       const history = response.history || {}
@@ -187,7 +147,7 @@ Page({
         loading: false,
         user: {
           ...user,
-          avatarUrl: user.avatar_url ? API.resolveMediaUrl(user.avatar_url) : '/images/icons/default.png',
+          avatarUrl: user.avatar_url ? resolveMediaUrl(user.avatar_url) : '/images/icons/default.png',
           roleText: user.role_name || resolveRoleText(user.role),
           metaLine: [user.gender || '保密', user.age ? `${user.age}岁` : '--岁', user.height_cm ? `${user.height_cm}cm` : '--cm', user.weight_kg ? `${Number(user.weight_kg)}kg` : '--kg'].join(' / '),
           contactLine: [user.phone || '未填写手机号', user.email || '未填写邮箱', resolveLoginTypeText(user.login_type)].join(' / ')

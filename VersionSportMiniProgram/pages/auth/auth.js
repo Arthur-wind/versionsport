@@ -1,5 +1,7 @@
-const API = require('../../utils/api.js')
-const { checkWechatAvailability, requestLoginCode, showUserError } = require('../../utils/wechat-auth.js')
+const { accountRegister, wechatRegister } = require('../../services/auth.js')
+const { uploadUserAvatar } = require('../../services/user.js')
+const { checkWechatAvailability, requestLoginCode } = require('../../utils/wechat-auth.js')
+const { showError } = require('../../core/ui.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 const GENDER_OPTIONS = ['男', '女']
@@ -351,13 +353,13 @@ Page({
     try {
       if (!(await this.refreshWechat())) return
       const code = await requestLoginCode()
-      const response = await API.wechatRegister({
+      const response = await wechatRegister({
         ...this.buildCommonPayload(username, phone, validation.password),
         code
       })
       await this.finalizeRegister(response)
     } catch (error) {
-      showUserError(error, '注册失败')
+      showError(error, '注册失败')
     } finally {
       this.setData({ submitting: false })
     }
@@ -374,10 +376,10 @@ Page({
 
     this.setData({ submitting: true, username, phone })
     try {
-      const response = await API.accountRegister(this.buildCommonPayload(username, phone, validation.password))
+      const response = await accountRegister(this.buildCommonPayload(username, phone, validation.password))
       await this.finalizeRegister(response)
     } catch (error) {
-      showUserError(error, '注册失败')
+      showError(error, '注册失败')
     } finally {
       this.setData({ submitting: false })
     }
@@ -393,7 +395,7 @@ Page({
     let avatarUploadError = null
     if (this.data.localAvatarPath) {
       try {
-        const uploadResponse = await API.uploadUserAvatar(sessionUser.id, this.data.localAvatarPath)
+        const uploadResponse = await uploadUserAvatar(sessionUser.id, this.data.localAvatarPath)
         if (!uploadResponse || !uploadResponse.user) throw new Error('头像上传失败')
         sessionUser = app.applyUserSession(uploadResponse.user) || sessionUser
       } catch (error) {
