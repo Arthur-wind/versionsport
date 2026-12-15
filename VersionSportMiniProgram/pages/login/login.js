@@ -1,5 +1,6 @@
 const API = require('../../utils/api.js')
-const { requestLoginCode, showUserError } = require('../../utils/wechat-auth.js')
+const config = require('../../utils/config.js')
+const { checkWechatAvailability, requestLoginCode, showUserError } = require('../../utils/wechat-auth.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 Page({
@@ -7,20 +8,16 @@ Page({
     text: {
       back: '返回',
       title: '选择登录方式',
-      // desc: '支持微信登录和账号密码登录',
+      desc: '登录后同步训练记录',
       wechatTab: '微信登录',
       accountTab: '账号密码',
-      // wechatHint: '使用微信账号快速登录已绑定的运动账户。',
-      // accountHint: '输入用户名、邮箱或手机号以及密码登录。',
-      wechatCardTitle: '微信快捷登录',
-      wechatCardDesc: '如果你已经通过微信注册，点击下方按钮即可直接登录。',
+      wechatCardDesc: '已通过微信注册的用户可直接登录。',
       accountLabel: '账号',
       accountPlaceholder: '输入用户名、邮箱或手机号',
       passwordLabel: '密码',
       passwordPlaceholder: '输入登录密码',
       wechatSubmit: '微信登录',
-      accountSubmit: '账号密码登录',
-      footer: '登录后同步训练记录，数据不再丢失。',
+      accountSubmit: '登录',
       noAccount: '还没有账号？',
       goRegister: '去注册',
       accountRequired: '请输入账号',
@@ -29,15 +26,30 @@ Page({
       loginSuccess: '登录成功'
     },
     statusBarHeight: 20,
-    activeMode: 'wechat',
+    activeMode: config.useLocalDev ? 'account' : 'wechat',
+    wechatReady: false,
+    checkingWechat: false,
+    wechatNotice: '',
+    sessionExpired: false,
     submitting: false,
     account: '',
     password: ''
   },
 
-  onLoad() {
+  onLoad(options = {}) {
     const systemInfo = wx.getSystemInfoSync()
-    this.setData({ statusBarHeight: systemInfo.statusBarHeight || 20 })
+    this.setData({
+      statusBarHeight: systemInfo.statusBarHeight || 20,
+      sessionExpired: options.reason === 'expired'
+    })
+  },
+
+  onShow() {
+    if (this.data.activeMode === 'wechat') return this.refreshWechat()
+  },
+
+  refreshWechat() {
+    return checkWechatAvailability(this)
   },
 
   goBack() {
@@ -49,7 +61,8 @@ Page({
   },
 
   goRegister() {
-    wx.navigateTo({ url: `/pages/auth/auth?mode=${this.data.activeMode}` })
+    const mode = this.data.activeMode === 'wechat' && this.data.wechatReady ? 'wechat' : 'account'
+    wx.navigateTo({ url: `/pages/auth/auth?mode=${mode}` })
   },
 
   finishAfterSuccess() {
@@ -61,9 +74,11 @@ Page({
   },
 
   switchMode(e) {
+    if (this.data.submitting) return
     const activeMode = e.currentTarget.dataset.mode
     if (!activeMode || activeMode === this.data.activeMode) return
     this.setData({ activeMode })
+    if (activeMode === 'wechat') return this.refreshWechat()
   },
 
   onAccountInput(e) {
@@ -75,15 +90,27 @@ Page({
   },
 
   async onWechatLogin() {
-    if (this.data.submitting) return
+    if (this.data.submitting || this.data.activeMode !== 'wechat') return
 
     this.setData({ submitting: true })
     try {
+      if (!(await this.refreshWechat())) return
       const code = await requestLoginCode()
       const response = await API.wechatLogin({ code })
       await this.finalizeLogin(response)
     } catch (error) {
-      showUserError(error, this.data.text.loginFailed)
+      if (error.code === 'WECHAT_ACCOUNT_NOT_REGISTERED') {
+        wx.showModal({
+          title: '首次使用微信登录',
+          content: '填写资料后即可创建运动账户。',
+          confirmText: '去注册',
+          success: (res) => {
+            if (res.confirm) wx.navigateTo({ url: '/pages/auth/auth?mode=wechat' })
+          }
+        })
+      } else {
+        showUserError(error, this.data.text.loginFailed)
+      }
     } finally {
       this.setData({ submitting: false })
     }
@@ -115,13 +142,13 @@ Page({
   },
 
   async finalizeLogin(response) {
-    const user = (response && response.user) || null
-    if (!user || !user.id) {
-      throw new Error((response && response.message) || this.data.text.loginFailed)
+    if (!getApp().startUserSession(response)) {
+      const error = new Error((response && response.message) || this.data.text.loginFailed)
+      error.code = response && response.code
+      throw error
     }
 
-    getApp().applyUserSession(user)
     wx.showToast({ title: this.data.text.loginSuccess, icon: 'success' })
-    setTimeout(() => this.finishAfterSuccess(), 500)
+    this.finishAfterSuccess()
   }
 })

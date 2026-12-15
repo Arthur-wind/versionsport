@@ -1,3 +1,4 @@
+const layout = require('../coach/chat-layout.js')
 const API = require('../../utils/api.js')
 
 const EXERCISE_NAME_MAP = {
@@ -25,21 +26,6 @@ function formatVoiceDuration(seconds) {
   return `${total}秒`
 }
 
-function getNavMetrics() {
-  try {
-    const info = wx.getSystemInfoSync()
-    return {
-      statusBarHeight: Number(info.statusBarHeight || 20),
-      navBarHeight: 44
-    }
-  } catch (error) {
-    return {
-      statusBarHeight: 20,
-      navBarHeight: 44
-    }
-  }
-}
-
 function normalizeExerciseName(type, name) {
   return EXERCISE_NAME_MAP[type] || name || type || '未知动作'
 }
@@ -47,15 +33,8 @@ function normalizeExerciseName(type, name) {
 Page({
   data: {
     text: {
-      empty: '还没聊过天',
-      inputPlaceholder: '说点什么...',
-      loading: '加载对话中...',
-      inputRequired: '说句话吧',
-      loadFailed: '加载失败，下拉重试',
+      loading: '正在加载对话…',
       sendFailed: '没发出去，重试一下',
-      imageFailed: '图片没发出去',
-      videoFailed: '视频没发出去',
-      audioFailed: '语音没发出去',
       liveFailed: '没连上，重试一下',
       recordFailed: '录音没成功',
       recordShort: '多说两句，太短了',
@@ -70,7 +49,11 @@ Page({
     loadingChat: false,
     sendingChat: false,
     scrollIntoView: '',
-    pageTitle: '聊天中',
+    pageTitle: '教练对话',
+    keyboardHeight: 0,
+    capsuleWidth: 104,
+    hasUnread: false,
+    loadError: false,
     statusBarHeight: 20,
     navBarHeight: 44,
     isVoiceMode: false,
@@ -84,39 +67,38 @@ Page({
     selectablePlans: []
   },
 
-  async onLoad(options = {}) {
-    const targetUserId = Number(options.target_user_id || 0)
-    const metrics = getNavMetrics()
-    this.setData({
-      targetUserId,
-      statusBarHeight: metrics.statusBarHeight,
-      navBarHeight: metrics.navBarHeight
-    })
-    this.initMediaTools()
+  goBack: layout.goBack,
+  keyboardChanged: layout.keyboardChanged,
+  keyboardClosed: layout.keyboardClosed,
+  scrollToBottom: layout.scrollToBottom,
 
+  onLoad(options = {}) {
+    const targetUserId = Number(options.target_user_id || 0)
+    this.setData({ ...layout.navigationMetrics(), targetUserId })
     if (!targetUserId) {
       wx.showToast({ title: '目标用户不存在', icon: 'none' })
-      setTimeout(() => this.handleBack(), 300)
+      setTimeout(() => this.goBack(), 300)
       return
     }
-
-    await this.bootstrapChat(targetUserId)
+    this.initMediaTools()
   },
 
   onShow() {
-    if (!this.data.targetUserId || !this.data.currentUser) return
-    this.startChatPolling(this.data.targetUserId)
-    this.loadChatRoom(this.data.targetUserId, false)
+    if (!this.data.targetUserId) return
+    this.visible = true
+    return this.retryLoad()
   },
 
   onHide() {
+    this.visible = false
     this.stopChatPolling()
+    this.cancelVoiceRecord()
     this.stopAudioPlayback()
   },
 
   onUnload() {
-    this.stopChatPolling()
-    this.stopAudioPlayback()
+    this.onHide()
+    this.destroyed = true
     this.destroyMediaTools()
   },
 
@@ -128,17 +110,21 @@ Page({
       this.recorderManager = wx.getRecorderManager()
       if (this.recorderManager) {
         this.setData({ recorderSupported: true })
-        this.recorderManager.onStop((res = {}) => {
-          const durationMs = Math.max(
-            Number(res.duration || 0),
-            this.voiceRecordStartedAt ? Date.now() - this.voiceRecordStartedAt : 0
-          )
-          this.handleRecordedVoice(String(res.tempFilePath || '').trim(), durationMs)
-        })
-        this.recorderManager.onError(() => {
+        this.recordStopped = (res = {}) => {
+          if (!this.voiceRecordStartedAt || this.destroyed) return
+          const durationMs = Number(res.duration) || Date.now() - this.voiceRecordStartedAt
+          this.voiceRecordStartedAt = 0
           this.setData({ isRecordingVoice: false })
-          wx.showToast({ title: this.data.text.recordFailed, icon: 'none' })
-        })
+          if (this.visible) this.handleRecordedVoice(String(res.tempFilePath || '').trim(), durationMs)
+        }
+        this.recordFailed = () => {
+          if (!this.voiceRecordStartedAt || this.destroyed) return
+          this.voiceRecordStartedAt = 0
+          this.setData({ isRecordingVoice: false })
+          if (this.visible) wx.showToast({ title: this.data.text.recordFailed, icon: 'none' })
+        }
+        this.recorderManager.onStop(this.recordStopped)
+        this.recorderManager.onError(this.recordFailed)
       }
     } catch (error) {
       this.recorderManager = null
@@ -162,19 +148,17 @@ Page({
     if (this.audioContext && typeof this.audioContext.destroy === 'function') {
       this.audioContext.destroy()
     }
+    if (this.recorderManager) {
+      if (this.recorderManager.offStop) this.recorderManager.offStop(this.recordStopped)
+      if (this.recorderManager.offError) this.recorderManager.offError(this.recordFailed)
+    }
     this.audioContext = null
     this.recorderManager = null
   },
 
-  handleBack() {
-    wx.navigateBack({
-      fail: () => wx.switchTab({ url: '/pages/exercise/exercise' })
-    })
-  },
-
-  async bootstrapChat(targetUserId) {
+  async retryLoad() {
     const app = getApp()
-    if (!app.isLoggedIn || !app.isLoggedIn()) {
+    if (!app.isLoggedIn()) {
       wx.showModal({
         title: '请先登录',
         content: '登录后才可进入教练对话。',
@@ -183,35 +167,26 @@ Page({
       })
       return
     }
-
-    try {
-      const user = await app.loadUserProfile(true) || (app.globalData && app.globalData.userInfo) || null
-      const coachRole = (user && user.role) || 'normal'
-      this.setData({ currentUser: user, coachRole })
-      await this.loadChatRoom(targetUserId, true)
-    } catch (error) {
-      wx.showToast({ title: error.message || this.data.text.loadFailed, icon: 'none' })
+    if (!this.data.currentUser) {
+      this.setData({ loadingChat: true })
+      const user = await app.loadUserProfile(true) || app.globalData.userInfo
+      if (!this.visible) return
+      if (!user) {
+        this.setData({ loadingChat: false, loadError: true })
+        return
+      }
+      this.setData({
+        currentUser: { id: user.id, ...layout.avatarFor(user) },
+        coachRole: user.role || 'normal'
+      })
     }
+    this.startChatPolling()
+    await this.loadChatRoom()
   },
 
-  normalizeTargetUser(user = {}) {
-    const avatarSource = user.avatarUrl || user.avatar_url || ''
-    return {
-      ...user,
-      username: user.username || user.nickname || '聊天对象',
-      avatarUrl: API.resolveMediaUrl(avatarSource) || '/images/icons/default.png'
-    }
-  },
-
-  formatMessageTime(value) {
-    const raw = String(value || '').trim()
-    if (!raw) return ''
-    const normalized = raw.includes('T') ? raw : raw.replace(' ', 'T')
-    const target = new Date(normalized)
-    if (Number.isNaN(target.getTime())) return raw.slice(11, 16) || raw
-    const hours = String(target.getHours()).padStart(2, '0')
-    const minutes = String(target.getMinutes()).padStart(2, '0')
-    return `${hours}:${minutes}`
+  resetAvatar(e) {
+    const field = e.currentTarget.dataset.self ? 'currentUser' : 'chatTarget'
+    this.setData({ [field + '.avatarUrl']: '' })
   },
 
   shouldDisplayMessage(item = {}) {
@@ -228,7 +203,8 @@ Page({
       planDate: metadata.plan_date || '',
       rewardCoins: Number(metadata.reward_coins || 0),
       totalDurationLabel: formatDurationLabel(metadata.total_duration_seconds || 0),
-      previewItems: previewItems.map((item) => ({
+      previewItems: previewItems.map((item, index) => ({
+        index,
         exerciseName: normalizeExerciseName(item.exercise_type, item.exercise_name),
         setCount: Number(item.set_count || 0),
         durationText: formatDurationLabel(item.total_duration_seconds || 0)
@@ -244,56 +220,91 @@ Page({
     }
   },
 
-  normalizeMessages(messages = []) {
-    return messages
-      .filter((item) => this.shouldDisplayMessage(item))
-      .map((item) => {
-        const messageType = String(item.message_type || '').trim()
-        return {
-          ...item,
-          anchorId: `msg-${item.id}`,
-          media_url: API.resolveMediaUrl(item.media_url),
-          timeText: this.formatMessageTime(item.created_at),
-          planMeta: messageType === 'plan' ? this.normalizePlanMetadata(item.metadata || {}) : null,
-          audioMeta: messageType === 'audio' ? this.normalizeAudioMetadata(item.metadata || {}) : null
-        }
-      })
+  normalizeMessages(messages, reuseMedia) {
+    let previous = null
+    return messages.filter((item) => this.shouldDisplayMessage(item)).map((item, index) => {
+      const prior = reuseMedia && this.data.chatMessages[index]
+      const createdAt = new Date(String(item.created_at || '').replace(' ', 'T'))
+      const timeText = layout.messageTime(createdAt, previous)
+      previous = createdAt
+      return {
+        ...item, timeText,
+        media_url: prior && prior.id === item.id ? prior.media_url : API.resolveMediaUrl(item.media_url),
+        planMeta: item.message_type === 'plan' ? this.normalizePlanMetadata(item.metadata || {}) : null,
+        audioMeta: item.message_type === 'audio' ? this.normalizeAudioMetadata(item.metadata || {}) : null
+      }
+    })
   },
 
-  scrollToBottom(messages = this.data.chatMessages) {
-    const last = messages[messages.length - 1]
-    this.setData({ scrollIntoView: last ? last.anchorId : '' })
+  trackScroll(e) {
+    if (!this.scrollHeight) return
+    const { scrollTop, scrollHeight } = e.detail
+    this.readingEarlier = scrollHeight - scrollTop - this.scrollHeight > 80
+    if (!this.readingEarlier && this.data.hasUnread) this.setData({ hasUnread: false })
   },
 
-  async loadChatRoom(targetUserId, restartPolling = true) {
-    const userId = Number(this.data.currentUser && this.data.currentUser.id)
-    if (!userId || !targetUserId) return
+  measureScroll() {
+    this.createSelectorQuery().select('.chat-scroll').boundingClientRect((rect) => {
+      if (rect) this.scrollHeight = rect.height
+    }).exec()
+  },
 
-    this.setData({ loadingChat: !this.data.chatMessages.length })
+  jumpToLatest() {
+    this.readingEarlier = false
+    if (this.data.hasUnread) this.setData({ hasUnread: false })
+    this.scrollToBottom()
+  },
+
+  async loadChatRoom(afterSend = false) {
+    const { currentUser, targetUserId } = this.data
+    if (!currentUser || !targetUserId || (!afterSend && this.loadingRoom)) return
+    const request = {}
+    this.loadingRoom = request
     try {
-      const response = await API.getCoachChatMessages(userId, targetUserId)
-      const messages = this.normalizeMessages(response.messages || [])
-      const chatTarget = this.normalizeTargetUser(response.peer_profile || {})
+      const response = await API.getCoachChatMessages(currentUser.id, targetUserId)
+      if (this.destroyed || this.loadingRoom !== request) return
+      const raw = response.messages || []
+      const latestId = raw.length ? raw[raw.length - 1].id : 0
+      const initial = !this.data.chatTarget
+      const changed = initial || latestId !== this.latestId || raw.length !== this.messageCount
+      const update = {}
+      if (this.data.loadingChat) update.loadingChat = false
+      if (this.data.loadError) update.loadError = false
+      const target = response.peer_profile || {}
+      if (initial || this.peerName !== target.username || this.peerPhoto !== target.avatar_url) {
+        this.peerName = target.username
+        this.peerPhoto = target.avatar_url
+        update.pageTitle = target.username || target.nickname || '教练对话'
+        update.chatTarget = { id: targetUserId, username: update.pageTitle, ...layout.avatarFor(target) }
+      }
 
-      this.setData({
-        pageTitle: chatTarget.username || '教练对话',
-        chatTarget,
-        chatMessages: messages
-      }, () => this.scrollToBottom(messages))
-
-      if (restartPolling) this.startChatPolling(targetUserId)
+      // Signed media URLs rotate. Keep them stable while a clip is playing.
+      const refreshMedia = initial || Date.now() > this.refreshMediaAt
+      if (changed || refreshMedia) {
+        this.latestId = latestId
+        this.messageCount = raw.length
+        if (refreshMedia) this.refreshMediaAt = Date.now() + 45 * 60000
+        update.chatMessages = this.normalizeMessages(raw, !refreshMedia)
+      }
+      const follow = afterSend || (changed && !this.readingEarlier)
+      if (changed && !follow) update.hasUnread = true
+      if (!Object.keys(update).length && !follow) return
+      this.setData(update, () => {
+        if (initial) this.measureScroll()
+        if (follow) this.jumpToLatest()
+      })
     } catch (error) {
-      wx.showToast({ title: error.message || this.data.text.loadFailed, icon: 'none' })
+      if (!this.destroyed && this.loadingRoom === request) {
+        this.setData({ loadingChat: false, loadError: true })
+      }
     } finally {
-      this.setData({ loadingChat: false })
+      if (this.loadingRoom === request) this.loadingRoom = null
     }
   },
 
-  startChatPolling(targetUserId) {
+  startChatPolling() {
     this.stopChatPolling()
-    this.chatTimer = setInterval(() => {
-      this.loadChatRoom(targetUserId, false)
-    }, 5000)
+    this.chatTimer = setInterval(() => this.loadChatRoom(), 5000)
   },
 
   stopChatPolling() {
@@ -340,7 +351,7 @@ Page({
 
   startVoiceRecord() {
     if (!this.recorderManager || this.data.sendingChat) return
-    if (this.data.isRecordingVoice) return
+    if (this.voiceRecordStartedAt || !this.data.chatTarget) return
 
     try {
       this.voiceRecordCanceled = false
@@ -354,6 +365,7 @@ Page({
       })
       this.setData({ isRecordingVoice: true })
     } catch (error) {
+      this.voiceRecordStartedAt = 0
       wx.showToast({ title: this.data.text.recordFailed, icon: 'none' })
     }
   },
@@ -363,7 +375,7 @@ Page({
     this.setData({ isRecordingVoice: false })
     try {
       this.recorderManager.stop()
-    } catch (error) {}
+    } catch (error) { this.voiceRecordStartedAt = 0 }
   },
 
   cancelVoiceRecord() {
@@ -372,7 +384,7 @@ Page({
     this.setData({ isRecordingVoice: false })
     try {
       this.recorderManager.stop()
-    } catch (error) {}
+    } catch (error) { this.voiceRecordStartedAt = 0 }
   },
 
   async handleRecordedVoice(filePath, durationMs) {
@@ -381,89 +393,75 @@ Page({
       wx.showToast({ title: this.data.text.recordShort, icon: 'none' })
       return
     }
-
-    try {
-      const upload = await API.uploadCoachChatMedia(this.data.currentUser.id, filePath, 'file')
-      await this.sendChatPayload({
-        message_type: 'audio',
-        media_url: upload.media_url,
-        metadata: {
-          duration_seconds: Math.max(1, Math.round(durationMs / 1000))
-        }
-      })
-    } catch (error) {
-      wx.showToast({ title: error.message || this.data.text.audioFailed, icon: 'none' })
-    }
+    await this.sendChatPayload({
+      message_type: 'audio',
+      metadata: { duration_seconds: Math.max(1, Math.round(durationMs / 1000)) }
+    }, filePath)
   },
 
   async sendTextMessage() {
-    if (this.data.sendingChat || !this.data.chatTarget) return
-    const content = String(this.data.chatInput || '').trim()
-    if (!content) {
-      wx.showToast({ title: this.data.text.inputRequired, icon: 'none' })
+    const draft = this.data.chatInput
+    const content = draft.trim()
+    if (!content || this.data.sendingChat) return
+    if (!this.data.chatTarget) {
+      wx.showToast({ title: '正在连接，请稍后再发', icon: 'none' })
       return
     }
-
-    await this.sendChatPayload({ content, message_type: 'text' })
-    this.setData({ chatInput: '', canSendText: false })
+    const sent = await this.sendChatPayload({ content, message_type: 'text' })
+    if (sent && this.data.chatInput === draft && !this.destroyed) {
+      this.setData({ chatInput: '', canSendText: false })
+    }
   },
 
-  async sendChatPayload(extraPayload = {}) {
-    const userId = Number(this.data.currentUser && this.data.currentUser.id)
-    const targetUserId = Number(this.data.chatTarget && this.data.chatTarget.id)
-    if (!userId || !targetUserId) return
-
+  async sendChatPayload(payload, filePath) {
+    const { currentUser, chatTarget, sendingChat } = this.data
+    if (!currentUser || !chatTarget || sendingChat || this.destroyed) return false
     this.setData({ sendingChat: true, showMorePanel: false })
     try {
+      if (filePath) {
+        const field = payload.message_type === 'audio' ? 'file' : payload.message_type
+        const upload = await API.uploadCoachChatMedia(currentUser.id, filePath, field)
+        if (this.destroyed) return false
+        payload.media_url = upload.media_url
+      }
       await API.sendCoachChatMessage({
-        sender_id: userId,
-        receiver_id: targetUserId,
-        ...extraPayload
+        sender_id: currentUser.id,
+        receiver_id: chatTarget.id,
+        ...payload
       })
-      await this.loadChatRoom(targetUserId, false)
+      if (!this.destroyed) await this.loadChatRoom(true)
+      return true
     } catch (error) {
-      wx.showToast({ title: error.message || this.data.text.sendFailed, icon: 'none' })
+      if (!this.destroyed) wx.showToast({ title: error.message || this.data.text.sendFailed, icon: 'none' })
+      return false
     } finally {
-      this.setData({ sendingChat: false })
+      if (!this.destroyed) this.setData({ sendingChat: false })
     }
   },
 
   chooseChatImage() {
     if (!this.data.chatTarget) return
-    this.setData({ showMorePanel: false })
+    this.closeMorePanel()
     wx.chooseImage({
       count: 1,
       sizeType: ['compressed'],
       sourceType: ['album', 'camera'],
-      success: async (res) => {
-        const filePath = (res.tempFilePaths && res.tempFilePaths[0]) || ''
-        if (!filePath) return
-        try {
-          const upload = await API.uploadCoachChatMedia(this.data.currentUser.id, filePath, 'image')
-          await this.sendChatPayload({ message_type: 'image', media_url: upload.media_url })
-        } catch (error) {
-          wx.showToast({ title: error.message || this.data.text.imageFailed, icon: 'none' })
-        }
+      success: (res) => {
+        const path = res.tempFilePaths && res.tempFilePaths[0]
+        if (path) this.sendChatPayload({ message_type: 'image' }, path)
       }
     })
   },
 
   chooseChatVideo() {
     if (!this.data.chatTarget) return
-    this.setData({ showMorePanel: false })
+    this.closeMorePanel()
     wx.chooseVideo({
       sourceType: ['album', 'camera'],
       maxDuration: 30,
       compressed: true,
-      success: async (res) => {
-        const filePath = res.tempFilePath || ''
-        if (!filePath) return
-        try {
-          const upload = await API.uploadCoachChatMedia(this.data.currentUser.id, filePath, 'video')
-          await this.sendChatPayload({ message_type: 'video', media_url: upload.media_url })
-        } catch (error) {
-          wx.showToast({ title: error.message || this.data.text.videoFailed, icon: 'none' })
-        }
+      success: (res) => {
+        if (res.tempFilePath) this.sendChatPayload({ message_type: 'video' }, res.tempFilePath)
       }
     })
   },
@@ -507,11 +505,14 @@ Page({
       const response = await API.requestLiveGuidance({ student_id: userId, coach_id: coachId })
       wx.showModal({
         title: '已发起实时指导',
-        content: `${response.message || '已向教练发起实时指导请求'}\n\n接下来将打开实时训练页面，你可以边训练边接收教练建议。`,
-        showCancel: false,
-        success: () => wx.navigateTo({ url: '/pages/realtime/realtime' })
+        content: response.message || '请求已发给教练。你也可以进入实时训练，查看动作反馈。',
+        confirmText: '实时训练',
+        cancelText: '留在聊天',
+        success: ({ confirm }) => {
+          if (confirm) wx.navigateTo({ url: '/pages/realtime/realtime' })
+        }
       })
-      await this.loadChatRoom(coachId, false)
+      await this.loadChatRoom(true)
     } catch (error) {
       wx.showToast({ title: error.message || this.data.text.liveFailed, icon: 'none' })
     }
@@ -575,7 +576,8 @@ Page({
     return plans.slice(0, 20).map((item) => {
       const totalDurationSeconds = Number(item.total_duration_seconds || 0)
       const items = Array.isArray(item.items) ? item.items : []
-      const previewItems = items.slice(0, 3).map((planItem) => ({
+      const previewItems = items.slice(0, 3).map((planItem, index) => ({
+        index,
         exerciseName: EXERCISE_NAME_MAP[planItem.exercise_type] || planItem.exercise_name || planItem.exercise_type || '动作',
         setCount: Number(planItem.set_count || (Array.isArray(planItem.sets) ? planItem.sets.length : 0) || 0)
       }))
@@ -588,6 +590,7 @@ Page({
         totalDurationSeconds,
         totalDurationLabel: formatDurationLabel(totalDurationSeconds),
         previewItems,
+        templateId: item.sourceLabel === '计划' ? item.template_id : item.id,
         sourceLabel: item.sourceLabel || ''
       }
     })
@@ -618,19 +621,20 @@ Page({
     this.closePlanSelector()
     wx.showLoading({ title: '发布中...' })
     try {
+      const today = new Date()
       const payload = {
         coach_id: userId,
         student_id: targetUserId,
         title: selected.title,
         note: selected.note,
-        plan_date: new Date().toISOString().slice(0, 10),
+        plan_date: [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((n) => String(n).padStart(2, '0')).join('-'),
         items: selected.items || [],
-        template_id: selected.id
+        template_id: selected.templateId || null
       }
       await API.shareCoachTrainingPlan(payload)
       wx.hideLoading()
       wx.showToast({ title: '训练计划已发布', icon: 'success' })
-      await this.loadChatRoom(targetUserId, false)
+      await this.loadChatRoom(true)
     } catch (error) {
       wx.hideLoading()
       wx.showToast({ title: error.message || '发布失败', icon: 'none' })

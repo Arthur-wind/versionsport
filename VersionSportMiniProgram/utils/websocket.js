@@ -1,87 +1,31 @@
-const config = require("./config.js")
+const API = require('./api.js')
+const config = require('./config.js')
 
-class WebSocketManager {
-  constructor() {
-    this.ws = null
-    this.sessionId = null
-    this.isConnected = false
-    this.heartbeatTimer = null
-    this.messageHandlers = {}
-  }
+function openExerciseSocket(exerciseType, sessionId, handlers) {
+  API.getConfiguredBaseUrl()
+  const token = API.getSessionToken()
+  if (!token) throw new Error('请先登录')
 
-  connect(exerciseType, onOpen, onClose, onError) {
-    if (this.isConnected) return
-    this.sessionId = Date.now().toString()
-    this.ws = wx.connectSocket({ url: `${config.WS_BASE}/ws/analyze/${this.sessionId}/${exerciseType}` })
+  const socket = wx.connectSocket({
+    url: `${config.WS_BASE}/ws/analyze/${sessionId}/${exerciseType}`,
+    header: API.authHeader(token),
+    fail: handlers.error
+  })
 
-    this.ws.onOpen(() => {
-      this.isConnected = true
-      this.startHeartbeat()
-      onOpen && onOpen()
-    })
-
-    this.ws.onMessage((res) => {
-      try {
-        const data = JSON.parse(res.data)
-        this.handleMessage(data)
-      } catch (e) {
-        console.error("解析消息失败", e)
-      }
-    })
-
-    this.ws.onClose(() => {
-      this.isConnected = false
-      this.stopHeartbeat()
-      onClose && onClose()
-    })
-
-    this.ws.onError((err) => {
-      this.isConnected = false
-      onError && onError(err)
-    })
-  }
-
-  handleMessage(data) {
-    const { type, ...rest } = data
-    if (type && this.messageHandlers[type]) this.messageHandlers[type](rest)
-    if (data.error && this.messageHandlers.error) this.messageHandlers.error({ message: data.error })
-  }
-
-  on(type, handler) { this.messageHandlers[type] = handler }
-  off(type) { delete this.messageHandlers[type] }
-
-  send(data) {
-    if (!this.isConnected || !this.ws) return false
-    this.ws.send({ data: JSON.stringify(data) })
-    return true
-  }
-
-  sendFrame(imageData) { return this.send({ type: "frame", data: imageData }) }
-  reset() { return this.send({ type: "reset" }) }
-
-  startHeartbeat() {
-    this.stopHeartbeat()
-    this.heartbeatTimer = setInterval(() => {
-      if (this.isConnected) this.send({ type: "ping" })
-    }, 30000)
-  }
-
-  stopHeartbeat() {
-    if (this.heartbeatTimer) {
-      clearInterval(this.heartbeatTimer)
-      this.heartbeatTimer = null
+  socket.onOpen(handlers.open)
+  socket.onClose(handlers.close)
+  socket.onError(handlers.error)
+  socket.onMessage(({ data }) => {
+    let message
+    try {
+      message = JSON.parse(data)
+    } catch (error) {
+      handlers.error(error)
+      return
     }
-  }
-
-  close() {
-    this.stopHeartbeat()
-    if (this.ws) {
-      this.ws.close()
-      this.ws = null
-    }
-    this.isConnected = false
-    this.sessionId = null
-  }
+    handlers.message(message)
+  })
+  return socket
 }
 
-module.exports = new WebSocketManager()
+module.exports = { openExerciseSocket }

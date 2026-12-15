@@ -76,7 +76,7 @@ class AdminFeatureSet:
         db_pool_getter: Callable[[], Any],
         wechat_ready: Callable[[], bool],
         admin_username: str = "admin",
-        admin_password: str = "admin123456",
+        admin_password: str = "",
         admin_display_name: str = "System Admin",
         session_ttl_hours: int = 12,
     ):
@@ -98,7 +98,9 @@ class AdminFeatureSet:
         self.db_pool_getter = db_pool_getter
         self.wechat_ready = wechat_ready
         self.admin_username = str(admin_username or "admin").strip() or "admin"
-        self.admin_password = str(admin_password or "admin123456")
+        self.admin_password = str(admin_password or '')
+        if self.admin_password in {'admin123456', 'change_admin_password'}:
+            self.admin_password = ''
         self.admin_display_name = str(admin_display_name or "System Admin").strip() or "System Admin"
         self.session_ttl_hours = max(1, int(session_ttl_hours or 12))
         self.sessions: Dict[str, Dict[str, Any]] = {}
@@ -320,16 +322,22 @@ class AdminFeatureSet:
                 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
                 """
             )
-            cursor.execute("SELECT id FROM admin_users WHERE username = %s LIMIT 1", (self.admin_username,))
-            existing_admin = cursor.fetchone()
-            if not existing_admin:
-                cursor.execute(
-                    """
-                    INSERT INTO admin_users (username, password, display_name, status)
-                    VALUES (%s, %s, %s, 'active')
-                    """,
-                    (self.admin_username, self.hash_password(self.admin_password), self.admin_display_name),
-                )
+            if self.admin_password:
+                cursor.execute("SELECT id, password FROM admin_users WHERE username = %s LIMIT 1", (self.admin_username,))
+                existing_admin = cursor.fetchone()
+                if not existing_admin:
+                    cursor.execute(
+                        """
+                        INSERT INTO admin_users (username, password, display_name, status)
+                        VALUES (%s, %s, %s, 'active')
+                        """,
+                        (self.admin_username, self.hash_password(self.admin_password), self.admin_display_name),
+                    )
+                else:
+                    password_check = self.verify_password(self.admin_password, existing_admin['password'])
+                    if not password_check['success'] or password_check['needs_upgrade']:
+                        cursor.execute('UPDATE admin_users SET password = %s WHERE id = %s',
+                                       (self.hash_password(self.admin_password), existing_admin['id']))
 
             for item in self._default_action_templates():
                 cursor.execute("SELECT id FROM action_templates WHERE exercise_key = %s LIMIT 1", (item["exercise_key"],))
@@ -408,7 +416,7 @@ class AdminFeatureSet:
                 payload = {}
             username = str(payload.get("username") or "").strip()
             password = str(payload.get("password") or "")
-            if not username or not password:
+            if not username or not password or password in {'admin123456', 'change_admin_password'}:
                 return self.json_response(status_code=400, content={"success": False, "message": "Invalid request payload."})
             if not self.check_db_connection():
                 return self.json_response(status_code=503, content={"success": False, "message": "Database service is unavailable."})
@@ -703,6 +711,8 @@ class AdminFeatureSet:
                     params.append(value)
                 params.append(user_id)
                 cursor.execute(f"UPDATE users SET {', '.join(fields)} WHERE id = %s", tuple(params))
+                if 'password' in updates:
+                    cursor.execute('DELETE FROM app_sessions WHERE user_id = %s', (user_id,))
                 connection.commit()
                 return {"success": True, "message": "updated", "user": self.get_user_profile(user_id)}
             except Error as exc:

@@ -14,6 +14,7 @@ function pickIndex(list, value, fallback) {
 }
 
 function resolveIdentityLabel(role) {
+  if (role === 'admin') return '管理员'
   if (role === 'coach') return '\u6559\u7ec3'
   if (role === 'vip') return 'VIP\u7528\u6237'
   return '\u666e\u901a\u7528\u6237'
@@ -97,7 +98,7 @@ Page({
     heightValue: 170,
     weightOptions: WEIGHT_OPTIONS,
     weightIndex: pickIndex(WEIGHT_OPTIONS, 60, 30),
-    weightValue: 60,
+    weightValue: null,
     ageOptions: AGE_OPTIONS,
     ageIndex: pickIndex(AGE_OPTIONS, 25, 20),
     ageValue: 25
@@ -128,7 +129,7 @@ Page({
     }
 
     const heightValue = Number(user.height_cm) || 170
-    const weightValue = Number(user.weight_kg) || 60
+    const weightValue = Number(user.weight_kg) || null
     const ageValue = Number(user.age) || 25
     const resolvedGender = GENDER_OPTIONS.includes(user.gender) ? user.gender : '\u7537'
     const loginTypeMap = {
@@ -151,7 +152,7 @@ Page({
       heightIndex: pickIndex(HEIGHT_OPTIONS, heightValue, pickIndex(HEIGHT_OPTIONS, 170, 50)),
       heightValue,
       weightIndex: pickIndex(WEIGHT_OPTIONS, Math.round(weightValue), pickIndex(WEIGHT_OPTIONS, 60, 30)),
-      weightValue: Math.round(weightValue),
+      weightValue,
       ageIndex: pickIndex(AGE_OPTIONS, ageValue, pickIndex(AGE_OPTIONS, 25, 20)),
       ageValue
     })
@@ -227,17 +228,11 @@ Page({
 
     this.setData({ loggingOut: true })
     try {
-      const app = getApp()
-      if (app.logout) {
-        app.logout()
-      } else {
-        if (app.clearUserSession) app.clearUserSession(true)
-        wx.removeStorageSync('exerciseHistory')
-        wx.removeStorageSync('todayStats')
-        wx.removeStorageSync('userSettings')
-      }
-
-      wx.showToast({ title: this.data.text.logoutSuccess, icon: 'success' })
+      const revoked = await getApp().logout()
+      wx.showToast({
+        title: revoked ? this.data.text.logoutSuccess : '已退出此设备',
+        icon: revoked ? 'success' : 'none'
+      })
       setTimeout(() => {
         this.setData({ loggingOut: false })
         openRootPage(ROOT_ROUTES.profile)

@@ -1,6 +1,7 @@
 const ROOT_ROUTES = {
   index: '/pages/index/index',
   exercise: '/pages/exercise/exercise',
+  energy: '/pages/energy/energy',
   profile: '/pages/profile/profile'
 }
 

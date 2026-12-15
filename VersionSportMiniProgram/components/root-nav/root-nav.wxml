@@ -6,7 +6,9 @@
     bindtap="onTap"
     data-key="{{item.key}}"
   >
-    <image class="root-nav-icon" src="{{item.icon}}" mode="aspectFit"></image>
+    <view class="root-nav-mark">
+      <image class="root-nav-icon" src="{{item.icon}}" mode="aspectFit"></image>
+    </view>
     <text class="root-nav-label">{{item.label}}</text>
   </view>
 </view>

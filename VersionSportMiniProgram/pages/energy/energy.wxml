@@ -1,0 +1,79 @@
+<view class="diary">
+  <view wx:if="{{loggedIn}}" class="date-line">
+    <view class="day-step prev" role="button" aria-label="前一天" data-step="-1" bindtap="stepDate"><view class="chevron"></view></view>
+    <picker mode="date" value="{{date}}" start="1900-01-01" end="{{today}}" bindchange="pickDate">
+      <view class="date-name"><image class="ico" src="/images/ui/calendar.svg"/>{{label}}</view>
+    </picker>
+    <view class="day-step {{date === today ? 'disabled' : ''}}" role="button" aria-label="后一天" data-step="1" bindtap="stepDate"><view class="chevron"></view></view>
+  </view>
+  <view class="balance">
+    <view class="row">
+      <view class="headline">
+        {{date === today ? '今日热量' : '当日热量'}}
+        <text class="unit">千卡</text>
+      </view>
+      <view class="explain" bindtap="explain">计算说明 <text class="info">i</text></view>
+    </view>
+    <view class="numbers">
+      <view class="metric">
+        <view class="metric-name"><view class="dot green"></view>饮食摄入</view>
+        <view class="amount">{{day ? day.intake_kcal : '—'}}</view>
+      </view>
+      <view class="metric">
+        <view class="metric-name"><view class="dot orange"></view>运动消耗估算</view>
+        <view class="amount">{{day && day.exercise_kcal !== null ? day.exercise_kcal : '—'}}</view>
+      </view>
+    </view>
+    <view wx:if="{{day}}" class="balance-meta" bindtap="editWeight">
+      <text>{{day.weight_kg ? '按当前体重 ' + day.weight_kg + ' kg 估算' : '填写体重后可估算运动消耗'}}</text>
+      <text>{{day.weight_kg ? '修改体重' : '去填写'}} ›</text>
+    </view>
+  </view>
+  <view wx:if="{{!loggedIn}}" class="block state">
+    <view class="headline">每天吃了多少，练了多久</view>
+    <view class="desc">登录后按餐记录饮食，自动汇总有时长的训练。</view>
+    <view class="primary" bindtap="login">登录并记录</view>
+  </view>
+  <view wx:elif="{{error}}" class="block state">
+    <view class="desc">{{error}}</view>
+    <view class="primary" bindtap="retry">重新加载</view>
+  </view>
+  <view wx:elif="{{!day}}" class="state desc">正在读取记录…</view>
+  <block wx:else>
+    <view class="section-head row">
+      <view class="headline">饮食记录</view>
+      <view wx:if="{{date !== today}}" class="link" bindtap="backToday">回到今天</view>
+      <view wx:else class="add" bindtap="addMeal">＋ 记饮食</view>
+    </view>
+    <view class="block">
+      <view class="group" wx:for="{{groups}}" wx:key="key" wx:for-item="group">
+        <view class="row" bindtap="addMeal" data-type="{{group.key}}">
+          <view class="symbol {{group.key}}"><image src="/images/ui/{{group.key}}.svg" class="ico"/></view>
+          <text class="name">{{group.label}}</text>
+          <text class="subtotal">{{group.entries.length ? group.total + ' 千卡' : '未记录'}}</text>
+          <view class="plus" aria-label="添加{{group.label}}">＋</view>
+        </view>
+        <view class="entry row" wx:for="{{group.entries}}" wx:key="id" bindtap="addMeal" data-id="{{item.id}}" data-type="{{group.key}}">
+          <view class="food-name">{{item.food_name}}<text class="portion" wx:if="{{item.quantity}}">{{item.quantity}}{{item.unit}}</text></view>
+          <text>{{item.calories}} 千卡</text><view class="chevron small"></view>
+        </view>
+      </view>
+    </view>
+    <view class="section-head row">
+      <view class="headline">运动记录</view>
+      <view class="link" bindtap="goToHistory">全部训练 ›</view>
+    </view>
+    <view class="block activities">
+      <view wx:for="{{activities}}" wx:key="exercise_type" class="row activity">
+        <view class="symbol breakfast"><image class="ico" src="/images/ui/fire.svg"/></view>
+        <view class="name">{{item.name}}<view class="detail">{{item.sessions}} 次 · {{item.duration}} · {{item.met}} MET</view></view>
+        <text class="kcal">{{item.calories === null ? '待估算' : item.calories + ' 千卡'}}</text>
+      </view>
+      <view class="row activity" wx:if="{{!activities.length}}">
+        <view class="name">还没有计时训练<view class="detail">照片快评不计入运动消耗</view></view>
+        <view bindtap="startTraining" class="link">去运动 ›</view>
+      </view>
+    </view>
+  </block>
+  <root-nav current="energy"></root-nav>
+</view>

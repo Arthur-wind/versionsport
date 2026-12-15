@@ -52,6 +52,7 @@ class BaseRepAnalyzer:
     def _missing_pose_result(self, img):
         return {
             "img": img,
+            "pose_detected": False,
             "count": self.count,
             "feedback": "请完整显示身体",
             "score": 0,
@@ -160,6 +161,7 @@ class SquatAnalyzer(BaseRepAnalyzer):
 
         return {
             "img": img,
+            "pose_detected": True,
             "count": self.count,
             "feedback": feedback,
             "score": total_score,
@@ -250,6 +252,7 @@ class PushupAnalyzer(BaseRepAnalyzer):
 
         return {
             "img": img,
+            "pose_detected": True,
             "count": self.count,
             "feedback": feedback,
             "score": total_score,
@@ -340,6 +343,7 @@ class LungeAnalyzer(BaseRepAnalyzer):
 
         return {
             "img": img,
+            "pose_detected": True,
             "count": self.count,
             "feedback": feedback,
             "score": total_score,
@@ -430,6 +434,7 @@ class ShoulderPressAnalyzer(BaseRepAnalyzer):
 
         return {
             "img": img,
+            "pose_detected": True,
             "count": self.count,
             "feedback": feedback,
             "score": total_score,
@@ -517,6 +522,7 @@ class BicepCurlAnalyzer(BaseRepAnalyzer):
 
         return {
             "img": img,
+            "pose_detected": True,
             "count": self.count,
             "feedback": feedback,
             "score": total_score,
@@ -619,6 +625,7 @@ class JumpingJackAnalyzer(BaseRepAnalyzer):
 
         return {
             "img": img,
+            "pose_detected": True,
             "count": self.count,
             "feedback": feedback,
             "score": total_score,
@@ -663,12 +670,15 @@ class PlankAnalyzer:
         self.total_hold_time = 0.0
         self.posture_scores: List[float] = []
 
-    def analyze(self, frame, draw=True):
+    def analyze(self, frame, draw=True, *, timestamp: Optional[float] = None):
+        current_time = time.monotonic() if timestamp is None else timestamp
         img = self.detector.find_pose(frame, draw)
         lm_list = self.detector.find_position(img, draw)
         if len(lm_list) < 29:
+            self._finish_hold(current_time)
             return {
                 "img": img,
+                "pose_detected": False,
                 "count": 0,
                 "feedback": "请完整显示身体",
                 "score": 0,
@@ -698,16 +708,12 @@ class PlankAnalyzer:
             self.posture_scores.pop(0)
 
         avg_posture_score = round(float(np.mean(self.posture_scores)) if self.posture_scores else 0.0, 1)
-        current_time = time.time()
-
         if total_score >= 70:
             if self.hold_start_time is None:
                 self.hold_start_time = current_time
             current_hold_time = current_time - self.hold_start_time
         else:
-            if self.hold_start_time is not None:
-                self.total_hold_time += current_time - self.hold_start_time
-            self.hold_start_time = None
+            self._finish_hold(current_time)
             current_hold_time = 0.0
 
         feedback = self._generate_feedback(body_angle, body_percentage, avg_posture_score)
@@ -715,10 +721,11 @@ class PlankAnalyzer:
 
         return {
             "img": img,
+            "pose_detected": True,
             "count": hold_time,
             "feedback": feedback,
             "score": avg_posture_score,
-            "stage": "holding" if self.hold_start_time else "adjust",
+            "stage": "holding" if self.hold_start_time is not None else "adjust",
             "hold_time": hold_time,
             "angles": {
                 "body_angle": round(body_angle, 2),
@@ -730,6 +737,11 @@ class PlankAnalyzer:
                 "symmetry": round(symmetry_score, 2),
             },
         }
+
+    def _finish_hold(self, current_time: float):
+        if self.hold_start_time is not None:
+            self.total_hold_time += current_time - self.hold_start_time
+            self.hold_start_time = None
 
     def _generate_feedback(self, body_angle: float, body_percentage: float, score: float) -> str:
         if body_angle < 165:

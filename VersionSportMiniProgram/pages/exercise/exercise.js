@@ -38,7 +38,7 @@ Page({
       placeholder: '选个动作，看看标准姿势',
       guideLabel: '动作要点',
       tipTitle: '开练前看一眼',
-      modeTitle: '怎么练',
+      modeTitle: '选择训练方式',
       realtimeName: '边练边看',
       realtimeDesc: '打开相机，AI实时分析',
       videoName: '录完再分析',
@@ -46,18 +46,19 @@ Page({
       imageName: '拍照快评',
       imageDesc: '拍照上传分析动作',
       uploadTap: '点击选取',
-      cancel: '算了',
+      cancel: '取消',
       confirm: '确定',
       planTitle: '训练安排',
       planLoginDesc: '登录后可以给自己排训练，教练也能给你布置任务',
-      planReadyDesc: '今天还有 {count} 项没练，别偷懒',
-      planDoneDesc: '计划满满，随时开干！'
+      planReadyDesc: '今天还有 {count} 项训练待完成',
+      planDoneDesc: '查看训练安排或添加新计划'
     },
     currentExercise: 'squat',
     exerciseList: exerciseOptions,
     showUploadModal: false,
     uploadModalTitle: '',
     uploadType: '',
+    isUploading: false,
     uploadedFile: null,
     uploadedFilePath: '',
     uploadedFileName: '',
@@ -205,6 +206,7 @@ Page({
   },
 
   onUploadTap() {
+    if (this.data.isUploading) return
     if (this.data.uploadType === 'video') this.chooseVideo()
     else this.chooseImage()
   },
@@ -214,6 +216,7 @@ Page({
       sourceType: ['album', 'camera'],
       maxDuration: 30,
       camera: 'back',
+      compressed: true,
       success: (res) => {
         const filePath = res.tempFilePath || res.path || ''
         const fileName = filePath.split('/').pop() || 'video'
@@ -237,7 +240,8 @@ Page({
           uploadedFileName: fileName,
           uploadedVideoCoverPath: res.thumbTempFilePath || ''
         })
-      }
+      },
+      fail: (error) => this.showPickerError(error, '无法选择视频')
     })
   },
 
@@ -277,11 +281,19 @@ Page({
             })
           }
         })
-      }
+      },
+      fail: (error) => this.showPickerError(error, '无法选择图片')
     })
   },
 
+  showPickerError(error, message) {
+    const description = String((error && error.errMsg) || '')
+    if (!/cancel/i.test(description)) wx.showToast({ title: message, icon: 'none' })
+  },
+
   closeUploadModal() {
+    if (this.data.isUploading) return
+    this.uploadRequest = null
     this.setData({
       showUploadModal: false,
       uploadedFile: null,
@@ -296,18 +308,24 @@ Page({
   },
 
   toAnalysisResultPage(result, uploadType) {
-    wx.setStorageSync('analysisResultPayload', {
+    const app = getApp()
+    app.globalData.analysisResult = {
       result,
       exerciseType: this.data.currentExercise,
       uploadType,
-      fileName: this.data.uploadedFileName,
-      videoCoverPath: this.data.uploadedVideoCoverPath || '',
-      createdAt: Date.now()
+      videoCoverPath: this.data.uploadedVideoCoverPath
+    }
+    wx.navigateTo({
+      url: '/pages/analysis/analysis',
+      fail: () => {
+        app.globalData.analysisResult = null
+        wx.showToast({ title: '无法打开分析结果', icon: 'none' })
+      }
     })
-    wx.navigateTo({ url: '/pages/analysis/analysis' })
   },
 
   async confirmUpload() {
+    if (this.data.isUploading) return
     const { uploadType, uploadedFile, currentExercise } = this.data
     const userId = this.getCurrentUserId()
     if (!userId) {
@@ -320,35 +338,35 @@ Page({
       return
     }
 
-    const isServerHealthy = await API.checkServerHealth()
-    if (!isServerHealthy) {
-      wx.showToast({ title: '后端服务未运行，请先启动 api_server.py', icon: 'none' })
-      return
-    }
+    const token = API.getSessionToken()
+    this.setData({ isUploading: true })
+    wx.showLoading({ title: '正在分析…', mask: true })
 
-    wx.showLoading({ title: '检测中...' })
-
+    let result
     try {
       const filePath = uploadedFile.tempFilePath || uploadedFile.path
-      const result = uploadType === 'video'
-        ? await API.analyzeVideo(filePath, currentExercise, userId)
-        : await API.analyzeImage(filePath, currentExercise, userId)
-      wx.hideLoading()
-      if (result.success) this.toAnalysisResultPage(result, uploadType)
-      else wx.showToast({ title: result.error || '检测没成功', icon: 'none' })
+      const previous = this.uploadRequest
+      if (!previous || previous.filePath !== filePath || previous.exerciseType !== currentExercise) {
+        this.uploadRequest = { filePath, exerciseType: currentExercise, key: `upload-${Date.now()}-${Math.random().toString(36).slice(2)}` }
+      }
+      result = uploadType === 'video'
+        ? await API.analyzeVideo(filePath, currentExercise, this.uploadRequest.key)
+        : await API.analyzeImage(filePath, currentExercise, this.uploadRequest.key)
     } catch (error) {
+      result = { success: false, error: error.message }
+    } finally {
       wx.hideLoading()
-      wx.showToast({ title: error.message || '网络错误', icon: 'none' })
-      console.error('analysis error:', error)
+      this.setData({ isUploading: false })
     }
 
-    this.setData({
-      showUploadModal: false,
-      uploadedFile: null,
-      uploadedFilePath: '',
-      uploadedFileName: '',
-      uploadedVideoCoverPath: ''
-    })
+    const pages = getCurrentPages()
+    if (API.getSessionToken() !== token || pages[pages.length - 1] !== this) return
+    if (result && result.success) {
+      this.toAnalysisResultPage(result, uploadType)
+      this.closeUploadModal()
+    } else {
+      wx.showToast({ title: (result && (result.error || result.message)) || '分析未完成，请重试', icon: 'none' })
+    }
   },
 
   goToTrainingPlans() {
@@ -358,20 +376,5 @@ Page({
 
   onAvatarClick() {
     openRootPage(ROOT_ROUTES.profile)
-  },
-
-  onGroupClick() {
-    wx.showToast({ title: '群组功能开发中', icon: 'none' })
-  },
-
-  onMusicClick() {
-    wx.showToast({ title: '音乐功能开发中', icon: 'none' })
-  },
-
-  onSettingsClick() {
-    wx.removeStorageSync('exerciseHistory')
-    wx.removeStorageSync('todayStats')
-    wx.removeStorageSync('userSettings')
-    wx.showToast({ title: '缓存已清理', icon: 'success' })
   }
 })

@@ -1,40 +1,67 @@
 from collections import defaultdict
 from contextlib import asynccontextmanager
+from http.client import HTTPConnection
+from http.client import HTTPException as HTTPExceptionFromClient
 from typing import Any, Dict, Optional
 import asyncio
 import base64
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
 import re
+import secrets
+import subprocess
+import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+# Windows 下 MediaPipe 的原生组件无法读取中文路径中的模型。
+# 直接运行项目内的 .venv 时，沿用 start_server.bat 已配置的英文路径环境。
+if __name__ == "__main__" and os.name == "nt" and not sys.prefix.isascii():
+    venv = os.getenv("VERSIONSPORT_VENV")
+    if not venv and os.getenv("LOCALAPPDATA"):
+        venv = os.path.join(os.environ["LOCALAPPDATA"], "VersionSport", "venv")
+    if venv:
+        runtime = Path(venv).resolve()
+        python = runtime / "Scripts" / "python.exe"
+        model = runtime / "Lib/site-packages/mediapipe/modules/pose_landmark/pose_landmark_cpu.binarypb"
+        if str(runtime).isascii() and python.is_file() and model.is_file() and python != Path(sys.executable):
+            print(f"Starting VersionSport with {python}", flush=True)
+            try:
+                sys.exit(subprocess.call([str(python), "-X", "utf8", "-u", str(Path(__file__).resolve()), *sys.argv[1:]]))
+            except KeyboardInterrupt:
+                sys.exit(130)
 
 import cv2
 import mysql.connector
 import numpy as np
-from fastapi import FastAPI, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
+from dotenv import dotenv_values, load_dotenv
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from mysql.connector import Error
 
-from exercise_analyzers import (
-    BicepCurlAnalyzer,
-    JumpingJackAnalyzer,
-    LungeAnalyzer,
-    PlankAnalyzer,
-    PushupAnalyzer,
-    ShoulderPressAnalyzer,
-    SquatAnalyzer,
-)
 from file_analyzer import FileAnalyzer
 from admin_support import AdminFeatureSet
+import coach_local
+import coach_zh
+from energy import diary_date, ensure_meal_table, read_energy_day, register_energy_routes
+
+BASE_DIR = Path(__file__).resolve().parent
+# 保留启动进程显式传入的设置。本机开发时允许单独更新 .env 里的微信配置。
+_WECHAT_ENV = {k: os.environ[k] for k in ("WECHAT_APP_ID", "WECHAT_APP_SECRET") if k in os.environ}
+load_dotenv(BASE_DIR / ".env")
+
 
 def _env_int(name: str, default: int) -> int:
     try:
@@ -62,6 +89,10 @@ DB_CONFIG = {
     "autocommit": False,
     "charset": os.getenv("DB_CHARSET", "utf8mb4").strip() or "utf8mb4",
 }
+# 在中文路径的 Windows 环境中，Connector 的 C 扩展可能在连接时抛出 RuntimeError。
+if os.name == "nt" and not mysql.connector.__file__.isascii():
+    DB_CONFIG["use_pure"] = True
+
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_DURATION_SECONDS = 30
@@ -90,14 +121,9 @@ AI_API_BASE_URL = os.getenv(
 ).strip()
 AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
 AI_MODEL = os.getenv("AI_MODEL", "qwen-turbo")
-WECHAT_APP_ID = os.getenv("WECHAT_APP_ID", "wxfef55b0d39d61e8d").strip()
-WECHAT_APP_SECRET = os.getenv("WECHAT_APP_SECRET", "").strip()
 WECHAT_ACCESS_TOKEN_CACHE = {"value": "", "expires_at": datetime.min}
-WECHAT_CONFIG_ERROR_MESSAGE = (
-    "WeChat login is not configured on the server. "
-    "Please set WECHAT_APP_ID and WECHAT_APP_SECRET in .env."
-)
-APP_HOST = os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0"
+WECHAT_CONFIG_ERROR_MESSAGE = "微信登录尚未配置，请使用账号密码登录"
+APP_HOST = os.getenv("HOST", "127.0.0.1").strip() or "127.0.0.1"
 APP_PORT = _env_int("PORT", 8001)
 ALLOWED_ORIGINS = _env_csv("ALLOWED_ORIGINS", "*")
 ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip()
@@ -165,106 +191,8 @@ EXERCISE_LABELS = {
     "bicep_curl": "二头弯举",
 }
 
-COACH_DEFAULT_SUGGESTIONS = [
-    "深蹲怎么做才标准？",
-    "做俯卧撑时屁股老是塌下去怎么办？",
-    "平板支撑为什么会腰酸？",
-    "新手一周练几次比较合适？",
-]
 
-
-COACH_KNOWLEDGE_BASE = [
-    {
-        "id": "general_training",
-        "title": "通用训练原则",
-        "keywords": ["训练", "新手", "计划", "恢复", "动作"],
-        "summary": "优先保证动作安全和技术规范，再逐步提升强度。",
-        "steps": [
-            "训练前热身 5-10 分钟，活动关节并让身体微微出汗。",
-            "稳定动作质量后再增加训练量或负重。",
-            "同一肌群的高强度训练之间至少间隔 24-48 小时用于恢复。",
-        ],
-        "mistakes": [
-            "一开始就上超出控制范围的负重。",
-            "全程屏住呼吸，动作节奏紊乱。",
-            "忽视身体的疼痛信号，强行增加训练量。",
-        ],
-        "breathing": "发力阶段呼气，还原阶段吸气。",
-        "progression": "新手每周 3 次训练即可，待动作可稳定复现后再增加难度。",
-        "suggested_questions": [
-            "新手一周练几次比较好？",
-            "力量训练前怎么热身？",
-            "怎么在不加重的情况下提高训练质量？",
-        ],
-    },
-    {
-        "id": "squat",
-        "title": "深蹲指导",
-        "keywords": ["深蹲", "膝盖", "髋", "下蹲深度", "脚跟"],
-        "summary": "先屈髋后坐，保持躯干稳定，膝盖沿脚尖方向运动。",
-        "steps": [
-            "双脚与肩同宽站好，收紧核心。",
-            "臀部向后坐同时屈膝下蹲，保持背部挺直。",
-            "全脚掌发力蹬地站起，重心放在脚掌中部。",
-        ],
-        "mistakes": ["膝盖内扣", "脚跟离地", "上半身前倾过度"],
-        "breathing": "下蹲时吸气，站起时呼气。",
-        "progression": "自重深蹲熟练后再尝试加停顿或负重。",
-        "suggested_questions": [
-            "深蹲时膝盖为什么总往内扣？",
-            "深蹲要蹲多深才算到位？",
-            "标准深蹲应该哪里发力？",
-        ],
-    },
-    {
-        "id": "pushup",
-        "title": "俯卧撑指导",
-        "keywords": ["俯卧撑", "手肘", "核心", "塌腰"],
-        "summary": "身体保持一条直线，有控制地下降，发力推起时躯干不松散。",
-        "steps": [
-            "双手放在肩部正下方或略宽于肩。",
-            "收紧核心和臀部，从头到脚保持一条直线。",
-            "身体降到胸部接近地面，然后平稳推起。",
-        ],
-        "mistakes": ["腰部塌陷", "手肘张得太开", "动作幅度不够"],
-        "breathing": "下降时吸气，推起时呼气。",
-        "progression": "如果标准俯卧撑做不了，先从跪姿或撑墙俯卧撑开始。",
-        "suggested_questions": [
-            "做俯卧撑怎么不让腰塌下去？",
-            "俯卧撑手放多宽最好？",
-            "怎么从跪姿进阶到标准俯卧撑？",
-        ],
-    },
-    {
-        "id": "plank",
-        "title": "平板支撑指导",
-        "keywords": ["平板支撑", "核心", "腰酸", "收紧"],
-        "summary": "从头到脚拉成一条直线，肋骨、骨盆、臀部都要保持稳定。",
-        "steps": [
-            "手肘放在肩膀正下方，脚跟向后延伸。",
-            "收紧腹部并轻微收骨盆，不要让腰塌陷。",
-            "颈部保持中立，自然呼吸不要憋气。",
-        ],
-        "mistakes": ["腰部下塌", "臀抬得过高", "呼吸急促或憋气"],
-        "breathing": "尽量保持鼻呼吸，避免长时间憋气。",
-        "progression": "短时间高质量的支撑比长时间塌腰支撑效果好得多。",
-        "suggested_questions": [
-            "平板支撑腰酸是怎么回事？",
-            "新手平板支撑撑多久合适？",
-            "平板支撑应该哪里发力？",
-        ],
-    },
-]
-
-ANALYZER_FACTORIES = {
-    "squat": SquatAnalyzer,
-    "pushup": PushupAnalyzer,
-    "plank": PlankAnalyzer,
-    "lunge": LungeAnalyzer,
-    "jumping_jack": JumpingJackAnalyzer,
-    "shoulder_press": ShoulderPressAnalyzer,
-    "bicep_curl": BicepCurlAnalyzer,
-}
+ANALYZER_FACTORIES = FileAnalyzer.analyzer_factories
 
 
 def create_exercise_analyzer(exercise_type: str):
@@ -273,15 +201,55 @@ def create_exercise_analyzer(exercise_type: str):
 
 
 db_pool = None
-analyzers = {exercise_type: factory() for exercise_type, factory in ANALYZER_FACTORIES.items()}
 file_analyzer = FileAnalyzer()
-active_sessions: Dict[str, Dict[str, Any]] = {}
+active_sessions: Dict[tuple[int, str], Dict[str, Any]] = {}
 
-BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE_DIR / 'uploads'
 AVATAR_DIR = UPLOAD_DIR / 'avatars'
 COACH_APPLICATION_DIR = UPLOAD_DIR / 'coach_applications'
 PROFILE_GENDERS = {"\u7537", "\u5973", "\u5176\u4ed6", "\u4fdd\u5bc6"}
+
+def ensure_portable_database() -> None:
+    """Start the existing Windows development database before schema setup."""
+    if os.name != "nt" or DB_CONFIG["host"] != "127.0.0.1" or DB_CONFIG["port"] != 33307:
+        return
+    local_dir = os.getenv("LOCALAPPDATA")
+    if not local_dir:
+        return
+    runtime = Path(local_dir) / "VersionSport" / "mariadb-runtime"
+    executable = runtime / "bin" / "mysqld.exe"
+    data = runtime / "data"
+    if not executable.is_file() or not (data / "mysql").is_dir():
+        return
+
+    # Authenticate with a single connection before creating the application pool.
+    settings = {key: value for key, value in DB_CONFIG.items() if not key.startswith("pool_")}
+    log_file = runtime.parent / "mariadb.log"
+    process = None
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            connection = mysql.connector.connect(**settings, connection_timeout=2)
+            connection.close()
+            return
+        except Error as exc:
+            if exc.errno not in (2002, 2003):
+                raise
+            if process is None:
+                print("Starting local MariaDB on 127.0.0.1:33307...")
+                process = subprocess.Popen(
+                    [str(executable), "--no-defaults", f"--basedir={runtime}", f"--datadir={data}",
+                     "--bind-address=127.0.0.1", "--port=33307", f"--log-error={log_file}"],
+                    cwd=runtime,
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            if process.poll() is not None or time.monotonic() >= deadline:
+                raise RuntimeError(f"Local MariaDB did not start. Check {log_file}") from exc
+            time.sleep(0.3)
+
 
 def initialize_db_pool() -> bool:
     global db_pool
@@ -345,7 +313,129 @@ def _json_response(status_code: int = 200, content: Any = None) -> JSONResponse:
     return JSONResponse(status_code=status_code, content=jsonable_encoder(content))
 
 
+APP_SESSION_TTL_HOURS = max(1, _env_int('APP_SESSION_TTL_HOURS', 168))
+app_bearer = HTTPBearer(auto_error=False)
+
+
+def ensure_app_session_table() -> bool:
+    connection = get_db_connection()
+    if not connection:
+        return False
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS app_sessions (
+                    token_hash BINARY(32) PRIMARY KEY,
+                    user_id INT NOT NULL,
+                    expires_at DATETIME NOT NULL,
+                    INDEX (expires_at),
+                    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+                ) ENGINE=InnoDB
+            """)
+            _ensure_column(cursor, 'exercise_records', 'client_record_key', 'VARCHAR(100) DEFAULT NULL')
+            _ensure_index(cursor, 'exercise_records', 'uk_exercise_client_record',
+                          'ALTER TABLE exercise_records ADD UNIQUE KEY uk_exercise_client_record (user_id, client_record_key)')
+        connection.commit()
+        return True
+    except Error as exc:
+        print(f'Failed to initialize app sessions: {exc}')
+        return False
+    finally:
+        connection.close()
+
+
+def _app_session_digest(token: str) -> bytes:
+    return hashlib.sha256(token.encode('utf-8')).digest()
+
+
+def _create_app_session(user_id: int) -> Dict[str, Any]:
+    connection = get_db_connection()
+    if not connection:
+        raise HTTPException(status_code=503, detail='登录服务暂不可用，请稍后重试')
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=APP_SESSION_TTL_HOURS)
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                'INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES (%s, %s, %s)',
+                (_app_session_digest(token), user_id, expires_at.replace(tzinfo=None)),
+            )
+            cursor.execute('DELETE FROM app_sessions WHERE expires_at <= UTC_TIMESTAMP() LIMIT 100')
+        connection.commit()
+        return {'token': token, 'user_id': user_id, 'expires_at': expires_at.isoformat()}
+    except Error as exc:
+        print(f'Failed to create app session: {exc}')
+        connection.rollback()
+        raise HTTPException(status_code=503, detail='登录服务暂不可用，请稍后重试') from exc
+    finally:
+        connection.close()
+
+
+def _get_app_session(token: str) -> Optional[Dict[str, Any]]:
+    if not re.fullmatch(r'[A-Za-z0-9_-]{43}', token):
+        return None
+    connection = get_db_connection()
+    if not connection:
+        raise HTTPException(status_code=503, detail='登录服务暂不可用，请稍后重试')
+    try:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                '''SELECT s.user_id, s.expires_at, u.role FROM app_sessions s
+                   JOIN users u ON u.id = s.user_id
+                   WHERE s.token_hash = %s AND s.expires_at > UTC_TIMESTAMP()''',
+                (_app_session_digest(token),),
+            )
+            return cursor.fetchone()
+    except Error as exc:
+        print(f'Failed to validate app session: {exc}')
+        raise HTTPException(status_code=503, detail='登录服务暂不可用，请稍后重试') from exc
+    finally:
+        connection.close()
+
+
+def require_app_session(credentials: Optional[HTTPAuthorizationCredentials] = Depends(app_bearer)) -> Dict[str, Any]:
+    session = _get_app_session(credentials.credentials) if credentials else None
+    if not session:
+        raise HTTPException(status_code=401, detail='请登录后继续', headers={'WWW-Authenticate': 'Bearer'})
+    return session
+
+
+def require_app_user(session: Dict[str, Any] = Depends(require_app_session)) -> int:
+    return session['user_id']
+
+
+def require_app_admin(session: Dict[str, Any] = Depends(require_app_session)) -> int:
+    if session['role'] != 'admin':
+        raise HTTPException(status_code=403, detail='需要管理员权限')
+    return session['user_id']
+
+
 CHAT_MEDIA_DIR = UPLOAD_DIR / 'coach_media'
+MEDIA_SIGNING_KEY = os.getenv('MEDIA_SIGNING_KEY', '').encode('utf-8') or secrets.token_bytes(32)
+MEDIA_URL_PREFIX = '/static/uploads/'
+
+
+def _owned_media_path(value: str, owner_prefix: str) -> str:
+    path = value.partition('?')[0]
+    if not path.startswith(owner_prefix):
+        return ''
+    filename = path[len(owner_prefix):]
+    if not re.fullmatch(r'[a-f0-9]{32}\.[a-z0-9]{2,5}', filename):
+        return ''
+    return path
+
+
+def _media_signature(path: str, expiry: int) -> str:
+    return hmac.new(MEDIA_SIGNING_KEY, f'{path}|{expiry}'.encode('utf-8'), hashlib.sha256).hexdigest()
+
+
+def _signed_media_url(path: str) -> str:
+    if not path:
+        return ''
+    expiry = int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp())
+    return f'{path}?expires={expiry}&signature={_media_signature(path, expiry)}'
+
+
 USER_ROLES = {'normal', 'vip', 'coach', 'admin'}
 ADMIN_ASSIGNABLE_ROLES = {'normal', 'vip', 'coach'}
 COACH_STATUS_VALUES = {'idle', 'busy'}
@@ -390,7 +480,9 @@ def ensure_upload_dirs() -> bool:
 
 
 def _hash_password(password: Any) -> str:
-    return hashlib.sha256(str(password or '').encode('utf-8')).hexdigest()
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac('sha256', str(password or '').encode('utf-8'), salt, 600_000)
+    return f'pbkdf2_sha256${salt.hex()}${digest.hex()}'
 
 
 def _verify_password(password: Any, stored_password: Any) -> Dict[str, Any]:
@@ -399,11 +491,20 @@ def _verify_password(password: Any, stored_password: Any) -> Dict[str, Any]:
     if not raw_password or not stored_value:
         return {'success': False, 'needs_upgrade': False}
 
-    if _hash_password(raw_password) == stored_value:
-        return {'success': True, 'needs_upgrade': False}
-    if raw_password == stored_value:
-        return {'success': True, 'needs_upgrade': True}
-    return {'success': False, 'needs_upgrade': False}
+    password_bytes = raw_password.encode('utf-8')
+    if stored_value.startswith('pbkdf2_sha256$'):
+        try:
+            _, salt, digest = stored_value.split('$')
+            actual = hashlib.pbkdf2_hmac('sha256', password_bytes, bytes.fromhex(salt), 600_000)
+            return {'success': hmac.compare_digest(actual, bytes.fromhex(digest)), 'needs_upgrade': False}
+        except ValueError:
+            return {'success': False, 'needs_upgrade': False}
+
+    if re.fullmatch(r'[0-9a-f]{64}', stored_value):
+        matches = hmac.compare_digest(hashlib.sha256(password_bytes).hexdigest(), stored_value)
+    else:
+        matches = hmac.compare_digest(password_bytes, stored_value.encode('utf-8'))
+    return {'success': matches, 'needs_upgrade': matches}
 
 
 def _sanitize_username(value: Any) -> str:
@@ -471,11 +572,11 @@ def _build_local_email(namespace: str, seed: str) -> str:
     return f'{normalized_namespace}_{normalized_seed}@versionsport.local'
 
 
-def _resolve_register_password(payload: Dict[str, Any], fallback_seed: str) -> Dict[str, Any]:
+def _resolve_register_password(payload: Dict[str, Any]) -> Dict[str, Any]:
     password = str(payload.get('password') or '').strip()
     if password and len(password) < 6:
         return {'success': False, 'message': 'Password must be at least 6 characters'}
-    resolved = password or f"wx_{hashlib.sha1(fallback_seed.encode('utf-8')).hexdigest()[:12]}"
+    resolved = password or secrets.token_urlsafe(32)
     return {'success': True, 'password_hash': _hash_password(resolved)}
 
 
@@ -567,7 +668,6 @@ def _serialize_user_row(row: Dict[str, Any], coach_busy: Optional[bool] = None) 
         'weight_kg': float(row.get('weight_kg') or 0) or None,
         'age': int(row.get('age') or 0) or None,
         'login_type': row.get('login_type') or 'account',
-        'wechat_openid': row.get('wechat_openid') or '',
         'role': role,
         'role_name': _role_name(role),
         'identity_badge_text': _identity_badge_text(role),
@@ -575,6 +675,7 @@ def _serialize_user_row(row: Dict[str, Any], coach_busy: Optional[bool] = None) 
         'ai_ask_count': ai_ask_count,
         'ai_ask_limit': -1 if role in {'vip', 'coach', 'admin'} else AI_FREE_LIMIT,
         'ai_remaining': _resolve_ai_remaining(role, ai_ask_count),
+        'ai_cloud_enabled': bool(AI_API_KEY and AI_API_BASE_URL),
         'ai_unlimited': role in {'vip', 'coach', 'admin'},
         'coin_balance': coin_balance,
         'show_coin_balance': role in {'normal', 'vip'},
@@ -600,7 +701,7 @@ def _ensure_column(cursor, table: str, column: str, definition_sql: str) -> None
 
 def _ensure_index(cursor, table: str, key_name: str, ddl_sql: str) -> None:
     cursor.execute(f"SHOW INDEX FROM {table} WHERE Key_name = %s", (key_name,))
-    if not cursor.fetchone():
+    if not cursor.fetchall():
         cursor.execute(ddl_sql)
 
 
@@ -1380,7 +1481,7 @@ def complete_training_plan(user_id: int, plan_id: int) -> Dict[str, Any]:
             FROM training_plans p
             LEFT JOIN users c ON c.id = p.coach_id
             WHERE p.id = %s AND p.user_id = %s
-            LIMIT 1
+            LIMIT 1 FOR UPDATE
             """,
             (plan_id, user_id),
         )
@@ -1687,6 +1788,7 @@ def save_exercise_record(
     video_path: Optional[str] = None,
     image_path: Optional[str] = None,
     feedback: Optional[str] = None,
+    client_record_key: Optional[str] = None,
 ) -> bool:
     if user_id <= 0 or not check_db_connection():
         return False
@@ -1700,8 +1802,9 @@ def save_exercise_record(
         cursor.execute(
             """
             INSERT INTO exercise_records
-            (user_id, exercise_type, score, count, duration, video_path, image_path, feedback)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            (user_id, exercise_type, score, count, duration, video_path, image_path, feedback, client_record_key)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE id = id
             """,
             (
                 user_id,
@@ -1712,6 +1815,7 @@ def save_exercise_record(
                 video_path,
                 image_path,
                 feedback,
+                client_record_key,
             ),
         )
         connection.commit()
@@ -1725,52 +1829,53 @@ def save_exercise_record(
         connection.close()
 
 
-def get_ai_quota(user_id: int) -> Dict[str, Any]:
-    profile = get_user_profile(int(user_id or 0))
-    if not profile:
-        return {'success': False, 'allowed': False, 'message': '请先登录后再使用 AI 提问'}
-
-    role = profile.get('role') or 'normal'
-    ai_ask_count = int(profile.get('ai_ask_count') or 0)
+def _build_ai_quota(role: str, ai_ask_count: int) -> Dict[str, Any]:
     remaining = _resolve_ai_remaining(role, ai_ask_count)
-    allowed = role in {'vip', 'coach', 'admin'} or remaining > 0
+    unlimited = remaining == -1
+    allowed = unlimited or remaining > 0
     return {
         'success': True,
         'allowed': allowed,
+        'cloud_enabled': bool(AI_API_KEY and AI_API_BASE_URL),
         'role': role,
-        'role_name': profile.get('role_name') or _role_name(role),
+        'role_name': _role_name(role),
         'ai_ask_count': ai_ask_count,
-        'limit': -1 if role in {'vip', 'coach', 'admin'} else AI_FREE_LIMIT,
+        'limit': -1 if unlimited else AI_FREE_LIMIT,
         'remaining': remaining,
-        'unlimited': role in {'vip', 'coach', 'admin'},
-        'message': '' if allowed else '普通用户 AI 提问次数已用完，升级为 VIP 可获得不限次使用权限',
+        'unlimited': unlimited,
+        'message': '' if allowed else '云端提问次数已用完，可以继续使用本地中文指导。',
     }
 
 
-def consume_ai_quota(user_id: int) -> Dict[str, Any]:
-    if user_id <= 0 or not ensure_user_profile_columns():
-        return {'success': False, 'allowed': False}
-
+def _update_ai_quota(user_id: int, *, reserve: bool | None) -> tuple[Dict[str, Any], bool]:
     connection = get_db_connection()
-    if not connection or not connection.is_connected():
-        return {'success': False, 'allowed': False}
+    if not connection:
+        return {'success': False}, False
 
-    cursor = connection.cursor(dictionary=True)
     try:
-        cursor.execute('SELECT role, ai_ask_count FROM users WHERE id = %s LIMIT 1', (user_id,))
-        row = cursor.fetchone() or {}
-        role = _normalize_role(row.get('role')) or 'normal'
-        ai_ask_count = int(row.get('ai_ask_count') or 0)
-        if role == 'normal':
-            cursor.execute('UPDATE users SET ai_ask_count = %s WHERE id = %s', (ai_ask_count + 1, user_id))
-            connection.commit()
-        return get_ai_quota(user_id)
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute('SELECT role, ai_ask_count FROM users WHERE id = %s FOR UPDATE', (user_id,))
+            row = cursor.fetchone()
+            if not row:
+                connection.rollback()
+                return {'success': False}, False
+            role = _normalize_role(row['role']) or 'normal'
+            used = int(row['ai_ask_count'] or 0)
+            reserved = reserve is True and role == 'normal' and used < AI_FREE_LIMIT
+            updated = used
+            if reserved:
+                updated += 1
+            elif reserve is False:
+                updated = max(0, used - 1)
+            if updated != used:
+                cursor.execute('UPDATE users SET ai_ask_count = %s WHERE id = %s', (updated, user_id))
+        connection.commit()
+        return _build_ai_quota(role, updated), reserved
     except Error as exc:
-        print(f"Failed to consume ai quota: {exc}")
+        print(f"Failed to update AI quota: {exc}")
         connection.rollback()
-        return {'success': False, 'allowed': False}
+        return {'success': False}, False
     finally:
-        cursor.close()
         connection.close()
 
 def _build_coach_card(row: Dict[str, Any], busy: bool, request_status: str = '') -> Dict[str, Any]:
@@ -2265,16 +2370,18 @@ def get_chat_room(user_id: int, target_user_id: int) -> Dict[str, Any]:
                 metadata = json.loads(row.get('metadata_json') or '{}')
             except (TypeError, ValueError):
                 metadata = {}
+            sender_id = int(row.get('sender_id') or 0)
+            media_path = _owned_media_path(row.get('media_url') or '', f'{MEDIA_URL_PREFIX}coach_media/chat_{sender_id}_')
             messages.append({
                 'id': int(row.get('id') or 0),
-                'sender_id': int(row.get('sender_id') or 0),
+                'sender_id': sender_id,
                 'receiver_id': int(row.get('receiver_id') or 0),
                 'message_type': row.get('message_type') or 'text',
                 'content': row.get('content') or '',
-                'media_url': row.get('media_url') or '',
+                'media_url': _signed_media_url(media_path),
                 'metadata': metadata,
                 'created_at': _serialize_datetime(row.get('created_at')),
-                'is_self': int(row.get('sender_id') or 0) == user_id,
+                'is_self': sender_id == user_id,
             })
 
         payload = {
@@ -2315,10 +2422,12 @@ def send_chat_message(sender_id: int, receiver_id: int, content: str = '', messa
             return {'success': False, 'message': '当前尚未建立一对一辅导关系'}
 
         normalized_content = str(content or '').strip()
-        normalized_media_url = str(media_url or '').strip()
+        normalized_media_url = _owned_media_path(str(media_url or '').strip(), f'{MEDIA_URL_PREFIX}coach_media/chat_{sender_id}_')
         if normalized_type == 'text' and not normalized_content:
             return {'success': False, 'message': '消息内容不能为空'}
-        if normalized_type in {'image', 'video'} and not normalized_media_url:
+        if normalized_type in {'image', 'video', 'audio'} and (
+            not normalized_media_url or not (UPLOAD_DIR / normalized_media_url[len(MEDIA_URL_PREFIX):]).is_file()
+        ):
             return {'success': False, 'message': '请先上传媒体文件'}
 
         student_id = int(binding.get('student_id') or 0)
@@ -2350,7 +2459,7 @@ def send_chat_message(sender_id: int, receiver_id: int, content: str = '', messa
                 'receiver_id': receiver_id,
                 'message_type': normalized_type,
                 'content': normalized_content,
-                'media_url': normalized_media_url,
+                'media_url': _signed_media_url(normalized_media_url),
                 'metadata': metadata or {},
                 'created_at': datetime.now().isoformat(),
                 'is_self': True,
@@ -2373,6 +2482,9 @@ def save_chat_media(user_id: int, upload: UploadFile, contents: bytes) -> Dict[s
         return {'success': False, 'message': '仅支持图片、视频或音频文件'}
 
     media_type = 'image' if extension in ALLOWED_IMAGE_EXTENSIONS else ('video' if extension in ALLOWED_VIDEO_EXTENSIONS else 'audio')
+    max_bytes = MAX_VIDEO_BYTES if media_type == 'video' else MAX_IMAGE_BYTES
+    if not contents or len(contents) > max_bytes:
+        return {'success': False, 'message': f'文件为空或超过 {max_bytes // (1024 * 1024)} MB'}
     filename = f"chat_{user_id}_{uuid.uuid4().hex}{extension}"
     target_path = CHAT_MEDIA_DIR / filename
     try:
@@ -2386,7 +2498,7 @@ def save_chat_media(user_id: int, upload: UploadFile, contents: bytes) -> Dict[s
         'success': True,
         'message': 'uploaded',
         'media_type': media_type,
-        'media_url': f"/static/uploads/coach_media/{filename}",
+        'media_url': _signed_media_url(f'{MEDIA_URL_PREFIX}coach_media/{filename}'),
     }
 
 
@@ -2551,9 +2663,17 @@ def _serialize_coach_application_row(row: Dict[str, Any], applicant: Optional[Di
     status = _normalize_application_status(row.get('status'))
     basic_info = _safe_json_loads(row.get('basic_info_json'), {})
     materials = _safe_json_loads(row.get('materials_json'), {})
+    user_id = int(row.get('user_id') or 0)
+    if not isinstance(materials, dict):
+        materials = {}
+    for field, values in materials.items():
+        if isinstance(values, list):
+            paths = [_owned_media_path(value, f'{MEDIA_URL_PREFIX}coach_applications/user_{user_id}/application_{user_id}_')
+                     for value in values if isinstance(value, str)]
+            materials[field] = [_signed_media_url(path) for path in paths if path]
     payload = {
         'id': int(row.get('id') or 0),
-        'user_id': int(row.get('user_id') or 0),
+        'user_id': user_id,
         'status': status,
         'status_text': _coach_application_status_text(status),
         'basic_info': basic_info,
@@ -2632,6 +2752,8 @@ def ensure_coach_application_tables() -> bool:
 
 
 def ensure_app_admin_user() -> bool:
+    if not admin_features.admin_password:
+        return True
     if not ensure_user_profile_columns():
         return False
 
@@ -2642,10 +2764,14 @@ def ensure_app_admin_user() -> bool:
     cursor = connection.cursor(dictionary=True)
     try:
         admin_username = str(admin_features.admin_username or '').strip() or 'admin'
-        password_hash = _hash_password(admin_features.admin_password)
-        cursor.execute("SELECT id, email FROM users WHERE username = %s LIMIT 1", (admin_username,))
+        cursor.execute("SELECT id, email, password, role FROM users WHERE username = %s LIMIT 1", (admin_username,))
         existing = cursor.fetchone()
         if existing:
+            if existing['role'] != 'admin':
+                print('Configured administrator username belongs to a regular account')
+                return False
+            if _verify_password(admin_features.admin_password, existing['password']) == {'success': True, 'needs_upgrade': False}:
+                return True
             email = existing.get('email') or _ensure_unique_generated_email_value(cursor, 'admin', admin_username)
             cursor.execute(
                 """
@@ -2657,8 +2783,9 @@ def ensure_app_admin_user() -> bool:
                     coach_status = 'idle'
                 WHERE id = %s
                 """,
-                (password_hash, email, existing['id']),
+                (_hash_password(admin_features.admin_password), email, existing['id']),
             )
+            cursor.execute('DELETE FROM app_sessions WHERE user_id = %s', (existing['id'],))
         else:
             email = _ensure_unique_generated_email_value(cursor, 'admin', admin_username)
             cursor.execute(
@@ -2666,7 +2793,7 @@ def ensure_app_admin_user() -> bool:
                 INSERT INTO users (username, password, email, phone, avatar_url, gender, height_cm, weight_kg, age, login_type, role)
                 VALUES (%s, %s, %s, NULL, NULL, NULL, NULL, NULL, NULL, 'account', 'admin')
                 """,
-                (admin_username, password_hash, email),
+                (admin_username, _hash_password(admin_features.admin_password), email),
             )
         connection.commit()
         return True
@@ -2785,6 +2912,15 @@ def submit_coach_application(user_id: int, payload: Dict[str, Any]) -> Dict[str,
         return {'success': False, 'message': 'database unavailable'}
 
     normalized_payload = _normalize_coach_application_payload(payload, profile)
+    materials = normalized_payload['materials']
+    for field, values in materials.items():
+        if not isinstance(values, list):
+            continue
+        paths = [_owned_media_path(value, f'{MEDIA_URL_PREFIX}coach_applications/user_{user_id}/application_{user_id}_')
+                 for value in values]
+        if any(not path or not (UPLOAD_DIR / path[len(MEDIA_URL_PREFIX):]).is_file() for path in paths):
+            return {'success': False, 'message': '部分申请材料不可用，请重新上传'}
+        materials[field] = list(dict.fromkeys(paths))
     validation_message = _validate_coach_application(normalized_payload)
     if validation_message:
         return {'success': False, 'message': validation_message}
@@ -2862,7 +2998,7 @@ def save_coach_application_media(user_id: int, upload: UploadFile, contents: byt
     return {
         'success': True,
         'message': 'uploaded',
-        'media_url': f"/static/uploads/coach_applications/user_{user_id}/{filename}",
+        'media_url': _signed_media_url(f'{MEDIA_URL_PREFIX}coach_applications/user_{user_id}/{filename}'),
     }
 
 
@@ -2886,19 +3022,26 @@ def get_coach_detail(coach_id: int, viewer_id: int = 0) -> Dict[str, Any]:
             """
             SELECT id, user_id, status, basic_info_json, materials_json, review_note, reviewed_by, reviewed_at, submitted_at, updated_at
             FROM coach_applications
-            WHERE user_id = %s
-            ORDER BY CASE status WHEN 'approved' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, updated_at DESC
+            WHERE user_id = %s AND status = 'approved'
+            ORDER BY updated_at DESC
             LIMIT 1
             """,
             (coach_id,),
         )
         row = cursor.fetchone() or {}
         viewer = get_user_profile(viewer_id) if viewer_id > 0 else {}
+        basic_info = _safe_json_loads(row.get('basic_info_json'), {}) if row else {}
         return {
             'success': True,
-            'coach': coach_profile,
+            'coach': {key: coach_profile.get(key) for key in (
+                'id', 'username', 'avatar_url', 'gender', 'age', 'height_cm', 'weight_kg',
+                'expertise', 'coach_status', 'coach_status_text',
+            )},
             'viewer': viewer,
-            'application': _serialize_coach_application_row(row, coach_profile) if row else None,
+            'application': {'basic_info': {
+                'specialties': basic_info.get('specialties', ''),
+                'self_intro': basic_info.get('self_intro', ''),
+            }} if row else None,
         }
     except Error as exc:
         print(f"Failed to get coach detail: {exc}")
@@ -3355,8 +3498,31 @@ def get_admin_overview(admin_user_id: int, days: int = 14, months: int = 6) -> D
         cursor.close()
         connection.close()
 
+def _wechat_credentials() -> tuple[str, str]:
+    if APP_HOST not in ("127.0.0.1", "localhost", "::1"):
+        return os.getenv("WECHAT_APP_ID", "").strip(), os.getenv("WECHAT_APP_SECRET", "").strip()
+
+    try:
+        settings = dotenv_values(BASE_DIR / ".env", encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        settings = {}
+    settings.update(_WECHAT_ENV)
+    app_id = (settings.get("WECHAT_APP_ID") or "").strip()
+    secret = (settings.get("WECHAT_APP_SECRET") or "").strip()
+    if not app_id:
+        project = BASE_DIR.parent / "VersionSportMiniProgram" / "project.config.json"
+        try:
+            config = json.loads(project.read_text(encoding="utf-8-sig"))
+            candidate = str(config.get("appid") or "").strip() if isinstance(config, dict) else ""
+            if re.fullmatch(r"wx[0-9a-fA-F]{16}", candidate):
+                app_id = candidate
+        except (OSError, ValueError):
+            pass
+    return app_id, secret
+
+
 def _wechat_credentials_ready() -> bool:
-    return bool(WECHAT_APP_ID and WECHAT_APP_SECRET)
+    return all(_wechat_credentials())
 
 
 def _wechat_json_request(url: str, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -3409,15 +3575,16 @@ def _exchange_wechat_code(login_code: Any) -> Dict[str, Any]:
     code = str(login_code or "").strip()
     if not code:
         return {"success": False, "message": "Missing WeChat login code"}
-    if not _wechat_credentials_ready():
-        return {"success": False, "message": WECHAT_CONFIG_ERROR_MESSAGE}
+    app_id, secret = _wechat_credentials()
+    if not app_id or not secret:
+        return {"success": False, "code": "WECHAT_NOT_CONFIGURED", "message": WECHAT_CONFIG_ERROR_MESSAGE}
 
     data = _wechat_json_request(
         _build_wechat_url(
             "/sns/jscode2session",
             {
-                "appid": WECHAT_APP_ID,
-                "secret": WECHAT_APP_SECRET,
+                "appid": app_id,
+                "secret": secret,
                 "js_code": code,
                 "grant_type": "authorization_code",
             },
@@ -3429,7 +3596,7 @@ def _exchange_wechat_code(login_code: Any) -> Dict[str, Any]:
     if data.get("errcode") or not openid or not session_key:
         return {
             "success": False,
-            "message": _compose_wechat_error("WeChat login failed", data, "code2session failed"),
+            "message": "微信登录暂不可用，请重试或使用账号密码登录",
         }
 
     return {
@@ -3441,22 +3608,22 @@ def _exchange_wechat_code(login_code: Any) -> Dict[str, Any]:
 
 
 def _get_wechat_access_token(force_refresh: bool = False) -> Dict[str, Any]:
+    app_id, secret = _wechat_credentials()
+    if not app_id or not secret:
+        return {"success": False, "code": "WECHAT_NOT_CONFIGURED", "message": WECHAT_CONFIG_ERROR_MESSAGE}
+    key = hashlib.sha256(f"{app_id}:{secret}".encode()).digest()
     now = datetime.utcnow()
-    cached_value = str(WECHAT_ACCESS_TOKEN_CACHE.get("value") or "")
-    cached_expire = WECHAT_ACCESS_TOKEN_CACHE.get("expires_at") or datetime.min
-    if not force_refresh and cached_value and cached_expire > now:
-        return {"success": True, "access_token": cached_value}
-
-    if not _wechat_credentials_ready():
-        return {"success": False, "message": WECHAT_CONFIG_ERROR_MESSAGE}
+    cached = WECHAT_ACCESS_TOKEN_CACHE.copy()
+    if not force_refresh and cached.get("key") == key and cached["expires_at"] > now:
+        return {"success": True, "access_token": cached["value"]}
 
     data = _wechat_json_request(
         _build_wechat_url(
             "/cgi-bin/token",
             {
                 "grant_type": "client_credential",
-                "appid": WECHAT_APP_ID,
-                "secret": WECHAT_APP_SECRET,
+                "appid": app_id,
+                "secret": secret,
             },
         )
     )
@@ -3469,8 +3636,9 @@ def _get_wechat_access_token(force_refresh: bool = False) -> Dict[str, Any]:
         }
 
     expires_in = int(data.get("expires_in") or 7200)
-    WECHAT_ACCESS_TOKEN_CACHE["value"] = access_token
-    WECHAT_ACCESS_TOKEN_CACHE["expires_at"] = now + timedelta(seconds=max(expires_in - 300, 300))
+    WECHAT_ACCESS_TOKEN_CACHE.update(
+        key=key, value=access_token, expires_at=now + timedelta(seconds=max(expires_in - 300, 300))
+    )
     return {"success": True, "access_token": access_token}
 
 
@@ -3496,11 +3664,11 @@ def login_wechat_user(payload: Dict[str, Any]) -> Dict[str, Any]:
         cursor.execute("SELECT id FROM users WHERE wechat_openid = %s LIMIT 1", (wechat_openid,))
         existing = cursor.fetchone()
         if not existing:
-            return {"success": False, "message": "WeChat account is not registered. Please use quick registration first"}
+            return {"success": False, "code": "WECHAT_ACCOUNT_NOT_REGISTERED", "message": "该微信尚未注册，请先注册"}
 
         cursor.execute("UPDATE users SET login_type = %s WHERE id = %s", ("wechat", existing["id"]))
         connection.commit()
-        return {"success": True, "message": "login success", "user": get_user_profile(existing["id"])}
+        user_id = existing['id']
     except Error as e:
         print(f"Failed to login wechat user: {e}")
         connection.rollback()
@@ -3512,6 +3680,7 @@ def login_wechat_user(payload: Dict[str, Any]) -> Dict[str, Any]:
     finally:
         cursor.close()
         connection.close()
+    return {"success": True, "message": "登录成功", "user": get_user_profile(user_id)}
 
 
 def login_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -3534,7 +3703,7 @@ def login_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
         normalized_phone = _normalize_phone(account)
         cursor.execute(
             """
-            SELECT id, password
+            SELECT id, password, role
             FROM users
             WHERE username = %s OR email = %s OR phone = %s
             LIMIT 1
@@ -3542,12 +3711,12 @@ def login_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
             (account, account, normalized_phone),
         )
         existing = cursor.fetchone()
-        if not existing:
-            return {"success": False, "message": "Account not found"}
+        if not existing or (existing['role'] == 'admin' and password in {'admin123456', 'change_admin_password'}):
+            return {"success": False, "message": "账号或密码错误"}
 
         password_check = _verify_password(password, existing.get("password"))
         if not password_check.get("success"):
-            return {"success": False, "message": "Invalid account or password"}
+            return {"success": False, "message": "账号或密码错误"}
 
         if password_check.get("needs_upgrade"):
             cursor.execute(
@@ -3557,7 +3726,7 @@ def login_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
         else:
             cursor.execute("UPDATE users SET login_type = %s WHERE id = %s", ("account", existing["id"]))
         connection.commit()
-        return {"success": True, "message": "login success", "user": get_user_profile(existing["id"])}
+        user_id = existing['id']
     except Error as e:
         print(f"Failed to login account user: {e}")
         connection.rollback()
@@ -3565,18 +3734,17 @@ def login_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
     finally:
         cursor.close()
         connection.close()
+    return {"success": True, "message": "登录成功", "user": get_user_profile(user_id)}
 
 
-def _normalize_registration_phone(payload: Dict[str, Any], required: bool = True) -> Dict[str, Any]:
+def _normalize_registration_phone(payload: Dict[str, Any]) -> Dict[str, Any]:
     phone_raw = payload.get("phone")
     if phone_raw in (None, ""):
-        if required:
-            return {"success": False, "message": "Please enter a phone number"}
         return {"success": True, "phone": None}
 
     phone = _normalize_phone(phone_raw)
     if not phone:
-        return {"success": False, "message": "Please enter a valid phone number"}
+        return {"success": False, "message": "请输入正确的 11 位手机号"}
     return {"success": True, "phone": phone}
 
 
@@ -3601,7 +3769,7 @@ def register_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
     password = str(payload.get("password") or "")
     avatar_url = str(payload.get("avatar_url") or "").strip() or None
     updates = _build_profile_updates(payload)
-    phone_result = _normalize_registration_phone(payload, required=True)
+    phone_result = _normalize_registration_phone(payload)
 
     if not username:
         return {"success": False, "message": "Please enter a username"}
@@ -3649,7 +3817,7 @@ def register_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
             ),
         )
         connection.commit()
-        return {"success": True, "message": "register success", "user": get_user_profile(cursor.lastrowid)}
+        user_id = cursor.lastrowid
     except Error as e:
         print(f"Failed to register account user: {e}")
         connection.rollback()
@@ -3657,25 +3825,21 @@ def register_account_user(payload: Dict[str, Any]) -> Dict[str, Any]:
     finally:
         cursor.close()
         connection.close()
+    return {"success": True, "message": "注册成功", "user": get_user_profile(user_id)}
 
 
 def login_or_register_wechat(payload: Dict[str, Any]) -> Dict[str, Any]:
     code = str(payload.get("code") or "").strip()
-    if code:
-        session_result = _exchange_wechat_code(code)
-        if not session_result.get("success"):
-            return session_result
-        wechat_openid = session_result["openid"]
-    else:
-        wechat_openid = _normalize_wechat_openid(payload.get("wechat_openid"))
-        if not wechat_openid:
-            return {"success": False, "message": "Missing WeChat openid"}
+    session_result = _exchange_wechat_code(code)
+    if not session_result.get("success"):
+        return session_result
+    wechat_openid = session_result["openid"]
 
     username = _sanitize_username(payload.get("username")) or f"wechat_user_{wechat_openid[-4:]}"
     avatar_url = str(payload.get("avatar_url") or "").strip() or None
     updates = _build_profile_updates(payload)
-    password_result = _resolve_register_password(payload, f"wechat::{wechat_openid}")
-    phone_result = _normalize_registration_phone(payload, required=True)
+    password_result = _resolve_register_password(payload)
+    phone_result = _normalize_registration_phone(payload)
     if not password_result.get("success"):
         return password_result
     if not phone_result.get("success"):
@@ -3702,7 +3866,9 @@ def login_or_register_wechat(payload: Dict[str, Any]) -> Dict[str, Any]:
             if cursor.fetchone():
                 return {"success": False, "message": "Phone number already registered"}
 
-        username = _ensure_unique_username(cursor, username)
+        cursor.execute("SELECT id FROM users WHERE username = %s LIMIT 1", (username,))
+        if cursor.fetchone():
+            return {"success": False, "message": "该昵称已被使用，请换一个昵称"}
         email = _ensure_unique_generated_email_value(cursor, "wechat", wechat_openid)
         cursor.execute(
             """
@@ -3724,7 +3890,7 @@ def login_or_register_wechat(payload: Dict[str, Any]) -> Dict[str, Any]:
             ),
         )
         connection.commit()
-        return {"success": True, "message": "register success", "user": get_user_profile(cursor.lastrowid)}
+        user_id = cursor.lastrowid
     except Error as e:
         print(f"Failed to login or register wechat user: {e}")
         connection.rollback()
@@ -3736,6 +3902,7 @@ def login_or_register_wechat(payload: Dict[str, Any]) -> Dict[str, Any]:
     finally:
         cursor.close()
         connection.close()
+    return {"success": True, "message": "注册成功", "user": get_user_profile(user_id)}
 
 
 def _read_json_payload(data: Any) -> Dict[str, Any]:    return data if isinstance(data, dict) else {}
@@ -3782,19 +3949,19 @@ def _limit_text(text: str, max_len: int = 200) -> str:
 
 def _format_score_items(detailed_scores: Dict[str, Any]) -> str:
     if not detailed_scores:
-        return "No detailed score items"
+        return "暂无分项得分"
 
     name_map = {
-        "angle": "Angle",
-        "amplitude": "Range of motion",
-        "speed": "Speed",
-        "symmetry": "Symmetry",
-        "alignment": "Alignment",
-        "leg_width": "Leg width",
+        "angle": "关节角度",
+        "amplitude": "动作幅度",
+        "speed": "动作速度",
+        "symmetry": "左右对称性",
+        "alignment": "身体对齐",
+        "leg_width": "站距",
     }
     lines = []
     for key, value in detailed_scores.items():
-        label = name_map.get(key, key)
+        label = name_map.get(key, "其他维度")
         try:
             score = round(float(value), 2)
         except Exception:
@@ -3845,7 +4012,7 @@ def _build_rule_based_advice(exercise_type: str, total_score: float, detailed_sc
 
     advice = "\n".join([
         f"- 综合评估：{diagnosis}",
-        f"- 改进建议：{'; '.join(suggestions)}",
+        f"- 改进建议：{''.join(suggestions)}",
         f"- 动作要点：{target_map.get(exercise_type, '保持节奏稳定，注意呼吸配合。')}",
     ])
     return _limit_text(advice, 200)
@@ -3861,7 +4028,7 @@ def _build_ai_prompt(exercise_type: str, result: Dict[str, Any], detailed_scores
 
     return (
         "你是一名专业运动教练。请根据以下信息，用简体中文给出简洁的动作纠正建议。\n"
-        f"运动类型：{exercise_type}\n"
+        f"运动类型：{EXERCISE_LABELS.get(exercise_type, '运动训练')}\n"
         f"总分：{round(float(total_score or 0), 2)}\n"
         f"实时反馈：{base_feedback}\n"
         f"各维度评分：\n{score_items_text}\n"
@@ -3879,28 +4046,31 @@ def _call_external_ai(prompt: str) -> Optional[str]:
     payload = {
         "model": AI_MODEL,
         "messages": [
-            {"role": "system", "content": "你是一名专业动作分析教练，请始终用简体中文回答。"},
+            {"role": "system", "content": "你是运动教练。包括用户用英文提问时，都只用简体中文给出清晰、具体的建议。"},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.3,
+        "max_tokens": 600,
     }
-
-    body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        AI_API_BASE_URL,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {AI_API_KEY}",
-        },
-        method="POST",
-    )
-
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        req = urllib.request.Request(
+            AI_API_BASE_URL,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {AI_API_KEY}"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            return ((((data or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or None)
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+        choice = data["choices"][0]
+        if choice.get("finish_reason") in {"length", "content_filter"}:
+            return None
+        content = choice["message"]["content"]
+        if isinstance(content, list):
+            content = "\n".join(
+                part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str)
+            )
+        return content if isinstance(content, str) else None
+    except (OSError, HTTPExceptionFromClient, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return None
 
 
@@ -3939,7 +4109,7 @@ def generate_ai_feedback(exercise_type: str, result: Dict[str, Any]) -> str:
         total_score = (result.get("summary") or {}).get("avg_score", 0)
 
     prompt = _build_ai_prompt(exercise_type, result, detailed_scores)
-    ai_text = _call_external_ai(prompt)
+    ai_text = coach_zh.chinese_answer(_call_external_ai(prompt))
     if ai_text:
         return _limit_text(ai_text, 200)
 
@@ -3967,7 +4137,7 @@ def _coach_doc_to_prompt_text(doc: Dict[str, Any]) -> str:
         sections.append(f"呼吸方法：{breathing}")
     if progression:
         sections.append(f"进阶建议：{progression}")
-    return "\\n".join(sections)
+    return "\n".join(sections)
 
 
 
@@ -3998,41 +4168,6 @@ def _normalize_chat_history(history: Any, limit: int = 6) -> list[Dict[str, str]
 
 
 
-def _score_coach_doc(question: str, doc: Dict[str, Any]) -> int:
-    normalized_question = str(question or "").strip().lower()
-    if not normalized_question:
-        return 0
-
-    score = 0
-    title = str(doc.get("title") or "").strip().lower()
-    if title and title in normalized_question:
-        score += len(title) + 6
-
-    for keyword in doc.get("keywords") or []:
-        token = str(keyword or "").strip().lower()
-        if token and token in normalized_question:
-            score += max(5, len(token) + 2)
-
-    return score
-
-
-
-def _retrieve_coach_knowledge(question: str, limit: int = 3) -> list[Dict[str, Any]]:
-    ranked = []
-    for index, doc in enumerate(COACH_KNOWLEDGE_BASE):
-        ranked.append((_score_coach_doc(question, doc), -index, doc))
-
-    ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    selected = [item[2] for item in ranked if item[0] > 0][:limit]
-
-    if not selected:
-        selected = [COACH_KNOWLEDGE_BASE[0]]
-
-    general_doc = next((doc for doc in COACH_KNOWLEDGE_BASE if doc.get("id") == "general_training"), None)
-    if general_doc and all(doc.get("id") != general_doc.get("id") for doc in selected) and len(selected) < limit:
-        selected.append(general_doc)
-
-    return selected[:limit]
 
 
 
@@ -4044,7 +4179,7 @@ def _build_coach_suggestions(knowledge_docs: list[Dict[str, Any]]) -> list[str]:
             if question and question not in suggestions:
                 suggestions.append(question)
 
-    for item in COACH_DEFAULT_SUGGESTIONS:
+    for item in coach_zh.COACH_DEFAULT_SUGGESTIONS:
         if item not in suggestions:
             suggestions.append(item)
 
@@ -4160,81 +4295,105 @@ def _build_user_training_context(user_id: int = 0, user_profile: Any = None) -> 
     finally:
         cursor.close()
         connection.close()
-def _build_ai_coach_prompt(question: str, knowledge_docs: list[Dict[str, Any]], history: list[Dict[str, str]], user_context: str) -> str:
+
+
+def _build_ai_coach_prompt(question, knowledge_docs, history, user_context):
     history_text = "\n".join(
-        f"{'用户' if item['role'] == 'user' else '教练'}: {item['content']}"
-        for item in history
-    ) or "暂无历史对话。"
-
-    knowledge_text = "\n\n".join(_coach_doc_to_prompt_text(doc) for doc in knowledge_docs)
-
-    return (
-        "你是一名专业健身教练。请用简体中文回答所有问题。\n"
-        "回答要立足于下面的知识库内容，给实用、安全的建议。\n"
-        "不要做医疗诊断，不要给危险的建议。\n"
-        "如果用户还没有训练记录，建议先打好基础再提升强度。\n"
-        "如果有用户身体数据，可以根据数据个性化调整训练强度、动作提示、恢复建议。\n"
-        "只在与问题直接相关时才引用用户的身体数据，不要机械罗列。\n\n"
-        f"用户信息：\n{user_context}\n\n"
-        f"对话历史：\n{history_text}\n\n"
-        f"知识库：\n{knowledge_text}\n\n"
-        f"当前问题：\n{question}\n\n"
-        "请按以下结构回答：\n"
-        "1. 先直接回答问题。\n"
-        "2. 给出 2-3 条具体的动作要点。\n"
-        "3. 指出 1-2 个常见错误。\n"
-        "4. 如果合适，给出安全的进阶建议。\n"
+        f"{'用户' if item['role'] == 'user' else '教练'}：{item['content']}" for item in history
     )
-def _build_coach_fallback_answer(knowledge_docs: list[Dict[str, Any]], user_context: str) -> str:
-    doc = knowledge_docs[0] if knowledge_docs else COACH_KNOWLEDGE_BASE[0]
-    title = str(doc.get("title") or "训练指导").strip()
-    summary = str(doc.get("summary") or "").strip()
-    steps = [str(item).strip() for item in (doc.get("steps") or [])[:3] if str(item).strip()]
-    mistakes = [str(item).strip() for item in (doc.get("mistakes") or [])[:3] if str(item).strip()]
-    progression = str(doc.get("progression") or "").strip()
-
-    user_tip = ""
-    lowered_context = user_context.lower()
-    if "no workout records" in lowered_context or "beginner" in lowered_context:
-        user_tip = "建议从低强度开始，优先稳定技术动作，再逐步增加难度。"
-    elif "average score" in lowered_context:
-        user_tip = "先保证动作质量稳定，再追求速度和负重。"
-
-    answer_parts = []
-    if summary:
-        answer_parts.append(f"【{title}】{summary}")
-    if steps:
-        answer_parts.append("动作要点：" + "；".join(steps))
-    if mistakes:
-        answer_parts.append("常见错误：" + "；".join(mistakes))
-    if progression:
-        answer_parts.append(f"进阶建议：{progression}")
-    if user_tip:
-        answer_parts.append(user_tip)
-    return "\\n".join(answer_parts)
+    knowledge_text = "\n\n".join(_coach_doc_to_prompt_text(doc) for doc in knowledge_docs)
+    return (
+        "请用简体中文直接回答用户最新的问题，结合之前的对话理解省略的动作名称。"
+        "先给出结论和能执行的建议。问候要简短，问动作时再分步骤。"
+        "不编造个人数据，不做医疗诊断。使用纯文本，不输出思考过程，控制在300字内。\n"
+        f"训练背景：{user_context}\n对话记录：{history_text}\n"
+        f"动作参考：{knowledge_text}\n当前问题：{question}"
+    )
 
 
+def _coach_record_answer(question, history, user_id):
+    """Use the same signed-in user's diary totals as the energy page, never model guesses."""
+    if not user_id or not re.search("今日|今天|昨天|昨日", question):
+        return ""
+    if re.search("应该|应当|建议|计划|想要|打算|怎么|如何|还要|痛|疼|受伤|头晕|胸闷", question):
+        return ""
+    if re.fullmatch(r"那?(今天|昨天|昨日|今日)(呢|的呢)?[?？。]*", question):
+        previous = next((item["content"] for item in reversed(history) if item["role"] == "user"), "")
+    else:
+        previous = ""
+    if not re.search(r"消耗|摄入|热量|卡路里|千卡|吃了|运动了|练了|训练了|记录", previous or question):
+        return ""
+    yesterday = bool(re.search("昨天|昨日", question))
+    label = "昨天" if yesterday else "今天"
+    day = diary_date(None) - timedelta(days=int(yesterday))
+    try:
+        data = read_energy_day(
+            day.isoformat(), user_id, get_db_connection, EXERCISE_LABELS, _normalize_duration_seconds
+        )
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        return "暂时读不到你的记录，请稍后在「热量」页刷新查看。"
+    meals = data["meals"]
+    activities = data["exercises"]
+    lines = [f"按{label}保存的记录汇总："]
+    if meals:
+        lines.append(f"饮食共 {len(meals)} 条，摄入 {data['intake_kcal']} 千卡。")
+    else:
+        lines.append("还没有饮食记录，可以从首页点「记饮食」补充。")
+    if not activities:
+        lines.append("还没有计时训练记录。照片快评不计入消耗。")
+    else:
+        minutes = sum(item["duration_seconds"] for item in activities) / 60
+        moves = "、".join(item["name"] for item in activities)
+        lines.append(f"{moves}共练了约 {minutes:.1f} 分钟。")
+        if data["exercise_kcal"] is None:
+            lines.append("在「热量」页补充体重后，就能估算运动消耗。")
+        else:
+            lines.append(f"运动额外消耗约 {data['exercise_kcal']} 千卡，不含静息代谢。")
+    return "\n".join(lines)
 
-def generate_ai_coach_answer(question: str, history: Any = None, user_id: int = 0, user_profile: Any = None) -> Dict[str, Any]:
-    normalized_question = _limit_text(str(question or "").strip(), 300)
-    if not normalized_question:
-        return {"success": False, "message": "Question cannot be empty."}
 
-    normalized_history = _normalize_chat_history(history)
-    knowledge_docs = _retrieve_coach_knowledge(normalized_question)
-    user_context = _build_user_training_context(user_id, user_profile)
-    prompt = _build_ai_coach_prompt(normalized_question, knowledge_docs, normalized_history, user_context)
-    ai_text = _call_external_ai(prompt)
-    answer = _limit_text(ai_text, 600) if ai_text else _build_coach_fallback_answer(knowledge_docs, user_context)
+def generate_ai_coach_answer(question: str, history: Any = None, user_id: int = 0, user_profile: Any = None,
+                             *, allow_cloud: bool = True) -> Dict[str, Any]:
+    question = _limit_text(question, 300) if isinstance(question, str) else ""
+    if not question:
+        return {"success": False, "message": "请输入想问教练的问题。"}
+
+    history = _normalize_chat_history(history)
+    docs = coach_zh.references(question, history)
+    source = "guide"
+    answer = _coach_record_answer(question, history, user_id)
+    if answer:
+        docs = []
+        source = "records"
+    if not answer and allow_cloud and AI_API_KEY and AI_API_BASE_URL:
+        context = _build_user_training_context(user_id, user_profile)
+        prompt = _build_ai_coach_prompt(question, docs, history, context)
+        answer = coach_zh.chinese_answer(_call_external_ai(prompt))
+        if answer:
+            source = "cloud"
+
+    if not answer:
+        answer = coach_zh.direct_answer(question, docs)
+    if not answer:
+        reference = "\n".join(_coach_doc_to_prompt_text(doc) for doc in docs)
+        answer = coach_zh.chinese_answer(coach_local.complete(question, history, reference))
+        if answer:
+            source = "local_model"
+        else:
+            answer = coach_zh.fallback(question, docs)
 
     return {
         "success": True,
-        "question": normalized_question,
-        "answer": answer,
-        "knowledge_cards": [_coach_doc_to_card(doc) for doc in knowledge_docs],
-        "suggested_questions": _build_coach_suggestions(knowledge_docs),
-        "user_context": user_context,
+        "question": question,
+        "answer": _limit_text(answer, 600),
+        "reply_source": source,
+        "knowledge_cards": [_coach_doc_to_card(doc) for doc in docs],
+        "suggested_questions": _build_coach_suggestions(docs),
     }
+
+
 def ensure_daily_checkin_table() -> bool:
     if not check_db_connection():
         return False
@@ -4750,49 +4909,49 @@ def activate_vip_membership(user_id: int) -> Dict[str, Any]:
     if not connection or not connection.is_connected():
         return {"success": False, "message": "database unavailable"}
 
-    cursor = connection.cursor(dictionary=True)
     try:
-        cursor.execute("SELECT id, role, coin_balance FROM users WHERE id = %s LIMIT 1", (user_id,))
-        user_row = cursor.fetchone()
-        if not user_row:
-            return {"success": False, "message": "用户不存在"}
-
-        role = _normalize_role(user_row.get("role")) or "normal"
-        coin_balance = max(0, int(user_row.get("coin_balance") or 0))
-
-        if role == "admin":
-            return {"success": False, "message": "绠＄悊鍛樿处鍙锋棤闇€寮€閫歏IP"}
-        if role == "coach":
-            return {"success": False, "message": "教练身份无需开通VIP"}
-        if role == "vip":
-            return {"success": True, "message": "已开通VIP", "user": get_user_profile(user_id)}
-        if coin_balance < VIP_OPEN_COST:
-            return {"success": False, "message": f"金币不足，还差{VIP_OPEN_COST - coin_balance}金币", "missing_coins": VIP_OPEN_COST - coin_balance}
-
-        cursor.execute(
-            """
-            UPDATE users
-            SET coin_balance = coin_balance - %s,
-                role = 'vip',
-                vip_opened_at = COALESCE(vip_opened_at, NOW())
-            WHERE id = %s
-            """,
-            (VIP_OPEN_COST, user_id),
-        )
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                """
+                UPDATE users
+                SET coin_balance = coin_balance - %s,
+                    role = 'vip',
+                    vip_opened_at = COALESCE(vip_opened_at, NOW())
+                WHERE id = %s AND role = 'normal' AND coin_balance >= %s
+                """,
+                (VIP_OPEN_COST, user_id, VIP_OPEN_COST),
+            )
+            opened = cursor.rowcount > 0
+            user_row = None
+            if not opened:
+                cursor.execute('SELECT role, coin_balance FROM users WHERE id = %s FOR UPDATE', (user_id,))
+                user_row = cursor.fetchone()
         connection.commit()
+    except Error as exc:
+        print(f"Failed to activate vip membership: {exc}")
+        connection.rollback()
+        return {"success": False, "message": "VIP开通失败"}
+    finally:
+        connection.close()
+
+    if opened:
         return {
             "success": True,
             "message": "VIP开通成功",
             "user": get_user_profile(user_id),
             "vip_open_cost": VIP_OPEN_COST,
         }
-    except Error as exc:
-        print(f"Failed to activate vip membership: {exc}")
-        connection.rollback()
-        return {"success": False, "message": "VIP开通失败"}
-    finally:
-        cursor.close()
-        connection.close()
+    if not user_row:
+        return {"success": False, "message": "用户不存在"}
+    role = _normalize_role(user_row["role"]) or "normal"
+    if role == "admin":
+        return {"success": False, "message": "管理员账号无需开通 VIP"}
+    if role == "coach":
+        return {"success": False, "message": "教练身份无需开通VIP"}
+    if role == "vip":
+        return {"success": True, "message": "已开通VIP", "user": get_user_profile(user_id)}
+    missing_coins = max(0, VIP_OPEN_COST - int(user_row["coin_balance"] or 0))
+    return {"success": False, "message": f"金币不足，还差{missing_coins}金币", "missing_coins": missing_coins}
 
 
 
@@ -4896,26 +5055,33 @@ admin_features = AdminFeatureSet(
     db_pool_getter=lambda: db_pool,
     wechat_ready=_wechat_credentials_ready,
     admin_username=os.getenv("ADMIN_USERNAME", "admin").strip() or "admin",
-    admin_password=os.getenv("ADMIN_PASSWORD", "admin123456"),
+    admin_password=os.getenv("ADMIN_PASSWORD", "").strip(),
     admin_display_name=os.getenv("ADMIN_DISPLAY_NAME", "System Admin").strip() or "System Admin",
     session_ttl_hours=_env_int("ADMIN_SESSION_TTL_HOURS", 12),
 )
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     print("Starting server...")
     initialize_db_pool()
-    ensure_upload_dirs()
-    ensure_user_profile_columns()
-    ensure_coach_feature_tables()
-    ensure_coach_application_tables()
-    ensure_daily_checkin_table()
-    ensure_training_plan_tables()
-    ensure_app_admin_user()
-    admin_features.ensure_tables()
-    yield
-    print("Shutting down server...")
-    close_db_pool()
+    app.state.schema_ready = all((
+        ensure_upload_dirs(),
+        ensure_user_profile_columns(),
+        ensure_coach_feature_tables(),
+        ensure_coach_application_tables(),
+        ensure_daily_checkin_table(),
+        ensure_meal_table(get_db_connection),
+        ensure_training_plan_tables(),
+        ensure_app_session_table(),
+        admin_features.ensure_tables(),
+    ))
+    if app.state.schema_ready:
+        app.state.schema_ready = ensure_app_admin_user()
+    try:
+        yield
+    finally:
+        print("Shutting down server...")
+        close_db_pool()
 
 
 app = FastAPI(title="AI Sports Analysis API", version="1.0.0", lifespan=lifespan)
@@ -4936,6 +5102,7 @@ if TRUSTED_HOSTS and "*" not in TRUSTED_HOSTS:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=TRUSTED_HOSTS)
 
 admin_features.register_routes(app)
+register_energy_routes(app, get_db_connection, require_app_user, EXERCISE_LABELS, _normalize_duration_seconds)
 
 @app.get("/")
 async def root():
@@ -4965,156 +5132,196 @@ async def root():
 
 
 @app.get("/static/uploads/{file_path:path}")
-async def serve_uploaded_file(file_path: str):
+async def serve_uploaded_file(file_path: str, expires: int = 0, signature: str = ''):
     target = (UPLOAD_DIR / file_path).resolve()
     root = UPLOAD_DIR.resolve()
-    if root != target and root not in target.parents:
+    if root not in target.parents:
         return _json_response(status_code=404, content={"success": False, "error": "file not found"})
+    private = target.relative_to(root).parts[0] in {'coach_media', 'coach_applications'}
+    if private:
+        valid = re.fullmatch(r'[a-f0-9]{64}', signature) and expires > datetime.now(timezone.utc).timestamp()
+        if not valid or not hmac.compare_digest(_media_signature(f'{MEDIA_URL_PREFIX}{file_path}', expires), signature):
+            return _json_response(status_code=404, content={"success": False, "error": "file not found"})
     if not target.is_file():
         return _json_response(status_code=404, content={"success": False, "error": "file not found"})
-    return FileResponse(str(target))
+    headers = {'X-Content-Type-Options': 'nosniff'}
+    if private:
+        headers['Cache-Control'] = 'private, no-store'
+    return FileResponse(str(target), headers=headers)
+
+def _analyze_camera_frame(analyzer, exercise_type: str, contents: bytes, rgba_size: Optional[tuple[int, int]] = None, preview: bool = True) -> Dict[str, Any]:
+    pixels = np.frombuffer(contents, np.uint8)
+    if rgba_size:
+        width, height = rgba_size
+        image = cv2.cvtColor(pixels.reshape(height, width, 4), cv2.COLOR_RGBA2BGR)
+    else:
+        image = cv2.imdecode(pixels, cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError('无法解码相机画面')
+    result = analyzer.analyze(image, draw=preview)
+    payload = {
+        'count': result.get('count', 0),
+        'feedback': result.get('feedback', ''),
+        'score': result.get('score', 0),
+        'stage': result.get('stage', ''),
+        'pose_detected': result.get('pose_detected', False),
+        'angles': result.get('angles', {}),
+        'detailed_scores': result.get('detailed_scores', {}),
+    }
+    if preview:
+        _, buffer = cv2.imencode('.jpg', result['img'], [cv2.IMWRITE_JPEG_QUALITY, 80])
+        payload['processed_image'] = base64.b64encode(buffer).decode('ascii')
+    if exercise_type == 'plank':
+        payload['hold_time'] = result.get('hold_time', 0)
+    return payload
+
+
+def _analyze_single_frame(exercise_type: str, contents: bytes) -> Dict[str, Any]:
+    analyzer = create_exercise_analyzer(exercise_type)
+    try:
+        return _analyze_camera_frame(analyzer, exercise_type, contents)
+    finally:
+        analyzer.detector.close()
+
 
 @app.post("/analyze_frame")
-async def analyze_frame(exercise_type: str = "squat", frame: UploadFile = File(...)):
+async def analyze_frame(
+    exercise_type: str = 'squat',
+    frame: UploadFile = File(...),
+    user_id: int = Depends(require_app_user),
+):
+    if exercise_type not in ANALYZER_FACTORIES:
+        raise HTTPException(status_code=400, detail='不支持此训练动作')
+    contents = await frame.read(MAX_IMAGE_BYTES + 1)
+    if not contents or len(contents) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=422, detail='图片为空或超过 5 MB')
     try:
-        if exercise_type not in analyzers:
-            return _json_response(status_code=400, content={"error": f"Unsupported exercise type: {exercise_type}"})
-
-        contents = await frame.read()
-        nparr = np.frombuffer(contents, np.uint8)
-        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        if img is None:
-            return _json_response(status_code=400, content={"error": "Unable to decode image"})
-
-        result = analyzers[exercise_type].analyze(img, draw=True)
-        _, buffer = cv2.imencode(".jpg", result["img"])
-        img_base64 = base64.b64encode(buffer).decode("utf-8")
-
-        payload = {
-            "exercise_type": exercise_type,
-            "count": result.get("count", 0),
-            "feedback": result.get("feedback", ""),
-            "score": result.get("score", 0),
-            "stage": result.get("stage", ""),
-            "processed_image": img_base64,
-            "angles": result.get("angles", {}),
-            "detailed_scores": result.get("detailed_scores", {}),
+        return {
+            'exercise_type': exercise_type,
+            **await run_in_threadpool(_analyze_single_frame, exercise_type, contents),
         }
-        if exercise_type == "plank":
-            payload["hold_time"] = result.get("hold_time", 0)
-
-        return _json_response(content=payload)
-    except Exception as e:
-        return _json_response(status_code=500, content={"error": f"Processing error: {e}"})
+    except (ValueError, cv2.error) as exc:
+        raise HTTPException(status_code=422, detail='无法解码相机画面') from exc
 
 
 @app.websocket("/ws/analyze/{session_id}/{exercise_type}")
 async def websocket_analyze(websocket: WebSocket, session_id: str, exercise_type: str):
-    await websocket.accept()
-
-    session_analyzer = create_exercise_analyzer(exercise_type)
-    if session_analyzer is None:
-        await websocket.send_json({"error": f"Unsupported exercise type: {exercise_type}"})
-        await websocket.close()
+    scheme, _, token = websocket.headers.get('authorization', '').partition(' ')
+    try:
+        session = await run_in_threadpool(_get_app_session, token) if scheme.lower() == 'bearer' else None
+    except HTTPException:
+        await websocket.close(code=1013)
+        return
+    if not session or exercise_type not in ANALYZER_FACTORIES or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', session_id):
+        await websocket.close(code=1008)
         return
 
-    active_sessions[session_id] = {
-        "exercise_type": exercise_type,
-        "analyzer": session_analyzer,
-        "websocket": websocket,
-    }
+    session_key = (session['user_id'], session_id)
+    if session_key in active_sessions:
+        await websocket.close(code=1008)
+        return
+
+    session_analyzer = create_exercise_analyzer(exercise_type)
+    active_session = {'reset_requested': False}
+    active_sessions[session_key] = active_session
+    expires_at = session['expires_at']
+    max_base64_length = ((MAX_IMAGE_BYTES + 2) // 3) * 4
+    loop = asyncio.get_running_loop()
+    next_session_check = loop.time() + 20
 
     try:
+        await websocket.accept()
         while True:
-            data = await websocket.receive_text()
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            timeout = min(45, (expires_at - now).total_seconds())
+            if timeout <= 0:
+                await websocket.close(code=1008)
+                return
+
+            try:
+                data = await asyncio.wait_for(websocket.receive_text(), timeout=timeout)
+            except asyncio.TimeoutError:
+                await websocket.close(code=1000)
+                return
+            if len(data) > max_base64_length + 256:
+                await websocket.close(code=1009)
+                return
             try:
                 message = json.loads(data)
-            except json.JSONDecodeError:
-                await websocket.send_json({"type": "error", "message": "Invalid message format"})
+                if not isinstance(message, dict):
+                    raise ValueError
+            except ValueError:
+                await websocket.send_json({'type': 'error', 'message': '无效的实时请求'})
                 continue
 
-            message_type = message.get("type")
-
-            if message_type == "ping":
-                await websocket.send_json({"type": "pong"})
-                continue
-
-            if message_type == "reset":
-                if hasattr(session_analyzer, "reset"):
+            message_type = message.get('type')
+            if message_type == 'ping' or loop.time() >= next_session_check:
+                if not await run_in_threadpool(_get_app_session, token):
+                    await websocket.close(code=1008)
+                    return
+                next_session_check = loop.time() + 20
+            if message_type == 'ping':
+                await websocket.send_json({'type': 'pong'})
+            elif message_type == 'reset':
+                session_analyzer.reset()
+                await websocket.send_json({'type': 'reset_complete', 'status': 'reset_complete'})
+            elif message_type == 'frame':
+                if active_session['reset_requested']:
                     session_analyzer.reset()
-                await websocket.send_json({"status": "reset_complete"})
-                continue
-
-            if message_type == "frame":
-                frame_data = message.get("data", "")
+                    active_session['reset_requested'] = False
                 try:
-                    img_bytes = base64.b64decode(frame_data)
-                    if len(img_bytes) > MAX_IMAGE_BYTES:
-                        await websocket.send_json({"type": "error", "message": "Frame image exceeds 5MB"})
-                        continue
-
-                    nparr = np.frombuffer(img_bytes, np.uint8)
-                    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-
-                    if img is None:
-                        await websocket.send_json({"type": "error", "message": "Unable to decode image"})
-                        continue
-
-                    result = session_analyzer.analyze(img, draw=True)
-                    _, buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 80])
-                    img_base64 = base64.b64encode(buffer).decode("utf-8")
-
-                    response = {
-                        "type": "analysis_result",
-                        "count": result.get("count", 0),
-                        "feedback": result.get("feedback", ""),
-                        "score": result.get("score", 0),
-                        "stage": result.get("stage", ""),
-                        "processed_image": img_base64,
-                        "angles": result.get("angles", {}),
-                        "detailed_scores": result.get("detailed_scores", {}),
-                    }
-                    if exercise_type == "plank":
-                        response["hold_time"] = result.get("hold_time", 0)
-
-                    await websocket.send_json(response)
-                except Exception as e:
-                    await websocket.send_json({"type": "error", "message": f"Processing error: {e}"})
-
-            await asyncio.sleep(0.01)
+                    frame_data = message.get('data', '')
+                    if not isinstance(frame_data, str) or len(frame_data) > max_base64_length:
+                        raise ValueError
+                    contents = base64.b64decode(frame_data, validate=True)
+                    if not contents or len(contents) > MAX_IMAGE_BYTES:
+                        raise ValueError
+                    rgba_size = None
+                    if message.get('encoding') == 'rgba':
+                        width, height = message.get('width'), message.get('height')
+                        if type(width) is not int or type(height) is not int or not (
+                            1 <= width <= 1920 and 1 <= height <= 1920 and len(contents) == width * height * 4
+                        ):
+                            raise ValueError
+                        rgba_size = (width, height)
+                    result = await run_in_threadpool(
+                        _analyze_camera_frame, session_analyzer, exercise_type, contents, rgba_size, message.get('preview') is not False,
+                    )
+                    await websocket.send_json({'type': 'analysis_result', **result})
+                except (ValueError, cv2.error):
+                    await websocket.send_json({'type': 'error', 'message': '无法分析相机画面'})
     except WebSocketDisconnect:
-        active_sessions.pop(session_id, None)
-    except Exception as e:
-        await websocket.send_json({"type": "error", "message": f"Connection error: {e}"})
-        await websocket.close()
+        pass
+    except HTTPException:
+        await websocket.close(code=1013)
     finally:
-        active_sessions.pop(session_id, None)
+        active_sessions.pop(session_key, None)
+        session_analyzer.detector.close()
 
 
 @app.post("/reset_session/{session_id}")
-async def reset_session(session_id: str, exercise_type: str = "squat"):
-    session = active_sessions.get(session_id)
-    if session and hasattr(session.get("analyzer"), "reset"):
-        session["analyzer"].reset()
-        return {"status": "success", "message": "Session reset"}
-
-    if exercise_type in analyzers and hasattr(analyzers[exercise_type], "reset"):
-        analyzers[exercise_type].reset()
-        return {"status": "success", "message": "Session reset"}
-    return {"status": "error", "message": "Unable to reset"}
+async def reset_session(session_id: str, user_id: int = Depends(require_app_user)):
+    session = active_sessions.get((user_id, session_id))
+    if not session:
+        raise HTTPException(status_code=404, detail='实时训练会话不存在')
+    session['reset_requested'] = True
+    return {'status': 'success', 'message': 'Session reset'}
 
 
 @app.get("/health")
-async def health_check():
-    db_status = "connected" if check_db_connection() else "disconnected"
-    return {
-        "status": "healthy",
+def health_check(request: Request):
+    db_connected = check_db_connection()
+    schema_ready = getattr(request.app.state, 'schema_ready', False)
+    ready = db_connected and schema_ready
+    return _json_response(status_code=200 if ready else 503, content={
+        "status": "healthy" if ready else "unavailable",
+        "schema_ready": schema_ready,
         "active_sessions": len(active_sessions),
-        "supported_exercises": list(analyzers.keys()),
-        "database_status": db_status,
+        "supported_exercises": list(ANALYZER_FACTORIES),
+        "database_status": "connected" if db_connected else "disconnected",
         "database_pool": "active" if db_pool else "inactive",
         "wechat_login_ready": _wechat_credentials_ready(),
-    }
+    })
 
 
 @app.get("/database/check")
@@ -5129,7 +5336,7 @@ async def check_database():
 
 
 @app.post("/debug_upload")
-async def debug_upload(request: Request):
+async def debug_upload(request: Request, user_id: int = Depends(require_app_admin)):
     try:
         body = await request.body()
         form = await request.form()
@@ -5149,36 +5356,34 @@ async def debug_upload(request: Request):
         return {"status": "error", "message": str(e)}
 
 
-@app.post("/ai/coach/chat")
-async def ai_coach_chat_endpoint(request: Request):
-    payload = _read_json_payload(await request.json())
+def _run_ai_coach_chat(user_id: int, payload: Dict[str, Any]):
     question = payload.get("question") or payload.get("query") or ""
-    history = payload.get("history") or []
-    user_profile = payload.get("user_profile") or payload.get("user") or {}
+    if not isinstance(question, str) or not question.strip():
+        raise HTTPException(status_code=400, detail="请输入想问教练的问题。")
+    cloud = bool(AI_API_BASE_URL and AI_API_KEY)
+    quota, reserved = _update_ai_quota(user_id, reserve=True if cloud else None)
+    if not quota["success"]:
+        raise HTTPException(status_code=503, detail="暂时无法读取教练资料，请重试。")
 
+    # Keep the existing cloud limit. Local answers do not use cloud credits.
+    result = {}
     try:
-        user_id = int(payload.get("user_id") or 0)
-    except (TypeError, ValueError):
-        user_id = 0
-
-    quota = get_ai_quota(user_id)
-    if not quota.get("success") or not quota.get("allowed"):
-        return _json_response(
-            status_code=403,
-            content={
-                "success": False,
-                "message": quota.get("message") or "请先登录后使用 AI 教练",
-                "quota": quota,
-            },
+        result = generate_ai_coach_answer(
+            question, payload.get("history"), user_id, payload.get("user_profile") or payload.get("user"),
+            allow_cloud=cloud and (reserved or quota["unlimited"]),
         )
-
-    result = generate_ai_coach_answer(question, history, user_id, user_profile)
-    if result.get("success"):
-        result["quota"] = consume_ai_quota(user_id)
-    else:
+    finally:
+        if reserved and result.get("reply_source") != "cloud":
+            quota, _ = _update_ai_quota(user_id, reserve=False)
+    if quota["success"]:
         result["quota"] = quota
-    status_code = 200 if result.get("success") else 400
-    return _json_response(status_code=status_code, content=result)
+    return _json_response(status_code=200 if result.get("success") else 400, content=result)
+
+
+@app.post("/ai/coach/chat")
+async def ai_coach_chat_endpoint(request: Request, user_id: int = Depends(require_app_user)):
+    payload = _read_json_payload(await request.json())
+    return await run_in_threadpool(_run_ai_coach_chat, user_id, payload)
 
 @app.get("/exercise_info")
 async def get_exercise_info():
@@ -5192,60 +5397,87 @@ async def get_exercise_images_endpoint(exercise_type: str):
 
 
 @app.get("/user/profile")
-async def get_user_profile_endpoint(user_id: int = Query(...)):
+async def get_user_profile_endpoint(user_id: int = Depends(require_app_user)):
     profile = get_user_profile(user_id)
+    if not profile:
+        raise HTTPException(status_code=503, detail='暂时无法读取个人资料')
     return {"success": True, "user": profile}
+
+
+async def _app_auth_response(result: Dict[str, Any]):
+    if not result.get('success'):
+        if result.get('code') == 'WECHAT_NOT_CONFIGURED':
+            return _json_response(status_code=503, content=result)
+        if result.get('code') == 'WECHAT_ACCOUNT_NOT_REGISTERED':
+            # 微信已验证，下一步是填写注册资料。此时不能签发登录会话。
+            return _json_response(content={**result, 'registration_required': True})
+        if result.get('message') == 'database unavailable':
+            raise HTTPException(status_code=503, detail='登录服务暂不可用，请稍后重试')
+        return _json_response(status_code=400, content=result)
+    user_id = (result.get('user') or {}).get('id')
+    if not user_id:
+        raise HTTPException(status_code=503, detail='暂时无法读取个人资料，请重新登录')
+    session = await run_in_threadpool(_create_app_session, user_id)
+    return _json_response(content={**result, **session})
 
 
 @app.post("/auth/wechat_quick_login")
 async def wechat_quick_login_endpoint(request: Request):
     payload = _read_json_payload(await request.json())
-    result = login_or_register_wechat(payload)
-    status_code = 200 if result.get("success") else 400
-    return _json_response(status_code=status_code, content=result)
+    return await _app_auth_response(await run_in_threadpool(login_or_register_wechat, payload))
 
 
 @app.post("/auth/wechat_login")
 async def wechat_login_endpoint(request: Request):
     payload = _read_json_payload(await request.json())
-    result = login_wechat_user(payload)
-    status_code = 200 if result.get("success") else 400
-    return _json_response(status_code=status_code, content=result)
+    return await _app_auth_response(await run_in_threadpool(login_wechat_user, payload))
 
 
 @app.post("/auth/account_register")
 async def account_register_endpoint(request: Request):
     payload = _read_json_payload(await request.json())
-    result = register_account_user(payload)
-    status_code = 200 if result.get("success") else 400
-    return _json_response(status_code=status_code, content=result)
+    return await _app_auth_response(await run_in_threadpool(register_account_user, payload))
 
 
 @app.post("/auth/account_login")
 async def account_login_endpoint(request: Request):
     payload = _read_json_payload(await request.json())
-    result = login_account_user(payload)
-    status_code = 200 if result.get("success") else 400
-    return _json_response(status_code=status_code, content=result)
+    return await _app_auth_response(await run_in_threadpool(login_account_user, payload))
+
+
+@app.post('/auth/logout')
+def app_logout(credentials: Optional[HTTPAuthorizationCredentials] = Depends(app_bearer)):
+    if not credentials:
+        return {'success': True}
+    connection = get_db_connection()
+    if not connection:
+        raise HTTPException(status_code=503, detail='暂时无法退出登录，请重试')
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('DELETE FROM app_sessions WHERE token_hash = %s', (_app_session_digest(credentials.credentials),))
+        connection.commit()
+    finally:
+        connection.close()
+    return {'success': True}
 
 
 @app.post("/user/profile/update")
-async def update_user_profile_endpoint(user_id: int = Query(...), request: Request = None):
-    payload = _read_json_payload(await request.json()) if request else {}
+async def update_user_profile_endpoint(request: Request, user_id: int = Depends(require_app_user)):
+    payload = _read_json_payload(await request.json())
     result = update_user_profile(user_id, payload)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/user/avatar")
-async def update_user_avatar_endpoint(user_id: int, avatar_url: str):
+async def update_user_avatar_endpoint(avatar_url: str, user_id: int = Depends(require_app_user)):
     ok = update_user_avatar(user_id, avatar_url)
     return _json_response(content={"success": ok, "message": "updated" if ok else "failed"})
 
 
 @app.post("/user/avatar/upload")
 async def upload_user_avatar_endpoint(
-    user_id: int = Query(...),
+    user_id: int = Depends(require_app_user),
     avatar: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
 ):
@@ -5258,7 +5490,7 @@ async def upload_user_avatar_endpoint(
         if not any(filename.endswith(ext) for ext in ALLOWED_IMAGE_EXTENSIONS):
             return _json_response(status_code=422, content={"success": False, "error": "Only jpg/jpeg/png are supported"})
 
-        contents = await upload.read()
+        contents = await upload.read(MAX_IMAGE_BYTES + 1)
         file_size = len(contents)
         if file_size == 0:
             return _json_response(status_code=422, content={"success": False, "error": "Empty file"})
@@ -5274,40 +5506,35 @@ async def upload_user_avatar_endpoint(
 
 @app.post("/save_exercise_record")
 async def save_exercise_record_endpoint(
-    user_id: int,
     exercise_type: str,
-    score: float,
-    count: int,
-    duration: Optional[int] = None,
-    video_path: Optional[str] = None,
-    image_path: Optional[str] = None,
-    feedback: Optional[str] = None,
+    score: float = Query(..., ge=0, le=100),
+    count: int = Query(..., ge=0),
+    duration: Optional[int] = Query(None, ge=0),
+    feedback: Optional[str] = Query(None, max_length=1000),
+    client_record_key: Optional[str] = Query(None, pattern=r'^[A-Za-z0-9_-]{1,100}$'),
+    user_id: int = Depends(require_app_user),
 ):
-    ok = save_exercise_record(user_id, exercise_type, score, count, duration, video_path, image_path, feedback)
-    return _json_response(content={"success": ok, "message": "saved" if ok else "failed"})
+    if exercise_type not in EXERCISE_INFO:
+        raise HTTPException(status_code=400, detail='不支持此训练动作')
+    ok = save_exercise_record(user_id, exercise_type, score, count, duration, feedback=feedback, client_record_key=client_record_key)
+    return _json_response(status_code=200 if ok else 503, content={"success": ok, "message": "训练记录已保存" if ok else "保存训练记录失败"})
 
 
 @app.get("/exercise_records/summary")
 async def get_user_history_summary_endpoint(
-    user_id: int = Query(...),
+    user_id: int = Depends(require_app_user),
     range_type: str = Query("today"),
 ):
     return {"success": True, **get_user_history_summary(user_id, range_type)}
 
 
 @app.get("/checkins/today")
-async def get_today_checkin_endpoint(user_id: int = Query(...)):
+async def get_today_checkin_endpoint(user_id: int = Depends(require_app_user)):
     return {"success": True, **get_today_checkin_status(user_id)}
 
 
 @app.post("/checkins/today")
-async def submit_today_checkin_endpoint(request: Request):
-    payload = _read_json_payload(await request.json())
-    try:
-        user_id = int(payload.get("user_id") or 0)
-    except (TypeError, ValueError):
-        user_id = 0
-
+async def submit_today_checkin_endpoint(user_id: int = Depends(require_app_user)):
     result = submit_today_checkin(user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
@@ -5315,7 +5542,7 @@ async def submit_today_checkin_endpoint(request: Request):
 
 @app.get("/checkins/calendar")
 async def get_checkin_calendar_endpoint(
-    user_id: int = Query(...),
+    user_id: int = Depends(require_app_user),
     year: Optional[int] = Query(None),
     month: Optional[int] = Query(None),
 ):
@@ -5323,32 +5550,26 @@ async def get_checkin_calendar_endpoint(
 
 
 @app.get("/training-plans/home")
-async def get_training_plan_home_endpoint(user_id: int = Query(...)):
+async def get_training_plan_home_endpoint(user_id: int = Depends(require_app_user)):
     result = get_training_plan_home(user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/training-plans/templates")
-async def create_training_plan_template_endpoint(request: Request):
+async def create_training_plan_template_endpoint(request: Request, user_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
-    try:
-        user_id = int(payload.get("user_id") or 0)
-    except (TypeError, ValueError):
-        user_id = 0
     result = create_training_plan_template(user_id, payload)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/training-plans/templates/favorite")
-async def toggle_training_plan_favorite_endpoint(request: Request):
+async def toggle_training_plan_favorite_endpoint(request: Request, user_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
     try:
-        user_id = int(payload.get("user_id") or 0)
         template_id = int(payload.get("template_id") or 0)
     except (TypeError, ValueError):
-        user_id = 0
         template_id = 0
     result = toggle_training_plan_favorite(user_id, template_id)
     status_code = 200 if result.get("success") else 400
@@ -5356,25 +5577,19 @@ async def toggle_training_plan_favorite_endpoint(request: Request):
 
 
 @app.post("/training-plans")
-async def create_training_plan_endpoint(request: Request):
+async def create_training_plan_endpoint(request: Request, user_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
-    try:
-        user_id = int(payload.get("user_id") or 0)
-    except (TypeError, ValueError):
-        user_id = 0
     result = create_training_plan(user_id, payload)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/training-plans/coach-share")
-async def share_coach_training_plan_endpoint(request: Request):
+async def share_coach_training_plan_endpoint(request: Request, coach_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
     try:
-        coach_id = int(payload.get("coach_id") or 0)
         student_id = int(payload.get("student_id") or 0)
     except (TypeError, ValueError):
-        coach_id = 0
         student_id = 0
     result = share_coach_training_plan(coach_id, student_id, payload)
     status_code = 200 if result.get("success") else 400
@@ -5382,32 +5597,25 @@ async def share_coach_training_plan_endpoint(request: Request):
 
 
 @app.post("/training-plans/complete")
-async def complete_training_plan_endpoint(request: Request):
+async def complete_training_plan_endpoint(request: Request, user_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
     try:
-        user_id = int(payload.get("user_id") or 0)
         plan_id = int(payload.get("plan_id") or 0)
     except (TypeError, ValueError):
-        user_id = 0
         plan_id = 0
     result = complete_training_plan(user_id, plan_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 @app.get("/vip/overview")
-async def get_vip_overview_endpoint(user_id: int = Query(...)):
+async def get_vip_overview_endpoint(user_id: int = Depends(require_app_user)):
     result = get_vip_overview(user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/vip/activate")
-async def activate_vip_membership_endpoint(request: Request):
-    payload = _read_json_payload(await request.json())
-    try:
-        user_id = int(payload.get("user_id") or 0)
-    except (TypeError, ValueError):
-        user_id = 0
+async def activate_vip_membership_endpoint(user_id: int = Depends(require_app_user)):
 
     result = activate_vip_membership(user_id)
     status_code = 200 if result.get("success") else 400
@@ -5415,27 +5623,25 @@ async def activate_vip_membership_endpoint(request: Request):
 
 
 @app.get("/coach/cards")
-async def get_coach_cards_endpoint(user_id: int = Query(...)):
+async def get_coach_cards_endpoint(user_id: int = Depends(require_app_user)):
     result = get_coach_cards(user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.get("/coach/binding/status")
-async def get_coach_binding_status_endpoint(user_id: int = Query(...)):
+async def get_coach_binding_status_endpoint(user_id: int = Depends(require_app_user)):
     result = get_binding_status(user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/coach/binding/request")
-async def request_coach_binding_endpoint(request: Request):
+async def request_coach_binding_endpoint(request: Request, student_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
     try:
-        student_id = int(payload.get("student_id") or payload.get("user_id") or 0)
         coach_id = int(payload.get("coach_id") or 0)
     except (TypeError, ValueError):
-        student_id = 0
         coach_id = 0
     note = str(payload.get("note") or '').strip()
     result = request_bind_coach(student_id, coach_id, note)
@@ -5444,20 +5650,18 @@ async def request_coach_binding_endpoint(request: Request):
 
 
 @app.get("/coach/students/dashboard")
-async def get_coach_dashboard_endpoint(coach_id: int = Query(...)):
+async def get_coach_dashboard_endpoint(coach_id: int = Depends(require_app_user)):
     result = get_coach_dashboard(coach_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/coach/binding/respond")
-async def respond_coach_binding_endpoint(request: Request):
+async def respond_coach_binding_endpoint(request: Request, coach_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
     try:
-        coach_id = int(payload.get("coach_id") or payload.get("user_id") or 0)
         request_id = int(payload.get("request_id") or 0)
     except (TypeError, ValueError):
-        coach_id = 0
         request_id = 0
     action = str(payload.get("action") or '').strip()
     result = respond_bind_request(coach_id, request_id, action)
@@ -5466,20 +5670,18 @@ async def respond_coach_binding_endpoint(request: Request):
 
 
 @app.get("/coach/chat/messages")
-async def get_coach_chat_messages_endpoint(user_id: int = Query(...), target_user_id: int = Query(...)):
+async def get_coach_chat_messages_endpoint(target_user_id: int = Query(...), user_id: int = Depends(require_app_user)):
     result = get_chat_room(user_id, target_user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/coach/chat/messages")
-async def send_coach_chat_message_endpoint(request: Request):
+async def send_coach_chat_message_endpoint(request: Request, sender_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
     try:
-        sender_id = int(payload.get("sender_id") or payload.get("user_id") or 0)
         receiver_id = int(payload.get("receiver_id") or payload.get("target_user_id") or 0)
     except (TypeError, ValueError):
-        sender_id = 0
         receiver_id = 0
     result = send_chat_message(
         sender_id,
@@ -5495,47 +5697,41 @@ async def send_coach_chat_message_endpoint(request: Request):
 
 @app.post("/coach/chat/media/upload")
 async def upload_coach_chat_media_endpoint(
-    user_id: int = Query(...),
+    user_id: int = Depends(require_app_user),
     image: Optional[UploadFile] = File(None),
     video: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
 ):
     upload = image or video or file
     if not upload or not upload.filename:
-        return _json_response(status_code=422, content={"success": False, "message": "鏈€夋嫨鏂囦欢"})
-    contents = await upload.read()
+        return _json_response(status_code=422, content={"success": False, "message": "请选择要上传的文件"})
+    contents = await upload.read(MAX_VIDEO_BYTES + 1)
     result = save_chat_media(user_id, upload, contents)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/coach/live/request")
-async def request_live_guidance_endpoint(request: Request):
+async def request_live_guidance_endpoint(request: Request, student_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
     try:
-        student_id = int(payload.get("student_id") or payload.get("user_id") or 0)
         coach_id = int(payload.get("coach_id") or payload.get("target_user_id") or 0)
     except (TypeError, ValueError):
-        student_id = 0
         coach_id = 0
     result = create_live_guidance_request(student_id, coach_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 @app.get("/coach/applications/status")
-async def get_coach_application_status_endpoint(user_id: int = Query(...)):
+async def get_coach_application_status_endpoint(user_id: int = Depends(require_app_user)):
     result = get_coach_application_status(user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/coach/applications/submit")
-async def submit_coach_application_endpoint(request: Request):
+async def submit_coach_application_endpoint(request: Request, user_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
-    try:
-        user_id = int(payload.get("user_id") or 0)
-    except (TypeError, ValueError):
-        user_id = 0
     result = submit_coach_application(user_id, payload)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
@@ -5543,33 +5739,29 @@ async def submit_coach_application_endpoint(request: Request):
 
 @app.post("/coach/applications/media/upload")
 async def upload_coach_application_media_endpoint(
-    user_id: int = Query(...),
+    user_id: int = Depends(require_app_user),
     image: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
 ):
     upload = _pick_upload(image, file)
     if not upload or not upload.filename:
-        return _json_response(status_code=422, content={"success": False, "message": "鏈€夋嫨鏂囦欢"})
-    contents = await upload.read()
+        return _json_response(status_code=422, content={"success": False, "message": "请选择要上传的文件"})
+    contents = await upload.read(MAX_IMAGE_BYTES + 1)
     result = save_coach_application_media(user_id, upload, contents)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.get("/coach/detail")
-async def get_coach_detail_endpoint(coach_id: int = Query(...), viewer_id: int = Query(0)):
+async def get_coach_detail_endpoint(coach_id: int = Query(...), viewer_id: int = Depends(require_app_user)):
     result = get_coach_detail(coach_id, viewer_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/app/usage/track")
-async def track_app_usage_endpoint(request: Request):
+async def track_app_usage_endpoint(request: Request, user_id: int = Depends(require_app_user)):
     payload = _read_json_payload(await request.json())
-    try:
-        user_id = int(payload.get("user_id") or 0)
-    except (TypeError, ValueError):
-        user_id = 0
     result = track_app_usage_event(
         user_id=user_id,
         event_type=str(payload.get("event_type") or 'page_view'),
@@ -5582,33 +5774,31 @@ async def track_app_usage_endpoint(request: Request):
 
 
 @app.get("/admin/app/overview")
-async def get_admin_overview_endpoint(user_id: int = Query(...), days: int = Query(14), months: int = Query(6)):
+async def get_admin_overview_endpoint(user_id: int = Depends(require_app_admin), days: int = Query(14), months: int = Query(6)):
     result = get_admin_overview(user_id, days, months)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.get("/admin/app/users/detail")
-async def get_admin_user_detail_endpoint(user_id: int = Query(...), target_user_id: int = Query(...)):
+async def get_admin_user_detail_endpoint(target_user_id: int = Query(...), user_id: int = Depends(require_app_admin)):
     result = get_admin_user_detail(user_id, target_user_id)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 @app.get("/admin/app/users")
-async def list_admin_users_endpoint(user_id: int = Query(...), keyword: str = Query(''), role: str = Query('')):
+async def list_admin_users_endpoint(user_id: int = Depends(require_app_admin), keyword: str = Query(''), role: str = Query('')):
     result = list_admin_users(user_id, keyword, role)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/admin/app/users/role")
-async def update_admin_user_role_endpoint(request: Request):
+async def update_admin_user_role_endpoint(request: Request, admin_user_id: int = Depends(require_app_admin)):
     payload = _read_json_payload(await request.json())
     try:
-        admin_user_id = int(payload.get("admin_user_id") or payload.get("user_id") or 0)
         target_user_id = int(payload.get("target_user_id") or 0)
     except (TypeError, ValueError):
-        admin_user_id = 0
         target_user_id = 0
     result = update_admin_user_role(admin_user_id, target_user_id, str(payload.get("role") or ''))
     status_code = 200 if result.get("success") else 400
@@ -5616,20 +5806,18 @@ async def update_admin_user_role_endpoint(request: Request):
 
 
 @app.get("/admin/app/coach-applications")
-async def list_admin_coach_applications_endpoint(user_id: int = Query(...), status: str = Query('')):
+async def list_admin_coach_applications_endpoint(user_id: int = Depends(require_app_admin), status: str = Query('')):
     result = list_admin_coach_applications(user_id, status)
     status_code = 200 if result.get("success") else 400
     return _json_response(status_code=status_code, content=result)
 
 
 @app.post("/admin/app/coach-applications/review")
-async def review_admin_coach_application_endpoint(request: Request):
+async def review_admin_coach_application_endpoint(request: Request, admin_user_id: int = Depends(require_app_admin)):
     payload = _read_json_payload(await request.json())
     try:
-        admin_user_id = int(payload.get("admin_user_id") or payload.get("user_id") or 0)
         application_id = int(payload.get("application_id") or 0)
     except (TypeError, ValueError):
-        admin_user_id = 0
         application_id = 0
     result = review_admin_coach_application(
         admin_user_id,
@@ -5643,7 +5831,8 @@ async def review_admin_coach_application_endpoint(request: Request):
 @app.post("/analyze_image")
 async def analyze_image_file(
     exercise_type: str = Query("squat"),
-    user_id: int = Query(1),
+    user_id: int = Depends(require_app_user),
+    client_record_key: Optional[str] = Query(None, pattern=r'^[A-Za-z0-9_-]{1,100}$'),
     image: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
 ):
@@ -5656,7 +5845,7 @@ async def analyze_image_file(
         if not any(filename.endswith(ext) for ext in ALLOWED_IMAGE_EXTENSIONS):
             return _json_response(status_code=422, content={"error": "Only jpg/jpeg/png are supported", "success": False})
 
-        contents = await upload.read()
+        contents = await upload.read(MAX_IMAGE_BYTES + 1)
         file_size = len(contents)
         if file_size == 0:
             return _json_response(status_code=422, content={"error": "Empty file", "success": False})
@@ -5667,30 +5856,32 @@ async def analyze_image_file(
         if content_type and content_type not in ALLOWED_IMAGE_MIME_TYPES:
             return _json_response(status_code=422, content={"error": "Unsupported image MIME type", "success": False})
 
-        result = file_analyzer.analyze_image(contents, exercise_type)
+        result = await run_in_threadpool(file_analyzer.analyze_image, contents, exercise_type)
         if not result.get("success"):
             return _json_response(status_code=400, content=result)
 
-        result["ai_feedback"] = generate_ai_feedback(exercise_type, result)
+        result["ai_feedback"] = await run_in_threadpool(generate_ai_feedback, exercise_type, result)
 
-        save_exercise_record(
+        result['record_saved'] = save_exercise_record(
             user_id=user_id,
             exercise_type=exercise_type,
             score=result.get("score", 0),
             count=result.get("count", 0),
             duration=0,
-            image_path=f"uploads/{upload.filename}" if upload.filename else None,
             feedback=result.get("feedback", ""),
+            client_record_key=client_record_key,
         )
         return _json_response(content=result)
     except Exception as e:
-        return _json_response(status_code=500, content={"error": f"Processing error: {e}", "success": False})
+        print(f'Image analysis failed: {e}')
+        return _json_response(status_code=500, content={"error": "图片分析失败，请稍后重试", "success": False})
 
 
 @app.post("/analyze_video")
 async def analyze_video_file(
     exercise_type: str = Query("squat"),
-    user_id: int = Query(1),
+    user_id: int = Depends(require_app_user),
+    client_record_key: Optional[str] = Query(None, pattern=r'^[A-Za-z0-9_-]{1,100}$'),
     video: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
 ):
@@ -5703,7 +5894,7 @@ async def analyze_video_file(
         if not any(filename.endswith(ext) for ext in ALLOWED_VIDEO_EXTENSIONS):
             return _json_response(status_code=422, content={"error": "Only mp4/mov/avi/mkv are supported", "success": False})
 
-        contents = await upload.read()
+        contents = await upload.read(MAX_VIDEO_BYTES + 1)
         file_size = len(contents)
         if file_size == 0:
             return _json_response(status_code=422, content={"error": "Empty file", "success": False})
@@ -5714,7 +5905,8 @@ async def analyze_video_file(
         if content_type and content_type not in ALLOWED_VIDEO_MIME_TYPES:
             return _json_response(status_code=422, content={"error": "Unsupported video MIME type", "success": False})
 
-        result = file_analyzer.analyze_video(
+        result = await run_in_threadpool(
+            file_analyzer.analyze_video,
             contents,
             exercise_type,
             max_duration_seconds=MAX_VIDEO_DURATION_SECONDS,
@@ -5722,26 +5914,55 @@ async def analyze_video_file(
         if not result.get("success"):
             return _json_response(status_code=400, content=result)
 
-        result["ai_feedback"] = generate_ai_feedback(exercise_type, result)
+        result["ai_feedback"] = await run_in_threadpool(generate_ai_feedback, exercise_type, result)
 
         summary = result.get("summary", {})
-        save_exercise_record(
+        result['record_saved'] = save_exercise_record(
             user_id=user_id,
             exercise_type=exercise_type,
             score=summary.get("avg_score", 0),
             count=summary.get("final_count", 0),
             duration=max(0, int(round(summary.get("duration_seconds", 0) or 0))),
-            video_path=f"uploads/{upload.filename}" if upload.filename else None,
             feedback=summary.get("most_common_feedback", ""),
+            client_record_key=client_record_key,
         )
         return _json_response(content=result)
     except Exception as e:
-        return _json_response(status_code=500, content={"error": f"Processing error: {e}", "success": False})
+        print(f'Video analysis failed: {e}')
+        return _json_response(status_code=500, content={"error": "视频分析失败，请稍后重试", "success": False})
+
+
+def _local_server_running() -> bool:
+    """Only reuse a healthy local VersionSport backend on repeated launches."""
+    if os.name != "nt" or APP_HOST != "127.0.0.1":
+        return False
+    client = HTTPConnection(APP_HOST, APP_PORT, timeout=2)
+    try:
+        client.request("GET", "/health")
+        response = client.getresponse()
+        if response.status != 200:
+            return False
+        state = json.loads(response.read(8192))
+        return (
+            isinstance(state, dict)
+            and state.get("status") == "healthy"
+            and state.get("schema_ready") is True
+            and state.get("database_status") == "connected"
+            and state.get("supported_exercises") == list(ANALYZER_FACTORIES)
+        )
+    except (OSError, HTTPExceptionFromClient, ValueError):
+        return False
+    finally:
+        client.close()
 
 
 if __name__ == "__main__":
     import uvicorn
 
+    ensure_portable_database()
+    if _local_server_running():
+        print(f"VersionSport 已在运行，地址为 http://{APP_HOST}:{APP_PORT}/health 。如需加载新代码，请先停止原服务。")
+        sys.exit(0)
     uvicorn.run(
         app,
         host=APP_HOST,

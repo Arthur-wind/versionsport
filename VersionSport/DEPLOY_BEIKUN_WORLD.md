@@ -23,9 +23,10 @@ Edit `.env` and set at least:
 - `DB_USER`
 - `DB_PASSWORD`
 - `DB_NAME`
-- `WECHAT_APP_SECRET`
-- `AI_API_KEY`
-- `ADMIN_PASSWORD`
+- `WECHAT_APP_ID` and `WECHAT_APP_SECRET` to enable WeChat login
+- `AI_API_KEY` to enable external AI answers
+- `ADMIN_PASSWORD` to provision an administrator
+- `MEDIA_SIGNING_KEY` to keep private attachment links valid across API restarts and workers
 
 Recommended production values:
 
@@ -46,7 +47,7 @@ bash deploy/bootstrap_ubuntu.sh
 If you prefer to do it manually, the key files are:
 
 - `deploy/versionsport.service`
-- `deploy/nginx.yzfyz.beikun.world.conf`
+- `deploy/nginx.beikun.world.conf`
 
 ## 4. Issue the TLS certificate
 
@@ -76,12 +77,9 @@ Important:
 
 ## 6. Mini Program code status
 
-`VersionSportMiniProgram/utils/config.js` is already configured for production:
+Set `RELEASE_API_BASE` in `VersionSportMiniProgram/utils/config.js` to your HTTPS host. The socket address is derived from it. For local LAN debugging in a development build, set `LOCAL_DEV_HOST` to your computer's address and port.
 
-- API base: `https://yzfyz.beikun.world`
-- WebSocket base: `wss://yzfyz.beikun.world`
-
-For local LAN debugging later, switch `FORCE_LOCAL_DEV` to `true`.
+The committed Nginx configuration assumes that a certificate for its host already exists on disk. For a new host, configure the HTTP virtual host and obtain the certificate before enabling the TLS virtual host.
 
 ## 7. Operational checks
 
@@ -104,4 +102,3 @@ curl https://yzfyz.beikun.world/health
 
 - Open `https://yzfyz.beikun.world/admin` in a browser.
 - Sign in with the dedicated admin account from `.env` (`ADMIN_USERNAME` / `ADMIN_PASSWORD`).
-- Change the default password before exposing the service publicly.

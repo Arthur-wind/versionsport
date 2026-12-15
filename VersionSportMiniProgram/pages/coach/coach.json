@@ -1,4 +1,7 @@
 {
-  "navigationBarTitleText": "AI \u6559\u7ec3",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "AI 运动教练",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#F7F7F2",
+  "disableScroll": true
 }

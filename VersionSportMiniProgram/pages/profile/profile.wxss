@@ -1,36 +1,27 @@
-.container { min-height: 100vh; background: #f5f5f5; padding: 24rpx 0 148rpx; box-sizing: border-box; }
-.header { background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%); margin: 0 24rpx; padding: 60rpx 40rpx 92rpx; border-radius: 32rpx; box-shadow: 0 20rpx 40rpx rgba(232, 89, 12, 0.18); overflow: hidden; }
-.user-info { display: flex; align-items: center; }
-.avatar { width: 120rpx; height: 120rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.2); overflow: hidden; margin-right: 30rpx; }
-.avatar-img { width: 100%; height: 100%; }
-.user-details { flex: 1; }
-.username { font-size: 36rpx; font-weight: bold; color: white; }
-.identity-row { margin-top: 10rpx; display: flex; align-items: center; gap: 14rpx; }
-.identity-badge { display: inline-flex; align-items: center; justify-content: center; min-height: 34rpx; padding: 0 14rpx; border-radius: 999rpx; font-size: 20rpx; font-weight: 700; }
-.identity-badge-normal { background: rgba(255, 255, 255, 0.24); color: #e3e7ef; }
-.identity-badge-vip { background: rgba(255, 255, 255, 0.16); color: #ff5f6d; }
-.identity-badge-coach { background: rgba(255, 255, 255, 0.18); color: #ffe7a2; }
-.identity-badge-admin { background: rgba(255, 255, 255, 0.18); color: #fff3ab; }
-.coin-badge { display: inline-flex; align-items: center; gap: 8rpx; padding: 6rpx 16rpx; border-radius: 999rpx; background: rgba(255, 255, 255, 0.18); color: #ffffff; font-size: 22rpx; font-weight: 700; }
-.coin-icon { width: 24rpx; height: 24rpx; display: block; }
-.coin-text { line-height: 1; }
-.edit-btn { padding: 15rpx 30rpx; background: rgba(255, 255, 255, 0.2); border-radius: 40rpx; color: white; font-size: 24rpx; }
-.stats-section { background: white; margin: -56rpx 48rpx 30rpx; border-radius: 24rpx; padding: 30rpx; box-shadow: 0 10rpx 28rpx rgba(0, 0, 0, 0.08); }
-.stats-title { font-size: 32rpx; font-weight: bold; color: #333; margin-bottom: 25rpx; }
-.stats-grid { display: grid; gap: 20rpx; }
-.stats-grid.three-cols { grid-template-columns: repeat(3, 1fr); }
-.stat-card { background: #f8f9ff; border-radius: 15rpx; padding: 25rpx 18rpx; text-align: center; }
-.stat-value { font-size: 40rpx; font-weight: bold; color: #E8590C; margin-bottom: 8rpx; }
-.stat-label { font-size: 22rpx; color: #666; line-height: 1.45; }
-.stat-label-duration { display: flex; flex-direction: column; align-items: center; }
-.menu-section { background: white; margin: 0 24rpx; border-radius: 24rpx; overflow: hidden; }
-.menu-item { display: flex; align-items: center; padding: 35rpx 30rpx; border-bottom: 1rpx solid #f0f0f0; }
-.menu-item:last-child { border-bottom: none; }
-.menu-icon { width: 48rpx; height: 48rpx; margin-right: 20rpx; display: flex; align-items: center; justify-content: center; font-size: 40rpx; font-weight: 600; color: #E8590C; }
-.menu-icon-image { width: 40rpx; height: 40rpx; display: block; }
-.menu-text { flex: 1; font-size: 30rpx; color: #333; }
-.menu-arrow { width: 32rpx; height: 32rpx; display: flex; align-items: center; justify-content: center; }
-.version { text-align: center; padding: 40rpx; color: #999; font-size: 24rpx; }
-.arrow-icon { width: 22rpx; height: 22rpx; opacity: 0.75; }
-
-
+.container { padding: 24rpx 30rpx calc(138rpx + env(safe-area-inset-bottom)); }
+.user-info, .identity-row, .coin-badge, .stats-grid, .menu-item { display: flex; align-items: center; }
+.header { background: #124c3d; border-radius: 36rpx; padding: 38rpx 30rpx 66rpx; color: #fff; }
+.avatar { display: flex; background: #dff3e8; border-radius: 50%; border: 5rpx solid rgba(255,255,255,.9); }
+.avatar-img { width: 112rpx; height: 112rpx; border-radius: 50%; }
+.user-details { flex: 1; overflow: hidden; margin: 0 20rpx 0 26rpx; }
+.username { font-size: 36rpx; font-weight: 650; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.identity-row { margin-top: 16rpx; font-size: 23rpx; }
+.identity-badge, .coin-badge { line-height: 41rpx; padding: 0 14rpx; border-radius: 30rpx; color: #ddf6e6; background: rgba(255,255,255,.14); }
+.identity-badge-vip { color: #ffe7ab; }
+.coin-badge { margin-left: 12rpx; }
+.coin-icon { width: 26rpx; height: 26rpx; margin-right: 8rpx; }
+.edit-btn { background: #dff3e8; color: #175744; padding: 13rpx 25rpx; border-radius: 40rpx; font-size: 26rpx; font-weight: 600; }
+.stats-section, .menu-section { background: #fff; padding: 0 30rpx; border-radius: 32rpx; margin-top: 22rpx; box-shadow: 0 6rpx 18rpx rgba(20,53,42,.035); }
+.stats-section { margin-top: -34rpx; position: relative; padding: 27rpx 22rpx 32rpx; }
+.stats-title { font-size: 30rpx; font-weight: 650; margin: 0 0 24rpx 10rpx; }
+.stat-card { flex: 1; text-align: center; }
+.stat-card + .stat-card { border-left: 1rpx solid #e7ede8; }
+.stat-value { font-size: 42rpx; font-weight: 650; }
+.stat-label { margin-top: 8rpx; color: #65766f; font-size: 24rpx; }
+.menu-item { width: 100% !important; background: #fff; padding: 0; margin: 0; border-radius: 0; min-height: 101rpx; line-height: 1.35; font-size: 29rpx; color: #182e29; font-weight: 500; text-align: left; }
+.menu-item::after { border: 0; }
+.menu-item + .menu-item { border-top: 1rpx solid #edf0ed; }
+.menu-icon { width: 39rpx; height: 39rpx; margin-right: 24rpx; }
+.menu-text { flex: 1; }
+.arrow { width: 12rpx; height: 12rpx; border-top: 3rpx solid #8ca097; border-right: 3rpx solid #8ca097; transform: rotate(45deg); margin-right: 8rpx; }
+.version { text-align: center; color: #728178; font-size: 22rpx; padding: 28rpx 0; }

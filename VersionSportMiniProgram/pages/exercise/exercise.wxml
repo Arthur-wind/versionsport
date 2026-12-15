@@ -1,12 +1,8 @@
 <view class="container">
   <view class="header-bar">
+    <view class="exercise-heading">选择训练动作</view>
     <view class="user-avatar" bindtap="onAvatarClick">
       <image class="avatar-img" src="{{avatarUrl}}" mode="aspectFill"></image>
-    </view>
-    <view class="header-actions">
-      <view class="action-icon" bindtap="onGroupClick">群</view>
-      <view class="action-icon" bindtap="onMusicClick">音</view>
-      <view class="action-icon" bindtap="onSettingsClick">设</view>
     </view>
   </view>
 
@@ -25,7 +21,6 @@
   <view class="exercise-image-box">
     <view class="guide-card-header">
       <view class="guide-card-copy">
-        <view class="guide-card-eyebrow">{{text.guideLabel}}</view>
         <view class="guide-card-title">{{exerciseGuide.title}}</view>
         <view class="guide-card-subtitle">{{exerciseGuide.subtitle}}</view>
       </view>
@@ -45,7 +40,7 @@
       <view class="guide-chip">{{exerciseGuide.focus}}</view>
     </view>
 
-    <view class="guide-tip-title">{{text.tipTitle}}</view>
+    <view class="guide-tip-title">{{text.guideLabel}}</view>
     <view class="guide-tips">
       <view class="guide-tip" wx:for="{{exerciseGuide.tips}}" wx:key="*this">
         <view class="guide-tip-dot"></view>
@@ -56,8 +51,7 @@
 
   <view class="plan-spotlight" bindtap="goToTrainingPlans">
     <view class="plan-spotlight-copy">
-      <view class="plan-spotlight-eyebrow">{{planSummary.title}}</view>
-      <view class="plan-spotlight-title">每日训练安排</view>
+      <view class="plan-spotlight-title">我的训练计划</view>
       <view class="plan-spotlight-desc">{{planSummary.description}}</view>
     </view>
     <view class="plan-spotlight-side">
@@ -145,8 +139,8 @@
       </view>
 
       <view class="modal-footer">
-        <button class="modal-btn secondary" bindtap="closeUploadModal">{{text.cancel}}</button>
-        <button class="modal-btn primary" bindtap="confirmUpload" disabled="{{!uploadedFile}}">{{text.confirm}}</button>
+        <button class="modal-btn secondary" bindtap="closeUploadModal" disabled="{{isUploading}}">{{text.cancel}}</button>
+        <button class="modal-btn primary" bindtap="confirmUpload" loading="{{isUploading}}" disabled="{{!uploadedFile || isUploading}}">{{text.confirm}}</button>
       </view>
     </view>
   </view>

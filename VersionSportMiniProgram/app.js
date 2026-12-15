@@ -3,6 +3,7 @@ const config = require('./utils/config.js')
 const { exerciseOptions } = require('./utils/exercises.js')
 
 const OriginalPage = Page
+const SESSION_STORAGE_KEY = 'versionsportSession'
 const USAGE_DEBOUNCE_MS = 800
 const LIFECYCLE_METHODS = new Set(['onLoad', 'onShow', 'onReady', 'onHide', 'onUnload', 'onPullDownRefresh', 'onReachBottom', 'onShareAppMessage', 'onShareTimeline', 'onPageScroll', 'onTabItemTap'])
 
@@ -50,86 +51,24 @@ Page = function wrapPage(pageConfig = {}) {
 
 App({
   onLaunch() {
+    wx.removeStorageSync('analysisResultPayload')
     this.restoreSession()
-    this.ensureServerReachable()
-    if (this.globalData.isLoggedIn) {
-      this.loadUserProfile(true)
-    }
-  },
-
-  /** 快速检测服务器是否可达，不可达时标记并跳过后续网络请求 */
-  async ensureServerReachable() {
-    try {
-      let result = false
-      let elapsed = 0
-
-      await new Promise((resolve) => {
-        const startTime = Date.now()
-        const checkDone = (success) => {
-          elapsed = Date.now() - startTime
-          result = success
-          resolve()
-        }
-
-        const requestTask = wx.request({
-          url: `${config.API_BASE}/health`,
-          timeout: config.healthCheckTimeout,
-          success: (res) => checkDone(res.statusCode >= 200 && res.statusCode < 300),
-          fail: () => {
-            // 快速超时下不再重试
-            checkDone(false)
-          }
-        })
-
-        // 额外的超时兜底（某些版本 success/fail 回调不可靠）
-        setTimeout(() => {
-          try { requestTask.abort() } catch (e) {}
-          if (elapsed === 0) checkDone(false)
-        }, config.healthCheckTimeout + 500)
-      })
-
-      config.serverUnreachable = !result
-
-      if (!result && config.debugNetwork) {
-        console.warn(`[VersionSport] 服务器 ${config.API_BASE} 不可达(${elapsed}ms)，将跳过网络请求。`)
-      }
-    } catch (e) {
-      config.serverUnreachable = true
-    }
-  },
-
-  /** 重新检测服务器（可用于恢复网络后手动触发） */
-  async retryServerCheck() {
-    config.serverUnreachable = false
-    await this.ensureServerReachable()
-    return !config.serverUnreachable
   },
 
   restoreSession() {
-    const storedUserId = Number(wx.getStorageSync('userId') || 0)
-    const storedUserInfo = wx.getStorageSync('userInfo') || null
-    const isLoggedIn = !!wx.getStorageSync('isLoggedIn') && storedUserId > 0 && !!storedUserInfo
-
-    if (!isLoggedIn) {
-      this.clearUserSession(false)
-      return
-    }
-
-    const rawAvatarUrl = (storedUserInfo && (storedUserInfo.avatar_url || storedUserInfo.avatarUrl)) || ''
-    const avatarUrl = this.resolveAvatarUrl(rawAvatarUrl)
-    this.globalData.userId = storedUserId
-    this.globalData.isLoggedIn = true
-    this.globalData.avatarUrl = avatarUrl
-    this.globalData.userInfo = {
-      ...storedUserInfo,
-      id: storedUserId,
-      avatar_url: rawAvatarUrl,
-      avatarUrl
-    }
+    const session = wx.getStorageSync(SESSION_STORAGE_KEY)
+    const restored = session && session.apiBase === config.API_BASE
+      && this.applyUserSession(session.user, { token: session.token, persist: false })
+    if (!restored) this.clearUserSession()
   },
 
   isLoggedIn() {
-    return !!this.globalData.isLoggedIn && Number(this.globalData.userId || 0) > 0
+    return !!this.globalData.sessionToken && Number(this.globalData.userId || 0) > 0
+  },
+
+  startUserSession(response) {
+    if (!response || !response.success || typeof response.token !== 'string' || !response.token.trim()) return null
+    return this.applyUserSession(response.user, { token: response.token })
   },
 
   resolveAvatarUrl(url) {
@@ -144,14 +83,16 @@ App({
 
   applyUserSession(user, options = {}) {
     const resolvedUserId = Number((user && user.id) || 0)
-    if (!Number.isFinite(resolvedUserId) || resolvedUserId <= 0) {
+    const currentUserId = this.globalData.userId
+    const token = options.token || (currentUserId === resolvedUserId && this.globalData.sessionToken)
+    if (!Number.isInteger(resolvedUserId) || resolvedUserId <= 0 || typeof token !== 'string' || !token.trim()) {
       return null
     }
 
     const rawAvatarUrl = (user && (user.avatar_url || user.avatarUrl)) || ''
     const avatarUrl = this.resolveAvatarUrl(rawAvatarUrl)
     const normalizedUser = {
-      ...(this.globalData.userInfo || {}),
+      ...(currentUserId === resolvedUserId ? this.globalData.userInfo : null),
       ...(user || {}),
       id: resolvedUserId,
       avatar_url: rawAvatarUrl,
@@ -159,73 +100,80 @@ App({
     }
 
     this.globalData.userId = resolvedUserId
+    this.globalData.sessionToken = token
     this.globalData.isLoggedIn = true
     this.globalData.avatarUrl = avatarUrl
     this.globalData.userInfo = normalizedUser
 
     if (options.persist !== false) {
-      wx.setStorageSync('userId', resolvedUserId)
-      wx.setStorageSync('userInfo', normalizedUser)
-      wx.setStorageSync('isLoggedIn', true)
+      wx.setStorageSync(SESSION_STORAGE_KEY, { apiBase: config.API_BASE, token, user: normalizedUser })
     }
 
     return normalizedUser
   },
 
-  clearUserSession(persist = true) {
+  clearUserSession() {
+    this.coachConversation = null
     this.globalData.userId = 0
     this.globalData.isLoggedIn = false
+    this.globalData.sessionToken = ''
     this.globalData.userInfo = null
     this.globalData.avatarUrl = this.globalData.defaultAvatar
 
-    if (persist) {
-      wx.removeStorageSync('userId')
-      wx.removeStorageSync('userInfo')
-      wx.removeStorageSync('isLoggedIn')
-    }
+    wx.removeStorageSync(SESSION_STORAGE_KEY)
+    wx.removeStorageSync('userId')
+    wx.removeStorageSync('userInfo')
+    wx.removeStorageSync('isLoggedIn')
   },
 
   clearLocalCache() {
+    this.globalData.analysisResult = null
     wx.removeStorageSync('exerciseHistory')
     wx.removeStorageSync('todayStats')
     wx.removeStorageSync('userSettings')
   },
 
-  logout(options = {}) {
-    const { persist = true } = options
-    this.clearUserSession(persist)
+  async logout() {
+    const revoke = this.isLoggedIn() ? API.logout() : Promise.resolve()
+    this.clearUserSession()
     this.clearLocalCache()
+    try {
+      await revoke
+      return true
+    } catch (error) {
+      return error.statusCode === 401
+    }
   },
 
-  async loadUserProfile(force = false) {
-    // 如果服务器不可达，直接跳过
-    if (config.serverUnreachable) {
-      return null
-    }
+  expireUserSession(token) {
+    if (!token || this.globalData.sessionToken !== token) return
+    this.clearUserSession()
+    this.clearLocalCache()
+    wx.reLaunch({ url: '/pages/login/login?reason=expired' })
+  },
 
-    const targetUserId = Number(this.globalData.userId || wx.getStorageSync('userId') || 0)
-    if ((!this.globalData.isLoggedIn && !force) || targetUserId <= 0) {
-      return null
-    }
+  loadUserProfile() {
+    if (!this.isLoggedIn()) return Promise.resolve(null)
+    const { sessionToken, userId, userInfo } = this.globalData
+    if (this.profileRequest && this.profileRequest.token === sessionToken) return this.profileRequest.promise
 
-    try {
-      const res = await API.getUserProfile(targetUserId)
-      const user = (res && res.user) || null
-      if (!user || !user.id) {
-        return null
-      }
-      return this.applyUserSession(user)
-    } catch (e) {
-      // 如果是网络超时，标记服务器不可达
-      if (e && (e.code === 'NETWORK_TIMEOUT' || e.code === 'NETWORK_UNREACHABLE')) {
-        config.serverUnreachable = true
-      }
-      return null
-    }
+    const promise = API.getUserProfile(userId)
+      .then((res) => {
+        if (this.globalData.sessionToken !== sessionToken || !res || !res.user) return null
+        // 刷新资料期间，提问或编辑资料可能已写入更晚的账号状态。
+        if (this.globalData.userInfo !== userInfo) return this.globalData.userInfo
+        return this.applyUserSession(res.user)
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (this.profileRequest && this.profileRequest.promise === promise) this.profileRequest = null
+      })
+    this.profileRequest = { token: sessionToken, promise }
+    return promise
   },
 
   async trackUsage(payload = {}) {
-    if (!config.enableUsageTracking || config.serverUnreachable) {
+    if (!config.enableUsageTracking || !this.isLoggedIn()) {
       return false
     }
 
@@ -267,8 +215,10 @@ App({
 
   globalData: {
     userId: 0,
+    sessionToken: '',
     isLoggedIn: false,
     userInfo: null,
+    analysisResult: null,
     avatarUrl: '/images/icons/default.png',
     defaultAvatar: '/images/icons/default.png',
     currentExercise: 'squat',

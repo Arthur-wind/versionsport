@@ -14,7 +14,7 @@
           </view>
         </view>
       </view>
-      <view class="edit-btn" bindtap="onEditProfile"><text>{{editButtonText}}</text></view>
+      <view class="edit-btn" bindtap="onEditProfile"><text>{{isLoggedIn ? editButtonText : '登录'}}</text></view>
     </view>
   </view>
 
@@ -23,13 +23,12 @@
     <view class="stats-grid three-cols">
       <view class="stat-card">
         <view class="stat-value">{{todayStats.count}}</view>
-        <view class="stat-label">{{text.totalCount}}</view>
+        <view class="stat-label">训练次数</view>
       </view>
       <view class="stat-card">
         <view class="stat-value">{{todayStats.duration}}</view>
         <view class="stat-label stat-label-duration">
-          <view>{{text.totalDurationLine1}}</view>
-          <view>{{text.totalDurationLine2}}</view>
+          时长（分钟）
         </view>
       </view>
       <view class="stat-card">
@@ -40,15 +39,30 @@
   </view>
 
   <view class="menu-section">
-    <view class="menu-item" bindtap="onHistory"><view class="menu-icon"><image class="menu-icon-image" src="/images/icons/history.png" mode="aspectFit"></image></view><view class="menu-text">{{text.history}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
-    <view class="menu-item" bindtap="onAchievements"><view class="menu-icon">A</view><view class="menu-text">{{text.achievements}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
-    <view class="menu-item" bindtap="onGoals"><view class="menu-icon">C</view><view class="menu-text">{{text.goals}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
-    <view class="menu-item" bindtap="onCoachEntry"><view class="menu-icon">S</view><view class="menu-text">{{coachEntryLabel}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
-    <view wx:if="{{showCoachApplyEntry}}" class="menu-item" bindtap="onCoachApply"><view class="menu-icon">J</view><view class="menu-text">{{text.applyCoachEntry}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
-    <view wx:if="{{showVipEntry}}" class="menu-item" bindtap="onVipEntry"><view class="menu-icon"><image class="menu-icon-image" src="/images/icons/coin.png" mode="aspectFit"></image></view><view class="menu-text">{{text.vipEntry}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
-    <view class="menu-item" bindtap="onFeedback"><view class="menu-icon">F</view><view class="menu-text">{{text.feedback}}</view><view class="menu-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view></view>
+    <view class="menu-item" bindtap="onHistory">
+      <image class="menu-icon" src="/images/ui/history.svg"/><text class="menu-text">{{text.history}}</text><view class="arrow"></view>
+    </view>
+    <view class="menu-item" bindtap="onEnergy">
+      <image class="menu-icon" src="/images/ui/meal.svg"/><text class="menu-text">热量记录</text><view class="arrow"></view>
+    </view>
+    <view class="menu-item" bindtap="onGoals">
+      <image class="menu-icon" src="/images/ui/calendar.svg"/><text class="menu-text">{{text.goals}}</text><view class="arrow"></view>
+    </view>
   </view>
-
+  <view class="menu-section">
+    <view class="menu-item" bindtap="onCoachEntry">
+      <image class="menu-icon" src="/images/ui/chat.svg"/><text class="menu-text">{{coachEntryLabel}}</text><view class="arrow"></view>
+    </view>
+    <view class="menu-item" wx:if="{{showCoachApplyEntry}}" bindtap="onCoachApply">
+      <image class="menu-icon" src="/images/ui/badge.svg"/><text class="menu-text">{{text.applyCoachEntry}}</text><view class="arrow"></view>
+    </view>
+    <view class="menu-item" wx:if="{{showVipEntry}}" bindtap="onVipEntry">
+      <image class="menu-icon" src="/images/ui/vip.svg"/><text class="menu-text">VIP 会员</text><view class="arrow"></view>
+    </view>
+    <button class="menu-item" open-type="feedback">
+      <image class="menu-icon" src="/images/ui/guide.svg"/><text class="menu-text">{{text.feedback}}</text><view class="arrow"></view>
+    </button>
+  </view>
   <view class="version">{{text.version}}</view>
   <root-nav current="profile"></root-nav>
 </view>

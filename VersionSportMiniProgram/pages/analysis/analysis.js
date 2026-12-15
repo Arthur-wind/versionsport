@@ -1,5 +1,6 @@
 const API = require('../../utils/api.js')
 const { exerciseLabelMap, scoreLabelMap, scoreOrder } = require('../../utils/exercises.js')
+const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 function padTimePart(value) {
   return String(Number(value) || 0).padStart(2, '0')
@@ -27,12 +28,9 @@ Page({
     text: {
       empty: '暂无建议',
       resultMissing: '没有结果可以看',
-      defaultFeedback: '动作完成情况良好',
       videoType: '视频上传',
       imageType: '图片上传',
       totalScore: '总分',
-      noSave: '没有可保存的结果',
-      saved: '已保存',
       scoreLabel: '动作得分',
       exerciseLabel: '运动类型',
       methodLabel: '分析方式',
@@ -40,20 +38,17 @@ Page({
       feedbackLabel: '改进建议',
       pointUnit: '分',
       back: '返回',
-      save: '保存结果'
+      viewHistory: '查看训练记录'
     },
-    payload: null,
+    recordSaved: false,
     mainScore: 0,
     exerciseLabel: '--',
     resultTypeLabel: '--',
     countValue: 0,
     showCount: false,
-    feedbackText: '暂无建议',
     feedbackHtml: '<p>暂无建议</p>',
     scoreItems: [],
-    analyzedImage: '',
     analyzedImagePath: '',
-    imageFrames: [],
     imageFramePaths: [],
 
     currentUser: null,
@@ -83,10 +78,11 @@ Page({
       return
     }
 
-    const payload = wx.getStorageSync('analysisResultPayload') || null
+    const app = getApp()
+    const payload = app.globalData.analysisResult
+    app.globalData.analysisResult = null
     if (!payload || !payload.result) {
-      this.setData({ pageMode: 'coach' })
-      this.loadCoachMode()
+      this.setData({ pageMode: 'empty' })
       return
     }
     this.normalizePayload(payload)
@@ -104,6 +100,8 @@ Page({
   },
   onUnload() {
     this.stopChatPolling()
+    const fs = wx.getFileSystemManager()
+    ;(this.analysisImageFiles || []).forEach((filePath) => fs.unlink({ filePath }))
   },
 
   async loadCoachMode() {
@@ -418,10 +416,8 @@ Page({
     const isVideo = !!result.summary
     const mainScore = isVideo ? Math.round((result.summary && result.summary.avg_score) || 0) : Math.round(result.score || 0)
     const countValue = isVideo ? ((result.summary && result.summary.final_count) || 0) : (result.count || 0)
-    const defaultFeedback = isVideo
-      ? ((result.summary && result.summary.most_common_feedback) || this.data.text.defaultFeedback)
-      : (result.feedback || this.data.text.defaultFeedback)
-    const feedbackText = String(result.ai_feedback || defaultFeedback || '').slice(0, 220)
+    const defaultFeedback = isVideo ? result.summary.most_common_feedback : result.feedback
+    const feedbackText = String(result.ai_feedback || defaultFeedback || '')
     const detailedScores = this.getDetailedScores(result, isVideo)
     const resultTypeLabel = payload.uploadType === 'video'
       ? this.data.text.videoType
@@ -429,38 +425,26 @@ Page({
         ? this.data.text.imageType
         : '--'
 
-    // 提取分析图像：视频用封面/首帧，图片用 processed_image
-    let analyzedImage = ''
-    let imageFrames = []
-    if (isVideo) {
-      analyzedImage = result.video_cover || payload.videoCoverBase64 || ''
-      imageFrames = (result.frames || []).map(f => f.processed_image || '').filter(Boolean)
-      if (!analyzedImage && imageFrames.length > 0) {
-        analyzedImage = imageFrames[0]
-      }
-    } else {
-      analyzedImage = result.original_image || result.processed_image || ''
-    }
-
-    // 将 base64/dataURI 转换为临时文件路径，避免小程序渲染层无法加载
-    const analyzedImagePath = this.base64ToTempPath(analyzedImage)
-    const imageFramePaths = imageFrames.map(f => this.base64ToTempPath(f)).filter(Boolean)
+    const imageFrames = isVideo ? (result.frames || []).map((frame) => frame.processed_image).filter(Boolean) : []
+    const step = Math.max(1, Math.ceil(imageFrames.length / 8))
+    const imageFramePaths = imageFrames.filter((frame, index) => index % step === 0)
+      .map((frame) => this.base64ToTempPath(frame)).filter(Boolean)
+    const analyzedImagePath = isVideo
+      ? (this.base64ToTempPath(result.video_cover) || imageFramePaths[0] || payload.videoCoverPath || '')
+      : this.base64ToTempPath(result.processed_image || result.original_image)
 
     wx.setNavigationBarTitle({ title: '动作评估' })
     this.setData({
       pageMode: 'result',
-      payload,
+      recordSaved: result.record_saved === true,
       mainScore,
       exerciseLabel: exerciseLabelMap[payload.exerciseType] || payload.exerciseType || '--',
       resultTypeLabel,
       countValue,
       showCount: isVideo,
-      feedbackText,
       feedbackHtml: this.markdownToHtml(feedbackText),
       scoreItems: this.buildScoreItems(detailedScores, mainScore),
-      analyzedImage,
       analyzedImagePath,
-      imageFrames,
       imageFramePaths
     })
   },
@@ -483,7 +467,7 @@ Page({
   },
 
   markdownToHtml(text) {
-    const lines = String(text || '').slice(0, 220).split(/\r?\n/)
+    const lines = String(text || '').slice(0, 2000).split(/\r?\n/)
     let html = ''
     let inList = false
 
@@ -570,24 +554,8 @@ Page({
     return 'score-poor'
   },
 
-  onSaveResult() {
-    const { payload } = this.data
-    if (!payload || !payload.result) {
-      wx.showToast({ title: this.data.text.noSave, icon: 'none' })
-      return
-    }
-
-    const history = wx.getStorageSync('exerciseHistory') || []
-    history.unshift({ id: Date.now(), exerciseType: payload.exerciseType, result: payload.result, timestamp: new Date().toISOString() })
-    wx.setStorageSync('exerciseHistory', history.slice(0, 50))
-
-    const todayStats = wx.getStorageSync('todayStats') || { count: 0, duration: 0, avgScore: 0 }
-    todayStats.count += 1
-    todayStats.avgScore = Math.round((todayStats.avgScore * (todayStats.count - 1) + this.data.mainScore) / todayStats.count)
-    wx.setStorageSync('todayStats', todayStats)
-
-    wx.showToast({ title: this.data.text.saved, icon: 'success' })
-    setTimeout(() => wx.navigateBack(), 600)
+  openHistory() {
+    wx.redirectTo({ url: '/pages/history/history' })
   },
 
   previewFrame(e) {
@@ -597,37 +565,20 @@ Page({
   },
 
   onBack() {
-    wx.navigateBack()
+    if (getCurrentPages().length > 1) wx.navigateBack()
+    else openRootPage(ROOT_ROUTES.exercise)
   },
 
   base64ToTempPath(dataUriOrBase64) {
     if (!dataUriOrBase64) return ''
     try {
-      let base64Str = dataUriOrBase64
-      // 去掉 data URI 前缀，提取纯 base64
-      const match = dataUriOrBase64.match(/^data:image\/[a-z]+;base64,(.+)$/i)
-      if (match) {
-        base64Str = match[1]
-      }
-      // 兼容旧版基础库：优先使用 wx.base64ToArrayBuffer
-      let buffer
-      if (typeof wx.base64ToArrayBuffer === 'function') {
-        buffer = wx.base64ToArrayBuffer(base64Str)
-      } else {
-        // 降级：手动解码
-        const chars = atob(base64Str)
-        buffer = new ArrayBuffer(chars.length)
-        const view = new Uint8Array(buffer)
-        for (let i = 0; i < chars.length; i++) {
-          view[i] = chars.charCodeAt(i)
-        }
-      }
+      const base64 = dataUriOrBase64.replace(/^data:image\/[a-z]+;base64,/i, '')
       const filePath = `${wx.env.USER_DATA_PATH}/analysis_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`
-      const fs = wx.getFileSystemManager()
-      fs.writeFileSync(filePath, buffer, 'binary')
+      wx.getFileSystemManager().writeFileSync(filePath, base64, 'base64')
+      if (!this.analysisImageFiles) this.analysisImageFiles = []
+      this.analysisImageFiles.push(filePath)
       return filePath
     } catch (e) {
-      console.error('base64ToTempPath failed:', e)
       return ''
     }
   }

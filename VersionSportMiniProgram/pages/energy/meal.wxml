@@ -1,0 +1,49 @@
+<view class="editor">
+  <view class="date">{{label}}</view>
+  <view wx:if="{{loading}}" class="state">正在读取记录…</view>
+  <view wx:elif="{{error}}" class="state" bindtap="loadEntry">{{error}} · 点击重试</view>
+  <block wx:else>
+    <view class="choices">
+      <view wx:for="{{meals}}" wx:key="key" data-type="{{item.key}}" class="type {{type === item.key ? 'on' : ''}}" bindtap="chooseType">{{item.label}}</view>
+    </view>
+    <view class="sheet">
+      <view class="tabs">
+        <view class="tab {{!manual ? 'active' : ''}}" data-mode="food" bindtap="chooseMode">常用食物</view>
+        <view class="tab {{manual ? 'active' : ''}}" data-mode="manual" bindtap="chooseMode">手动填写</view>
+      </view>
+      <block wx:if="{{!manual}}">
+        <view class="foods">
+          <view class="food {{selected.name === item.name ? 'picked' : ''}}" wx:for="{{foods}}" wx:key="name" bindtap="chooseFood" data-index="{{index}}">{{item.name}}</view>
+        </view>
+        <view class="note" wx:if="{{selected}}">
+          <view class="strong">{{selected.name}} · {{selected.kcalPer100g}} 千卡 / 100 克</view>
+          <view class="source">按可食部分计算 · {{selected.source}}</view>
+        </view>
+        <view class="note" wx:else>选一种食物，输入实际吃掉的克数。</view>
+      </block>
+      <block wx:else>
+        <view class="field">
+          <text>食物名称</text>
+          <input class="input" placeholder="例如 番茄鸡蛋面" value="{{name}}" maxlength="80" data-field="name" bindinput="onFieldInput" cursor-spacing="60"/>
+        </view>
+        <view class="field">
+          <text>这份的总热量</text>
+          <input class="input" placeholder="必填" value="{{calories}}" type="digit" maxlength="7" data-field="calories" bindinput="onFieldInput" cursor-spacing="60"/>
+          <text class="unit">千卡</text>
+        </view>
+      </block>
+      <view class="field">
+        <text>食用重量</text>
+        <input class="input" placeholder="{{manual ? '选填' : '输入克数'}}" value="{{grams}}" type="digit" maxlength="8" data-field="grams" bindinput="onFieldInput" cursor-spacing="76"/>
+        <text class="unit">克</text>
+      </view>
+      <view wx:if="{{manual}}" class="source">请填整份食物的千卡数，重量仅作备注。</view>
+      <view class="result">
+        <text>{{manual ? '本次摄入' : '预计摄入'}}</text>
+        <view class="strong"><text class="amount">{{total !== '' ? total : '—'}}</text> 千卡</view>
+      </view>
+    </view>
+    <button class="save" disabled="{{busy}}" loading="{{busy}}" bindtap="save">{{id ? '保存修改' : '保存记录'}}</button>
+    <view class="delete" wx:if="{{id}}" bindtap="remove">删除记录</view>
+  </block>
+</view>

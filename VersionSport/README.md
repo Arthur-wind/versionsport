@@ -52,9 +52,7 @@ VersionSport/
 
 ## 安装依赖
 
-```bash
-pip install -r requirements.txt
-```
+按[后端本地启动指南](SETUP_GUIDE.md)安装 64 位 Python 3.12 依赖并初始化 MySQL。
 
 ## 使用方法
 
@@ -72,7 +70,7 @@ python demo_enhanced.py
 python api_server.py
 ```
 
-服务器将在 http://localhost:8000 运行
+本地默认监听 `http://127.0.0.1:8001`。Windows 安装使用启动指南中的 `start_server.bat`。输入账号密码登录后，训练接口需要 `Authorization: Bearer <token>`。
 
 ### 3. API接口
 
@@ -99,7 +97,7 @@ python api_server.py
 ```
 
 #### WebSocket /ws/analyze/{session_id}/{exercise_type}
-实时视频流分析
+连接时传入同一个 Bearer 令牌。帧消息支持 JPEG 的 Base64 或原始 RGBA 像素的 Base64，后者需提供 `encoding: "rgba"`、`width` 和 `height`。
 
 ## 运动识别原理
 

@@ -18,16 +18,15 @@ from exercise_analyzers import (
 
 
 class FileAnalyzer:
-    def __init__(self):
-        self.analyzers = {
-            "squat": SquatAnalyzer(),
-            "pushup": PushupAnalyzer(),
-            "plank": PlankAnalyzer(),
-            "lunge": LungeAnalyzer(),
-            "jumping_jack": JumpingJackAnalyzer(),
-            "shoulder_press": ShoulderPressAnalyzer(),
-            "bicep_curl": BicepCurlAnalyzer(),
-        }
+    analyzer_factories = {
+        "squat": SquatAnalyzer,
+        "pushup": PushupAnalyzer,
+        "plank": PlankAnalyzer,
+        "lunge": LungeAnalyzer,
+        "jumping_jack": JumpingJackAnalyzer,
+        "shoulder_press": ShoulderPressAnalyzer,
+        "bicep_curl": BicepCurlAnalyzer,
+    }
 
     def _build_image_scores(self, exercise_type: str, result: Dict[str, Any]) -> Tuple[float, Dict[str, Any]]:
         detailed_scores = dict(result.get("detailed_scores") or {})
@@ -61,21 +60,29 @@ class FileAnalyzer:
 
         image_score = round(total_score / used_weight, 2)
         return image_score, filtered_scores
+
     def analyze_image(self, image_bytes: bytes, exercise_type: str = "squat") -> Dict[str, Any]:
-        if exercise_type not in self.analyzers:
+        if exercise_type not in self.analyzer_factories:
             return {"error": f"不支持的运动类型: {exercise_type}", "success": False}
 
+        if not image_bytes:
+            return {"error": "无法解码图像", "success": False}
         nparr = np.frombuffer(image_bytes, np.uint8)
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
         if img is None:
             return {"error": "无法解码图像", "success": False}
 
-        # 在处理前保存原始图片的 base64
+        analyzer = self.analyzer_factories[exercise_type]()
+        try:
+            result = analyzer.analyze(img.copy(), draw=True)
+        finally:
+            analyzer.detector.close()
+
+        if not result["pose_detected"]:
+            return {"error": "图片中未识别到人体，请确保全身入镜后重试", "success": False}
+
         _, orig_buffer = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
         original_image = "data:image/jpeg;base64," + base64.b64encode(orig_buffer).decode("utf-8")
-
-        analyzer = self.analyzers[exercise_type]
-        result = analyzer.analyze(img, draw=True)
         image_score, image_detailed_scores = self._build_image_scores(exercise_type, result)
 
         _, buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 85])
@@ -114,36 +121,40 @@ class FileAnalyzer:
         exercise_type: str = "squat",
         max_duration_seconds: Optional[int] = None,
     ) -> Dict[str, Any]:
-        if exercise_type not in self.analyzers:
+        if exercise_type not in self.analyzer_factories:
             return {"error": f"不支持的运动类型: {exercise_type}", "success": False}
 
         temp_video_path = None
+        cap = None
+        analyzer = None
         try:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as temp_file:
-                temp_file.write(video_bytes)
                 temp_video_path = temp_file.name
+                temp_file.write(video_bytes)
 
             cap = cv2.VideoCapture(temp_video_path)
             if not cap.isOpened():
                 return {"error": "无法打开视频文件", "success": False}
 
-            analyzer = self.analyzers[exercise_type]
             total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
             fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
             duration_seconds = (total_frames / fps) if fps > 0 else 0
             if max_duration_seconds and duration_seconds > max_duration_seconds:
-                cap.release()
                 return {
                     "error": f"视频时长超过 {max_duration_seconds} 秒，请裁剪后再上传",
                     "success": False,
                 }
 
+            analyzer = self.analyzer_factories[exercise_type]()
             frame_interval = self._choose_frame_interval(total_frames)
-            sample_target = min(5, max(total_frames, 1))
-            summary_indices = set(np.linspace(0, max(total_frames - 1, 0), num=sample_target, dtype=int).tolist())
+            last_sample_index = max(total_frames - 1, 0) // frame_interval
+            summary_indices = {
+                index * frame_interval
+                for index in np.linspace(0, last_sample_index, num=min(5, last_sample_index + 1), dtype=int)
+            }
 
             video_cover = None
-            raw_frame_index = 0
+            raw_frame_index = -1
             analyzed_frames = 0
             scores = []
             feedback_counts: Dict[str, int] = {}
@@ -158,12 +169,28 @@ class FileAnalyzer:
                 ret, frame = cap.read()
                 if not ret:
                     break
+                raw_frame_index += 1
 
+                frame_timestamp = (
+                    raw_frame_index / fps
+                    if fps > 0
+                    else max(0, cap.get(cv2.CAP_PROP_POS_MSEC)) / 1000
+                )
+                if max_duration_seconds and frame_timestamp >= max_duration_seconds:
+                    return {
+                        "error": f"视频时长超过 {max_duration_seconds} 秒，请裁剪后再上传",
+                        "success": False,
+                    }
                 if raw_frame_index % frame_interval != 0:
-                    raw_frame_index += 1
                     continue
 
-                result = analyzer.analyze(frame, draw=True)
+                if exercise_type == "plank":
+                    result = analyzer.analyze(frame, draw=True, timestamp=frame_timestamp)
+                else:
+                    result = analyzer.analyze(frame, draw=True)
+                if not result["pose_detected"]:
+                    continue
+
                 if video_cover is None:
                     _, cover_buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 80])
                     video_cover = "data:image/jpeg;base64," + base64.b64encode(cover_buffer).decode("utf-8")
@@ -182,7 +209,7 @@ class FileAnalyzer:
                         detailed_sum[key] += float(value or 0)
                         detailed_count[key] += 1
 
-                if raw_frame_index in summary_indices and len(summary_frames) < 5:
+                if (not summary_frames or raw_frame_index in summary_indices) and len(summary_frames) < 5:
                     _, buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 80])
                     summary_frames.append(
                         {
@@ -197,17 +224,16 @@ class FileAnalyzer:
                         }
                     )
 
-                raw_frame_index += 1
-
-            cap.release()
-
-            if analyzed_frames == 0:
+            if raw_frame_index < 0:
                 return {"error": "无法从视频中提取可分析帧", "success": False}
+            if analyzed_frames == 0:
+                return {"error": "视频中未识别到人体，请确保全身入镜后重试", "success": False}
 
-            avg_score = float(np.mean(scores)) if scores else 0.0
-            max_score = float(np.max(scores)) if scores else 0.0
-            min_score = float(np.min(scores)) if scores else 0.0
-            most_common_feedback = max(feedback_counts, key=feedback_counts.get) if feedback_counts else ""
+            duration_seconds = (raw_frame_index + 1) / fps if fps > 0 else frame_timestamp
+            avg_score = float(np.mean(scores))
+            max_score = float(np.max(scores))
+            min_score = float(np.min(scores))
+            most_common_feedback = max(feedback_counts, key=feedback_counts.get)
 
             detailed_scores_avg = {}
             for key in detailed_keys:
@@ -218,7 +244,7 @@ class FileAnalyzer:
                 "success": True,
                 "exercise_type": exercise_type,
                 "summary": {
-                    "total_frames": total_frames,
+                    "total_frames": raw_frame_index + 1,
                     "analyzed_frames": analyzed_frames,
                     "fps": fps,
                     "duration_seconds": round(duration_seconds, 2),
@@ -235,25 +261,18 @@ class FileAnalyzer:
                 "video_cover": video_cover,
             }
         finally:
-            if temp_video_path and os.path.exists(temp_video_path):
-                os.remove(temp_video_path)
+            try:
+                if cap is not None:
+                    cap.release()
+                if temp_video_path:
+                    os.remove(temp_video_path)
+            finally:
+                if analyzer is not None:
+                    analyzer.detector.close()
 
     def reset_analyzer(self, exercise_type: str = "squat") -> Dict[str, Any]:
-        analyzer_factories = {
-            "squat": SquatAnalyzer,
-            "pushup": PushupAnalyzer,
-            "plank": PlankAnalyzer,
-            "lunge": LungeAnalyzer,
-            "jumping_jack": JumpingJackAnalyzer,
-            "shoulder_press": ShoulderPressAnalyzer,
-            "bicep_curl": BicepCurlAnalyzer,
-        }
-        if exercise_type not in analyzer_factories:
+        if exercise_type not in self.analyzer_factories:
             return {"error": f"不支持的运动类型: {exercise_type}", "success": False}
 
-        if hasattr(self.analyzers[exercise_type], "reset"):
-            self.analyzers[exercise_type].reset()
-        else:
-            self.analyzers[exercise_type] = analyzer_factories[exercise_type]()
-
+        # 保留旧调用方式，每次上传已经使用独立的分析器。
         return {"success": True, "message": f"{exercise_type} 分析器已重置"}

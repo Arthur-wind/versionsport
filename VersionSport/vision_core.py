@@ -18,6 +18,9 @@ class PoseDetector:
         )
         self.results = None
 
+    def close(self):
+        self.pose.close()
+
     def find_pose(self, img, draw=True):
         img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         self.results = self.pose.process(img_rgb)

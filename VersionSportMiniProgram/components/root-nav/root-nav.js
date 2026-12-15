@@ -5,19 +5,25 @@ const tabs = [
     key: 'index',
     label: '首页',
     route: ROOT_ROUTES.index,
-    icon: '/images/icons/home_page.png'
+    icon: '/images/ui/home.svg'
   },
   {
     key: 'exercise',
     label: '运动',
     route: ROOT_ROUTES.exercise,
-    icon: '/images/icons/sport.png'
+    icon: '/images/ui/sport.svg'
+  },
+  {
+    key: 'energy',
+    label: '热量',
+    route: ROOT_ROUTES.energy,
+    icon: '/images/ui/meal.svg'
   },
   {
     key: 'profile',
     label: '我的',
     route: ROOT_ROUTES.profile,
-    icon: '/images/icons/user.png'
+    icon: '/images/ui/person.svg'
   }
 ]
 

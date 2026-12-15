@@ -13,10 +13,15 @@
       <view class="tab-item {{activeMode === 'wechat' ? 'tab-item-active' : ''}}" data-mode="wechat" bindtap="switchMode">{{text.wechatTab}}</view>
       <view class="tab-item {{activeMode === 'account' ? 'tab-item-active' : ''}}" data-mode="account" bindtap="switchMode">{{text.accountTab}}</view>
     </view>
-    <!-- <view class="tab-hint">{{activeMode === 'wechat' ? text.wechatHint : text.accountHint}}</view> -->
   </view>
 
-  <form class="sheet" bindsubmit="onRegisterSubmit">
+  <view class="sheet" wx:if="{{activeMode === 'wechat' && !wechatReady}}">
+    <view class="section-card">
+      <view class="tab-hint">{{checkingWechat ? '正在检查微信注册服务…' : wechatNotice}}</view>
+      <button class="submit-btn" bindtap="refreshWechat" disabled="{{checkingWechat}}" loading="{{checkingWechat}}">重新检测</button>
+    </view>
+  </view>
+  <form wx:else class="sheet" bindsubmit="onRegisterSubmit">
     <view class="section-card profile-card">
       <view class="section-tag">{{text.sectionAccount}}</view>
 
@@ -97,7 +102,7 @@
         </picker>
         <picker class="picker-card" mode="selector" range="{{weightOptions}}" value="{{weightIndex}}" bindchange="onWeightChange">
           <view class="picker-label">{{text.weightLabel}}</view>
-          <view class="picker-value">{{weightValue}} {{text.kgUnit}}</view>
+          <view class="picker-value">{{weightValue ? weightValue + ' ' + text.kgUnit : '选填'}}</view>
         </picker>
         <picker class="picker-card" mode="selector" range="{{ageOptions}}" value="{{ageIndex}}" bindchange="onAgeChange">
           <view class="picker-label">{{text.ageLabel}}</view>

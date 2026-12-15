@@ -1,4 +1,7 @@
 {
   "navigationStyle": "custom",
-  "backgroundColor": "#e6dfd2"
+  "navigationBarTitleText": "教练对话",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#F7F7F2",
+  "disableScroll": true
 }

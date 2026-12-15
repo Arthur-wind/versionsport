@@ -119,7 +119,7 @@
   </view>
 </view>
 
-<view wx:else class="container">
+<view wx:elif="{{pageMode === 'result'}}" class="container">
   <view class="result-section">
     <view class="score-display">
       <view class="score-value">{{mainScore}}</view>
@@ -152,6 +152,7 @@
       <view class="feedback-label">{{text.feedbackLabel}}</view>
       <rich-text class="feedback-text" nodes="{{feedbackHtml}}"></rich-text>
     </view>
+    <view class="record-status">{{recordSaved ? '已同步到训练记录' : '本次结果未保存'}}</view>
 
     <view class="score-bars" wx:if="{{scoreItems.length > 0}}">
       <view class="score-item" wx:for="{{scoreItems}}" wx:key="name">
@@ -167,9 +168,13 @@
   <view class="control-section">
     <view class="action-controls">
       <button class="control-btn reset" bindtap="onBack">{{text.back}}</button>
-      <button class="control-btn start" bindtap="onSaveResult">{{text.save}}</button>
+      <button wx:if="{{recordSaved}}" class="control-btn start" bindtap="openHistory">{{text.viewHistory}}</button>
     </view>
   </view>
+</view>
+<view wx:else class="container">
+  <view class="coach-empty-card">{{text.resultMissing}}</view>
+  <button class="control-btn reset" bindtap="onBack">{{text.back}}</button>
 </view>
 
 

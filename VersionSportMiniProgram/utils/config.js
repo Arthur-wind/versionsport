@@ -1,8 +1,5 @@
-const FORCE_LOCAL_DEV = false
-const LOCAL_DEV_HOST = '10.237.191.18:8001'
-const PROD_DOMAIN = 'yzfyz.beikun.world'
-const PROD_API_BASE = `https://${PROD_DOMAIN}`
-const PROD_WS_BASE = `wss://${PROD_DOMAIN}`
+const LOCAL_DEV_HOST = '127.0.0.1:8001'
+const RELEASE_API_BASE = ''
 
 function resolveRuntimeEnv() {
   try {
@@ -14,20 +11,21 @@ function resolveRuntimeEnv() {
 }
 
 const runtimeEnv = resolveRuntimeEnv()
-const useLocalDev = FORCE_LOCAL_DEV && runtimeEnv === 'develop'
+const useLocalDev = runtimeEnv === 'develop'
+const releaseBase = RELEASE_API_BASE.trim().replace(/\/+$/, '')
+const apiBase = useLocalDev
+  ? `http://${LOCAL_DEV_HOST}`
+  : (/^https:\/\/[^/]+$/i.test(releaseBase) ? releaseBase : '')
 
 const config = {
   runtimeEnv,
   useLocalDev,
-  legalDomain: PROD_DOMAIN,
-  API_BASE: useLocalDev ? `http://${LOCAL_DEV_HOST}` : PROD_API_BASE,
-  WS_BASE: useLocalDev ? `ws://${LOCAL_DEV_HOST}` : PROD_WS_BASE,
+  API_BASE: apiBase,
+  WS_BASE: apiBase.replace(/^http/i, 'ws'),
   uploadTimeout: 300000,
   requestTimeout: 15000,
-  healthCheckTimeout: 5000,
   enableUsageTracking: runtimeEnv !== 'develop',
   debugNetwork: runtimeEnv === 'develop',
-  serverUnreachable: false,
   imageQuality: 0.8,
   exerciseTypes: {
     squat: { name: 'Squat', icon: 'S' },

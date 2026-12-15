@@ -1,86 +1,62 @@
-<view class="container">
-  <view class="header">
-    <view class="header-title">{{text.headerTitle}}</view>
-    <view class="header-subtitle">{{text.headerSubtitle}}</view>
-  </view>
-
-  <view class="banner" bindtap="openCoach">
-    <view class="banner-overlay"></view>
-    <image class="banner-image" src="/images/icons/home_page.png" mode="aspectFit"></image>
-    <view class="banner-text">
-      <view class="banner-title">{{text.bannerTitle}}</view>
-      <view class="banner-desc">{{text.bannerDesc}}</view>
-      <view class="banner-action">{{text.bannerAction}}</view>
-      <view class="ai-quota {{aiQuotaClass}}">{{aiQuotaText}}</view>
+<view class="home">
+  <view class="row intro">
+    <view class="greeting">
+      <view class="date">{{date}}</view>
+      <view class="hello">{{greeting}}</view>
+    </view>
+    <view class="check-in {{checkedIn ? 'done' : ''}}" bindtap="handleCheckin">
+      <image class="tiny" src="/images/ui/calendar.svg"/>
+      {{submitting ? '签到中' : checkedIn ? '已签到' : '签到'}}
     </view>
   </view>
 
-  <view class="checkin-card">
-    <view class="checkin-head">
-      <view class="checkin-title">{{text.checkinTitle}}</view>
-    </view>
-
-    <view class="checkin-hint">{{checkin.hintText}}</view>
-
-    <view class="checkin-action-row">
-      <button
-        class="checkin-button {{checkin.checkedIn ? 'checkin-button-done' : ''}} {{!checkin.available ? 'checkin-button-muted' : ''}}"
-        bindtap="handleCheckin"
-        loading="{{submittingCheckin}}"
-        disabled="{{submittingCheckin || (checkin.checkedIn && checkin.available) || !checkin.available}}"
-      >{{checkin.buttonText}}</button>
-    </view>
-
-    <view class="checkin-time" wx:if="{{checkin.checkinTimeText}}">{{text.checkinTimeLabel}} {{checkin.checkinTimeText}}</view>
-
-    <view class="checkin-loading" wx:if="{{loadingCheckin}}">{{text.checkinLoading}}</view>
-
-    <view class="checkin-list" wx:elif="{{checkin.exerciseStats.length > 0}}">
-      <view class="checkin-item" wx:for="{{checkin.exerciseStats}}" wx:key="exercise_type">
-        <view class="checkin-item-name">{{item.name}}</view>
-        <view class="checkin-item-meta">{{item.sessionsText}} / {{item.durationText}}</view>
-      </view>
-    </view>
-
-    <view class="checkin-empty" wx:else>{{checkin.emptyText}}</view>
-  </view>
-
-  <view class="quick-actions">
-    <view class="action-card" bindtap="goToExercise">
-      <image class="action-icon" src="/images/icons/exercise.png"></image>
-      <view class="action-title">{{text.startExercise}}</view>
-      <view class="action-desc">{{text.startExerciseDesc}}</view>
-    </view>
-
-    <view class="action-card" bindtap="goToHistory">
-      <image class="action-icon" src="/images/icons/history.png"></image>
-      <view class="action-title">{{text.history}}</view>
-      <view class="action-desc">{{text.historyDesc}}</view>
-    </view>
-
-    <view class="action-card" bindtap="goToGuide">
-      <image class="action-icon" src="/images/icons/guide.png"></image>
-      <view class="action-title">{{text.guide}}</view>
-      <view class="action-desc">{{text.guideDesc}}</view>
+  <view class="hero" bindtap="openCoach" hover-class="pressed">
+    <image class="hero-art" src="/images/ui/runner.jpg" mode="aspectFill"/>
+    <view class="hero-copy">
+      <view class="hero-title">AI 运动教练</view>
+      <view class="hero-desc">{{quota}}</view>
+      <view class="talk">去聊聊<image class="tiny" src="/images/ui/arrow.svg"/></view>
     </view>
   </view>
 
-  <view class="today-stats">
-    <view class="stats-title">{{text.statsTitle}}</view>
-    <view class="stats-grid">
-      <view class="stat-item">
-        <view class="stat-value">{{todayStats.count}}</view>
-        <view class="stat-label">{{text.totalCount}}</view>
+  <view class="panel" bindtap="goToEnergy" hover-class="pressed">
+    <view class="row">
+      <view class="heading">今日热量<view class="chevron"></view></view>
+      <view class="add" catchtap="addMeal">＋ 记饮食</view>
+    </view>
+    <view class="metrics">
+      <view class="metric intake">
+        <view class="label"><image class="ico" src="/images/ui/meal.svg"/>饮食摄入</view>
+        <view class="metric-value">{{energy ? energy.intake : '—'}}<text class="unit">千卡</text></view>
       </view>
-      <view class="stat-item">
-        <view class="stat-value">{{todayStats.duration}}</view>
-        <view class="stat-label">{{text.totalDuration}}</view>
-      </view>
-      <view class="stat-item">
-        <view class="stat-value">{{todayStats.avgScore}}</view>
-        <view class="stat-label">{{text.avgScore}}</view>
+      <view class="metric burn">
+        <view class="label"><image class="ico" src="/images/ui/fire.svg"/>运动消耗估算</view>
+        <view class="metric-value">{{energy && energy.burn !== null ? energy.burn : '—'}}<text class="unit">千卡</text></view>
       </view>
     </view>
+    <view class="hint" wx:if="{{!loggedIn}}">登录后可同步饮食和训练记录 ›</view>
+    <view class="hint" wx:elif="{{energyError}}">热量数据暂未加载，点此重试 ›</view>
+    <view class="hint" wx:elif="{{energy && energy.burn === null}}">补充体重后即可估算运动消耗 ›</view>
+  </view>
+
+  <view class="panel">
+    <view class="row">
+      <view class="heading">今日运动</view>
+      <view class="history" bindtap="goToHistory">运动记录 <view class="chevron"></view></view>
+    </view>
+    <view class="row stats">
+      <view class="stat"><view class="num">{{stats ? stats.count : '—'}}</view>训练次数</view>
+      <view class="stat"><view class="num">{{stats ? stats.duration : '—'}}</view>时长（分钟）</view>
+      <view class="stat"><view class="num">{{stats ? stats.score : '—'}}</view>平均得分</view>
+    </view>
+    <view wx:for="{{exercises}}" wx:key="exercise_type" class="row exercise">
+      <text>{{item.name}}</text><text>{{item.sessions}} 次 · {{item.minutes}} 分钟</text>
+    </view>
+    <view class="start" bindtap="goToExercise" hover-class="pressed">开始训练</view>
+  </view>
+  <view class="bottom">
+    <text wx:if="{{checkedIn && checkinTime}}" bindtap="handleCheckin">{{checkinTime}} 已签到 · 查看日历</text>
+    <view class="guide" bindtap="goToGuide"><image class="tiny" src="/images/ui/guide.svg"/>使用指南</view>
   </view>
   <root-nav current="index"></root-nav>
 </view>

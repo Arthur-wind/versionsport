@@ -5,6 +5,40 @@ class API {
     return String(config.API_BASE || '').trim()
   }
 
+  static getConfiguredBaseUrl() {
+    const baseUrl = this.getBaseUrl()
+    if (!baseUrl) {
+      const error = new Error('当前版本尚未配置服务器地址')
+      error.code = 'SERVER_NOT_CONFIGURED'
+      throw error
+    }
+    return baseUrl
+  }
+
+  static getSessionToken() {
+    const app = typeof getApp === 'function' ? getApp() : null
+    return (app && app.globalData && app.globalData.sessionToken) || ''
+  }
+
+  static authHeader(token) {
+    return token ? { Authorization: 'Bearer ' + token } : {}
+  }
+
+  static createResponseError(statusCode, data, token, invalidateSession) {
+    const detail = data && data.detail
+    const message = data && (data.message || data.error || (typeof detail === 'string' ? detail : detail && detail.message))
+    const error = new Error(message || '请求失败（' + statusCode + '）')
+    error.code = data && (data.code || (detail && detail.code))
+    error.statusCode = statusCode
+    error.response = data
+
+    if (statusCode === 401 && token && invalidateSession) {
+      getApp().expireUserSession(token)
+    }
+
+    return error
+  }
+
   static debugRequestFailure(method, requestUrl, timeout, error) {
     const shouldLog = config.debugNetwork || (error && error.code === 'NETWORK_TIMEOUT')
     if (!shouldLog) return
@@ -22,7 +56,7 @@ class API {
   static createNetworkError(err, requestUrl) {
     const rawErrMsg = String((err && err.errMsg) || '').trim()
     const lowerErrMsg = rawErrMsg.toLowerCase()
-    const error = new Error(rawErrMsg ? `network error: ${rawErrMsg}` : 'network error: unknown')
+    const error = new Error('网络请求失败，请检查网络后重试')
 
     error.code = 'NETWORK_ERROR'
     error.rawErrMsg = rawErrMsg
@@ -30,27 +64,25 @@ class API {
 
     if (lowerErrMsg.includes('url not in domain')) {
       error.code = 'INVALID_DOMAIN'
-      error.message =
-        `\u771f\u673a\u8bf7\u6c42\u57df\u540d\u672a\u914d\u7f6e\uff1a${this.getBaseUrl()}\n` +
-        '\u8bf7\u5728\u5fae\u4fe1\u516c\u4f17\u5e73\u53f0\u5c06\u8be5\u57df\u540d\u52a0\u5165 request\u3001uploadFile\u3001downloadFile\u3001socket \u5408\u6cd5\u57df\u540d\uff0c\u7136\u540e\u91cd\u65b0\u4e0a\u4f20\u4f53\u9a8c\u7248\u3002'
+      error.message = '当前服务器域名未获微信授权，请联系应用维护人员。'
       return error
     }
 
     if (lowerErrMsg.includes('ssl') || lowerErrMsg.includes('tls') || lowerErrMsg.includes('certificate')) {
       error.code = 'TLS_ERROR'
-      error.message = `\u670d\u52a1\u5668 HTTPS \u8bc1\u4e66\u6821\u9a8c\u5931\u8d25\uff0c\u8bf7\u786e\u8ba4 ${config.legalDomain} \u7684 SSL \u8bc1\u4e66\u5df2\u751f\u6548\u4e14\u8bc1\u4e66\u94fe\u5b8c\u6574\u3002`
+      error.message = '服务器 HTTPS 证书校验失败，请联系应用维护人员。'
       return error
     }
 
     if (lowerErrMsg.includes('timeout')) {
       error.code = 'NETWORK_TIMEOUT'
-      error.message = `\u8bf7\u6c42\u8d85\u65f6\uff0c\u8bf7\u68c0\u67e5 ${this.getBaseUrl()} \u662f\u5426\u53ef\u8bbf\u95ee\u3002`
+      error.message = '请求超时，请稍后重试。'
       return error
     }
 
     if (lowerErrMsg.includes('connect') || lowerErrMsg.includes('refused')) {
       error.code = 'NETWORK_UNREACHABLE'
-      error.message = `\u65e0\u6cd5\u8fde\u63a5\u5230 ${this.getBaseUrl()}\uff0c\u8bf7\u786e\u8ba4\u670d\u52a1\u7aef\u5df2\u6b63\u5e38\u542f\u52a8\u3002`
+      error.message = '暂时无法连接服务器，请检查网络后重试。'
       return error
     }
 
@@ -76,46 +108,28 @@ class API {
   }
 
   static request(url, options = {}) {
-    // 服务器已知不可达时，快速拒绝，避免长时间等待框架超时
-    if (config.serverUnreachable && !options.skipReachabilityCheck) {
-      const error = new Error('服务器暂不可达')
-      error.code = 'NETWORK_UNREACHABLE'
-      error.rawErrMsg = 'server unreachable (cached)'
-      error.requestUrl = `${config.API_BASE}${url}`
-      return Promise.reject(error)
-    }
-
     return new Promise((resolve, reject) => {
-      const requestUrl = `${config.API_BASE}${url}`
+      const requestUrl = this.getConfiguredBaseUrl() + url
+      const token = options.authenticated === false ? '' : this.getSessionToken()
       wx.request({
         url: requestUrl,
         method: options.method || 'GET',
         data: options.data || {},
         header: {
           'content-type': options.contentType || 'application/json',
-          ...options.header
+          ...options.header,
+          ...this.authHeader(token)
         },
         timeout: options.timeout || config.requestTimeout,
         success: (res) => {
-          // 恢复服务器可达标记
-          config.serverUnreachable = false
-
           if (res.statusCode >= 200 && res.statusCode < 300) {
             resolve(res.data)
             return
           }
-
-          const error = new Error((res.data && (res.data.message || res.data.error)) || `request failed: ${res.statusCode}`)
-          error.statusCode = res.statusCode
-          error.response = res.data
-          reject(error)
+          reject(this.createResponseError(res.statusCode, res.data, token, options.invalidateSession !== false))
         },
         fail: (err) => {
           const error = this.createNetworkError(err, requestUrl)
-          // 标记服务器不可达，后续请求直接快速失败
-          if (error.code === 'NETWORK_TIMEOUT' || error.code === 'NETWORK_UNREACHABLE') {
-            config.serverUnreachable = true
-          }
           this.debugRequestFailure(options.method || 'GET', requestUrl, options.timeout || config.requestTimeout, error)
           reject(error)
         }
@@ -123,72 +137,54 @@ class API {
     })
   }
 
-  static async checkServerHealth() {
-    try {
-      const response = await this.request('/health', { timeout: config.healthCheckTimeout, skipReachabilityCheck: true })
-      return response.status === 'healthy'
-    } catch (error) {
-      return false
-    }
-  }
-
   static parseUploadResponse(res) {
     try {
       return typeof res.data === 'string' ? JSON.parse(res.data) : (res.data || {})
     } catch (e) {
-      return { error: 'parse response failed' }
+      throw new Error('服务器返回了无法读取的上传结果')
     }
   }
 
-  static uploadFile(url, filePath, formData = {}, fieldName = 'file', timeout) {
+  static uploadFile(url, filePath, fieldName = 'file') {
     return new Promise((resolve, reject) => {
-      const requestUrl = `${config.API_BASE}${url}`
+      const requestUrl = this.getConfiguredBaseUrl() + url
+      const token = this.getSessionToken()
       wx.uploadFile({
         url: requestUrl,
         filePath,
         name: fieldName,
-        formData,
-        timeout: timeout || config.uploadTimeout,
+        header: this.authHeader(token),
+        timeout: config.uploadTimeout,
         success: (res) => {
-          const data = this.parseUploadResponse(res)
+          let data
+          try {
+            data = this.parseUploadResponse(res)
+          } catch (error) {
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              reject(error)
+              return
+            }
+          }
           if (res.statusCode >= 200 && res.statusCode < 300) resolve(data)
-          else reject(new Error(data.error || data.message || `upload failed: ${res.statusCode}`))
+          else reject(this.createResponseError(res.statusCode, data, token, true))
         },
         fail: (err) => {
           const error = this.createNetworkError(err, requestUrl)
-          this.debugRequestFailure('UPLOAD', requestUrl, timeout || config.uploadTimeout, error)
+          this.debugRequestFailure('UPLOAD', requestUrl, config.uploadTimeout, error)
           reject(error)
         }
       })
     })
   }
 
-  static async uploadFileWithRetry(url, filePath, formData = {}, fieldName = 'file') {
-    const maxAttempts = 2
-    let lastError = null
-
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      try {
-        const timeout = attempt === 1 ? config.uploadTimeout : config.uploadTimeout + 120000
-        return await this.uploadFile(url, filePath, formData, fieldName, timeout)
-      } catch (error) {
-        lastError = error
-        const isTimeout = String(error.message || '').toLowerCase().includes('timeout')
-        if (!isTimeout || attempt >= maxAttempts) break
-      }
-    }
-
-    throw lastError || new Error('upload failed')
+  static analyzeImage(imagePath, exerciseType = 'squat', recordKey) {
+    const query = this.buildQuery({ exercise_type: exerciseType, client_record_key: recordKey })
+    return this.uploadFile(`/analyze_image${query}`, imagePath, 'image')
   }
 
-  static analyzeImage(imagePath, exerciseType = 'squat', userId = 1) {
-    const query = this.buildQuery({ exercise_type: exerciseType, user_id: userId })
-    return this.uploadFileWithRetry(`/analyze_image${query}`, imagePath, {}, 'image')
-  }
-
-  static analyzeVideo(videoPath, exerciseType = 'squat', userId = 1) {
-    const query = this.buildQuery({ exercise_type: exerciseType, user_id: userId })
-    return this.uploadFileWithRetry(`/analyze_video${query}`, videoPath, {}, 'video')
+  static analyzeVideo(videoPath, exerciseType = 'squat', recordKey) {
+    const query = this.buildQuery({ exercise_type: exerciseType, client_record_key: recordKey })
+    return this.uploadFile(`/analyze_video${query}`, videoPath, 'video')
   }
 
   static getUserProfile(userId) {
@@ -200,11 +196,27 @@ class API {
   }
 
   static uploadUserAvatar(userId, filePath) {
-    return this.uploadFileWithRetry(`/user/avatar/upload${this.buildQuery({ user_id: userId })}`, filePath, {}, 'avatar')
+    return this.uploadFile(`/user/avatar/upload${this.buildQuery({ user_id: userId })}`, filePath, 'avatar')
   }
 
   static getExerciseHistorySummary(userId, rangeType = 'today') {
     return this.request(`/exercise_records/summary${this.buildQuery({ user_id: userId, range_type: rangeType })}`)
+  }
+
+  static getEnergyDay(date) {
+    return this.request('/energy/day' + this.buildQuery({ date }))
+  }
+
+  static addMeal(data) {
+    return this.request('/energy/meals', { method: 'POST', data })
+  }
+
+  static updateMeal(id, data) {
+    return this.request('/energy/meals/' + id, { method: 'PUT', data })
+  }
+
+  static deleteMeal(id) {
+    return this.request('/energy/meals/' + id, { method: 'DELETE' })
   }
 
   static getTodayCheckin(userId) {
@@ -244,19 +256,23 @@ class API {
   }
 
   static wechatRegister(payload) {
-    return this.request('/auth/wechat_quick_login', { method: 'POST', data: payload })
+    return this.request('/auth/wechat_quick_login', { method: 'POST', data: payload, authenticated: false })
   }
 
   static wechatLogin(payload) {
-    return this.request('/auth/wechat_login', { method: 'POST', data: payload })
+    return this.request('/auth/wechat_login', { method: 'POST', data: payload, authenticated: false })
   }
 
   static accountRegister(payload) {
-    return this.request('/auth/account_register', { method: 'POST', data: payload })
+    return this.request('/auth/account_register', { method: 'POST', data: payload, authenticated: false })
   }
 
   static accountLogin(payload) {
-    return this.request('/auth/account_login', { method: 'POST', data: payload })
+    return this.request('/auth/account_login', { method: 'POST', data: payload, authenticated: false })
+  }
+
+  static logout() {
+    return this.request('/auth/logout', { method: 'POST', timeout: 3000, invalidateSession: false })
   }
 
   static wechatQuickLogin(payload) {
@@ -304,7 +320,7 @@ class API {
   }
 
   static uploadCoachChatMedia(userId, filePath, fieldName = 'file') {
-    return this.uploadFileWithRetry(`/coach/chat/media/upload${this.buildQuery({ user_id: userId })}`, filePath, {}, fieldName)
+    return this.uploadFile(`/coach/chat/media/upload${this.buildQuery({ user_id: userId })}`, filePath, fieldName)
   }
 
   static requestLiveGuidance(payload = {}) {
@@ -320,7 +336,7 @@ class API {
   }
 
   static uploadCoachApplicationMedia(userId, filePath, fieldName = 'file') {
-    return this.uploadFileWithRetry(`/coach/applications/media/upload${this.buildQuery({ user_id: userId })}`, filePath, {}, fieldName)
+    return this.uploadFile(`/coach/applications/media/upload${this.buildQuery({ user_id: userId })}`, filePath, fieldName)
   }
 
   static getCoachDetail(coachId, viewerId = 0) {

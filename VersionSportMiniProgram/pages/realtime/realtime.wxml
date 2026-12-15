@@ -1,9 +1,9 @@
 <view class="container">
   <view class="camera-section">
-    <camera device-position="{{cameraPosition}}" flash="off" binderror="onCameraError" class="camera">
+    <camera wx:if="{{cameraEnabled}}" device-position="{{cameraPosition}}" flash="off" frame-size="small" binderror="onCameraError" class="camera">
       <cover-view class="camera-overlay">
         <cover-view class="overlay-guide">
-          <cover-view class="guide-text">{{text.guide}}</cover-view>
+          <cover-view class="guide-text">请让全身进入画面</cover-view>
           <cover-view class="guide-frame"></cover-view>
         </cover-view>
       </cover-view>
@@ -13,7 +13,7 @@
   <view class="result-section">
     <view class="score-display">
       <view class="score-value">{{currentScore}}</view>
-      <view class="score-label">{{text.scoreLabel}}</view>
+      <view class="score-label">{{hasResult ? '本次平均得分' : '当前得分'}}</view>
     </view>
 
     <view class="live-status {{liveConnected ? 'live-on' : ''}}">
@@ -23,42 +23,42 @@
 
     <view class="info-grid">
       <view class="info-item">
-        <view class="info-label">{{text.countLabel}}</view>
-        <view class="info-value">{{count}}</view>
+        <view class="info-label">{{exerciseType === 'plank' ? '支撑时长' : '完成次数'}}</view>
+        <view class="info-value">{{exerciseType === 'plank' ? holdTime + '秒' : count}}</view>
       </view>
       <view class="info-item">
-        <view class="info-label">{{text.stageLabel}}</view>
+        <view class="info-label">动作阶段</view>
         <view class="info-value">{{stage}}</view>
       </view>
       <view class="info-item">
-        <view class="info-label">{{text.durationLabel}}</view>
+        <view class="info-label">训练时长</view>
         <view class="info-value">{{duration}}秒</view>
       </view>
     </view>
 
     <view class="feedback-box">
-      <view class="feedback-label">{{text.feedbackLabel}}</view>
+      <view class="feedback-label">动作反馈</view>
       <view class="feedback-text">{{feedback}}</view>
     </view>
 
-    <view class="score-bars" wx:if="{{detailedScores}}">
+    <view class="score-bars" wx:if="{{scoreItems.length && training}}">
       <view class="score-item" wx:for="{{scoreItems}}" wx:key="name">
         <view class="score-name">{{item.name}}</view>
         <view class="score-bar"><view class="score-fill {{item.levelClass}}" style="width: {{item.score}}%"></view></view>
-        <view class="score-number">{{item.score}}{{text.pointUnit}}</view>
+        <view class="score-number">{{item.score}}分</view>
       </view>
     </view>
   </view>
 
   <view class="control-section">
     <view class="camera-controls">
-      <button class="control-btn camera-btn" bindtap="switchCamera" disabled="{{isRecording || isProcessing}}">{{text.switchCamera}}</button>
+      <button class="control-btn camera-btn" bindtap="switchCamera" disabled="{{starting || training || saving}}">切换镜头</button>
     </view>
     <view class="action-controls">
-      <button class="control-btn {{isRecording ? 'stop' : 'start'}}" bindtap="toggleAnalysis" disabled="{{isProcessing}}">
-        {{isProcessing ? text.processingAction : (isRecording ? text.stop : text.start)}}
+      <button class="control-btn {{training ? 'stop' : 'start'}}" bindtap="toggleAnalysis" disabled="{{starting || saving}}">
+        {{starting ? '连接中…' : (training ? '结束训练' : '开始训练')}}
       </button>
-      <button class="control-btn reset" bindtap="resetAnalysis" disabled="{{isRecording || isProcessing || !hasResult}}">{{text.reset}}</button>
+      <button wx:if="{{hasResult}}" class="control-btn reset" bindtap="saveTraining" loading="{{saving}}" disabled="{{saving || recordSaved}}">{{recordSaved ? '已保存' : '保存训练'}}</button>
     </view>
   </view>
 </view>

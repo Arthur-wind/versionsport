@@ -1,0 +1,267 @@
+page {
+  height: 100%;
+  background: #F7F7F2;
+  color: #182E29;
+}
+
+.chat-page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.chat-page button {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  line-height: 1.5;
+  background: transparent;
+  border-radius: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.chat-page button::after {
+  border: none;
+}
+
+.chat-header {
+  flex: none;
+  background: #FFFFFF;
+  border-bottom: 1rpx solid #E6EBE7;
+}
+
+.chat-nav {
+  display: flex;
+  align-items: center;
+  min-height: 88rpx;
+  box-sizing: border-box;
+}
+
+.chat-nav .nav-back {
+  width: 88rpx;
+  height: 100%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.back-icon {
+  width: 18rpx;
+  height: 18rpx;
+  margin-left: 8rpx;
+  border-left: 4rpx solid #182E29;
+  border-bottom: 4rpx solid #182E29;
+  transform: rotate(45deg);
+}
+
+.header-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-name,
+.header-status {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.header-name {
+  font-size: 31rpx;
+  font-weight: 650;
+  line-height: 1.28;
+}
+
+.header-status {
+  color: #587068;
+  font-size: 21rpx;
+  line-height: 1.45;
+}
+
+.chat-scroll {
+  flex: 1;
+  height: 0;
+  min-height: 0;
+}
+
+.chat-list {
+  padding: 0 26rpx;
+}
+
+.chat-end {
+  height: 12rpx;
+}
+
+.message-time {
+  margin: 32rpx 0 24rpx;
+  color: #697B74;
+  font-size: 23rpx;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  margin: 26rpx 0;
+}
+
+.message-row-self {
+  flex-direction: row-reverse;
+}
+
+.message-avatar {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  background: #DFF3E8;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-initial {
+  color: #175744;
+  font-size: 28rpx;
+  font-weight: 650;
+}
+
+.message-body {
+  max-width: 76%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.message-row-self .message-body {
+  align-items: flex-end;
+}
+
+.message-bubble,
+.voice-bubble,
+.plan-bubble,
+.media-bubble {
+  max-width: 100%;
+  box-sizing: border-box;
+  box-shadow: 0 3rpx 14rpx rgba(23, 59, 48, .045);
+}
+
+.message-bubble {
+  padding: 20rpx 26rpx;
+}
+
+.bubble-other {
+  background: #FFFFFF;
+  border-radius: 8rpx 30rpx 30rpx 30rpx;
+  color: #182E29;
+}
+
+.bubble-self {
+  background: #175744;
+  border-radius: 30rpx 8rpx 30rpx 30rpx;
+  color: #FFFFFF;
+}
+
+.message-text {
+  font-size: 30rpx;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.state-text {
+  color: #60736C;
+  font-size: 27rpx;
+  line-height: 1.55;
+  text-align: center;
+  padding: 64rpx 28rpx;
+}
+
+.composer {
+  flex: none;
+  padding: 18rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: #FFFFFF;
+  border-top: 1rpx solid #E6EBE7;
+}
+
+.keyboard-open .composer {
+  padding-bottom: 16rpx;
+}
+
+.composer-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 16rpx;
+}
+
+.composer-center {
+  min-width: 0;
+  flex: 1;
+  min-height: 86rpx;
+  border-radius: 34rpx;
+  box-sizing: border-box;
+  background: #F3F5F1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.composer-input {
+  box-sizing: border-box;
+  padding: 18rpx 26rpx;
+  width: 100%;
+  max-height: 216rpx;
+  min-height: 46rpx;
+  color: #182E29;
+  font-size: 30rpx;
+  line-height: 1.5;
+}
+
+.input-placeholder {
+  color: #74817C;
+}
+
+.composer .send-btn {
+  width: 86rpx;
+  height: 86rpx;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: white;
+  background: #EE642F;
+}
+
+.composer .send-btn[disabled] {
+  color: #7F958B;
+  background: #E9EFE9;
+}
+
+.send-arrow {
+  position: relative;
+  width: 5rpx;
+  height: 35rpx;
+  border-radius: 6rpx;
+  background: currentColor;
+}
+
+.send-arrow::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 2rpx;
+  width: 20rpx;
+  height: 20rpx;
+  border-left: 5rpx solid currentColor;
+  border-top: 5rpx solid currentColor;
+  border-radius: 3rpx 0 0;
+  transform: translateX(-50%) rotate(45deg);
+}

@@ -1,11 +1,24 @@
 {
   "description": "VersionSportMiniProgram",
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {
+        "value": "images/exercise/jump_jack.png",
+        "type": "file"
+      },
+      {
+        "value": "images/exercise/shoulder_press.png",
+        "type": "file"
+      },
+      {
+        "value": "images/exercise/bicep_curl.png",
+        "type": "file"
+      }
+    ],
     "include": []
   },
   "setting": {
-    "urlCheck": false,
+    "urlCheck": true,
     "es6": true,
     "enhance": false,
     "postcss": true,
@@ -52,7 +65,6 @@
   "compileType": "miniprogram",
   "miniprogramRoot": "./",
   "libVersion": "2.24.4",
-  "appid": "wxfef55b0d39d61e8d",
   "projectname": "VersionSportMiniProgram",
   "isGameTourist": false,
   "condition": {
@@ -76,5 +88,6 @@
     }
   },
   "simulatorPluginLibVersion": {},
-  "editorSetting": {}
+  "editorSetting": {},
+  "appid": "wxfef55b0d39d61e8d"
 }

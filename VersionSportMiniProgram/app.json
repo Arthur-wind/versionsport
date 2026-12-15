@@ -1,6 +1,8 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/energy/energy",
+    "pages/energy/meal",
     "pages/coach/coach",
     "pages/history/history",
     "pages/exercise/exercise",
@@ -24,10 +26,10 @@
   ],
   "window": {
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#1E293B",
+    "navigationBarBackgroundColor": "#F7F7F2",
     "navigationBarTitleText": "VersionSport",
-    "navigationBarTextStyle": "white",
-    "backgroundColor": "#F7F3EB"
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F7F7F2"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"

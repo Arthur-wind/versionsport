@@ -1,48 +1,46 @@
-<view class="page">
-  <view class="bg-orb orb-left"></view>
-  <view class="bg-orb orb-right"></view>
-
-  <view class="hero">
-    <view class="status-bar" style="height: {{statusBarHeight}}px;"></view>
-    <view class="hero-top">
-      <view class="back-btn" bindtap="goBack">{{text.back}}</view>
-    </view>
-    <view class="hero-title">{{text.title}}</view>
-    <view class="hero-desc">{{text.desc}}</view>
-    <view class="tab-row">
-      <view class="tab-item {{activeMode === 'wechat' ? 'tab-item-active' : ''}}" data-mode="wechat" bindtap="switchMode">{{text.wechatTab}}</view>
-      <view class="tab-item {{activeMode === 'account' ? 'tab-item-active' : ''}}" data-mode="account" bindtap="switchMode">{{text.accountTab}}</view>
-    </view>
-    <view class="tab-hint">{{activeMode === 'wechat' ? text.wechatHint : text.accountHint}}</view>
+<view class="login-page">
+  <view style="height: {{statusBarHeight}}px;"></view>
+  <view class="login-nav">
+    <button class="back-button" bindtap="goBack" hover-class="login-pressed">
+      <view class="back-chevron"></view>{{text.back}}
+    </button>
   </view>
 
-  <view class="sheet">
-    <view class="section-card" wx:if="{{activeMode === 'wechat'}}">
-      <view class="section-tag">{{text.wechatCardTitle}}</view>
-      <view class="mode-card">
-        <view class="mode-copy-title">{{text.wechatCardTitle}}</view>
-        <view class="mode-copy-desc">{{text.wechatCardDesc}}</view>
-      </view>
-      <button class="submit-btn submit-btn-wechat" bindtap="onWechatLogin" loading="{{submitting}}" disabled="{{submitting}}">{{text.wechatSubmit}}</button>
+  <view class="login-hero">
+    <image class="login-hero-art" src="/images/ui/runner.jpg" mode="aspectFill" />
+    <view class="login-hero-copy">
+      <view class="login-title">{{text.title}}</view>
+      <view class="login-desc">{{text.desc}}</view>
+    </view>
+  </view>
+
+  <view class="login-panel">
+    <view class="login-tabs">
+      <button class="login-tab {{activeMode === 'wechat' ? 'login-tab-active' : ''}}" data-mode="wechat" bindtap="switchMode" disabled="{{submitting}}" hover-class="login-pressed">{{text.wechatTab}}</button>
+      <button class="login-tab {{activeMode === 'account' ? 'login-tab-active' : ''}}" data-mode="account" bindtap="switchMode" disabled="{{submitting}}" hover-class="login-pressed">{{text.accountTab}}</button>
     </view>
 
-    <view class="section-card" wx:else>
-      <view class="section-tag">{{text.accountTab}}</view>
-      <view class="field-card">
+    <view class="login-notice" wx:if="{{sessionExpired}}">登录已过期，请重新登录。</view>
+    <view class="login-form" wx:if="{{activeMode === 'wechat'}}">
+      <view class="wechat-note">{{wechatReady ? text.wechatCardDesc : (checkingWechat ? '正在检查微信登录服务…' : wechatNotice)}}</view>
+      <button wx:if="{{wechatReady}}" class="login-submit" bindtap="onWechatLogin" loading="{{submitting}}" disabled="{{submitting || checkingWechat}}" hover-class="login-pressed">{{text.wechatSubmit}}</button>
+      <button wx:else class="login-submit" bindtap="refreshWechat" loading="{{checkingWechat}}" disabled="{{checkingWechat}}" hover-class="login-pressed">重新检测</button>
+    </view>
+    <view class="login-form" wx:else>
+      <label class="login-field" for="login-account">
         <view class="field-label">{{text.accountLabel}}</view>
-        <input class="field-input" placeholder="{{text.accountPlaceholder}}" maxlength="60" value="{{account}}" bindinput="onAccountInput" />
-      </view>
-      <view class="field-card compact-top">
+        <input id="login-account" class="field-input" placeholder="{{text.accountPlaceholder}}" placeholder-class="field-placeholder" maxlength="60" value="{{account}}" bindinput="onAccountInput" />
+      </label>
+      <label class="login-field" for="login-password">
         <view class="field-label">{{text.passwordLabel}}</view>
-        <input class="field-input" password="true" placeholder="{{text.passwordPlaceholder}}" maxlength="32" value="{{password}}" bindinput="onPasswordInput" />
-      </view>
-      <button class="submit-btn" bindtap="onAccountLogin" loading="{{submitting}}" disabled="{{submitting}}">{{text.accountSubmit}}</button>
+        <input id="login-password" class="field-input" password="true" placeholder="{{text.passwordPlaceholder}}" placeholder-class="field-placeholder" maxlength="32" value="{{password}}" bindinput="onPasswordInput" />
+      </label>
+      <button class="login-submit" bindtap="onAccountLogin" loading="{{submitting}}" disabled="{{submitting}}" hover-class="login-pressed">{{text.accountSubmit}}</button>
     </view>
 
-    <view class="footer-note">{{text.footer}}</view>
-    <view class="link-row">
-      <text class="link-prefix">{{text.noAccount}}</text>
-      <text class="link-btn" bindtap="goRegister">{{text.goRegister}}</text>
+    <view class="register-row">
+      <text>{{text.noAccount}}</text>
+      <button class="register-button" bindtap="goRegister" hover-class="login-pressed">{{text.goRegister}}</button>
     </view>
   </view>
 </view>

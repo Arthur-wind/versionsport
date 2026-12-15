@@ -3,9 +3,9 @@ const exerciseOptions = [
   { id: 'pushup', name: '俯卧撑', image: '/images/exercise/pushup.png' },
   { id: 'plank', name: '平板支撑', image: '/images/exercise/plank.png' },
   { id: 'lunge', name: '弓步蹲', image: '/images/exercise/lunge.png' },
-  { id: 'jumping_jack', name: '开合跳', image: '/images/exercise/jump_jack.png' },
-  { id: 'shoulder_press', name: '肩上推举', image: '/images/exercise/shoulder_press.png' },
-  { id: 'bicep_curl', name: '二头弯举', image: '/images/exercise/bicep_curl.png' }
+  { id: 'jumping_jack', name: '开合跳', image: '/images/exercise/jump_jack.jpg' },
+  { id: 'shoulder_press', name: '肩上推举', image: '/images/exercise/shoulder_press.jpg' },
+  { id: 'bicep_curl', name: '二头弯举', image: '/images/exercise/bicep_curl.jpg' }
 ]
 
 const exerciseGuideMap = {

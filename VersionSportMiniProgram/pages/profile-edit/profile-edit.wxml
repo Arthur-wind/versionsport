@@ -63,7 +63,7 @@
         <view class="picker-row">
           <view class="picker-label">{{text.weightLabel}}</view>
           <view class="picker-meta">
-            <view class="picker-value">{{weightValue}} {{text.kgUnit}}</view>
+            <view class="picker-value">{{weightValue ? weightValue + ' ' + text.kgUnit : '选填'}}</view>
             <view class="picker-arrow">></view>
           </view>
         </view>

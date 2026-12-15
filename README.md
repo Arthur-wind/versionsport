@@ -21,8 +21,7 @@
 - [配置说明](#配置说明)
 - [API 概览](#api-概览)
 - [数据库](#数据库)
-- [部署](#部署)
-- [安全说明](#安全说明)
+- [部署与体验版](#部署与体验版)
 - [开发说明](#开发说明)
 
 ---
@@ -31,8 +30,8 @@
 
 | 模块 | 目录 | 技术 | 说明 |
 | --- | --- | --- | --- |
-| 小程序前端 | `VersionSportMiniProgram/` | 微信原生框架（WXML/WXSS/JS） | 21 个页面，面向普通用户、教练、管理员三类角色 |
-| 后端服务 | `VersionSport/` | FastAPI + Uvicorn | 53 个 REST 接口 + WebSocket，约 5,800 行 |
+| 小程序前端 | `VersionSportMiniProgram/` | 微信原生框架（WXML/WXSS/JS） | 面向普通用户、教练和管理员 |
+| 后端服务 | `VersionSport/` | FastAPI + Uvicorn | REST 接口和 WebSocket |
 | 视觉算法 | `VersionSport/vision_core.py`、`exercise_analyzers.py` | MediaPipe + OpenCV | 姿态关键点、关节角度、动作计数与四维评分 |
 | 运营后台 | `VersionSport/admin.html` | 原生 HTML/JS | 用户管理、教练审核、数据大盘 |
 
@@ -51,7 +50,8 @@
 - **真人教练体系**：教练申请、学员绑定、教练会话（文字 / 图片 / 视频）。
 - **训练计划**：模板库、自建计划、教练下发计划、完成打卡。
 - **运动记录与统计**：历史记录、按时间维度的汇总统计、签到日历。
-- **账号体系**：微信一键登录 / 账号密码登录与注册、资料编辑、头像上传、VIP 开通入口。
+- **每日热量**支持按餐记录饮食，用当前体重和计时训练估算额外运动消耗。[查看计算方式](VersionSportMiniProgram/README.md#每日热量)
+- **账号体系**：微信一键登录 / 账号密码登录与注册、资料编辑、头像上传、用训练金币兑换会员。
 
 ### 管理端
 
@@ -90,7 +90,7 @@
 ├── VersionSportMiniProgram/          # 微信小程序
 │   ├── app.js / app.json / app.wxss  # 全局入口、页面注册、全局样式
 │   ├── components/root-nav/          # 自定义底部导航组件
-│   ├── pages/                        # 21 个页面
+│   ├── pages/                        # 23 个页面
 │   │   ├── index/                    # 首页
 │   │   ├── exercise/                 # 运动选择
 │   │   ├── realtime/                 # 实时纠正（相机 + WebSocket）
@@ -131,77 +131,31 @@
 
 ## 快速开始
 
-### 环境要求
-
-- Python 3.10+（开发环境实测 3.13）
-- MySQL 8.0+
-- 微信开发者工具（基础库 2.24.4 及以上）
-- 一个已注册的小程序 AppID
-
-### 1. 启动后端
-
-```bash
-cd VersionSport
-
-# 创建虚拟环境
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# macOS / Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
-
-# 复制并填写环境变量
-copy .env.example .env      # Windows
-cp .env.example .env        # macOS / Linux
-
-python api_server.py        # 默认监听 8001
-```
-
-启动后访问 `http://127.0.0.1:8001/health`，返回 `{"status":"healthy"}` 即为正常。
-
-### 2. 初始化数据库
-
-```bash
-mysql -u root -p < versionsport_db_full.sql
-# 可选：导入管理后台演示数据
-mysql -u root -p versionsport_db < mock_admin_data.sql
-```
-
-### 3. 运行小程序
-
-1. 用微信开发者工具打开 `VersionSportMiniProgram` 目录
-2. 在 `project.config.json` 中填入自己的 AppID
-3. 本地联调时修改 `utils/config.js`：把 `FORCE_LOCAL_DEV` 置为 `true`，并将 `LOCAL_DEV_HOST` 改成自己电脑的局域网 IP（真机调试需同一网段）
-4. 开发者工具「详情 → 本地设置」勾选 **不校验合法域名**
-5. 编译运行
-
-> 真机预览前，需要在微信公众平台把后端域名加入 **request / uploadFile / downloadFile / socket** 四类合法域名。
-
----
+1. 按[后端本地启动指南](VersionSport/SETUP_GUIDE.md)准备 64 位 Python 3.12 和 MySQL，使用 `VersionSport/schema.sql` 初始化数据库。
+2. 启动后端后访问 `http://127.0.0.1:8001/health`，确认 `status` 为 `healthy`，`database_status` 为 `connected`。
+3. 用微信开发者工具导入 `VersionSportMiniProgram`。模拟器默认连接 `http://127.0.0.1:8001`，在本地设置中勾选「不校验合法域名」。
+4. 先用账号密码注册并登录。在「运动」选择动作，上传一张人体清晰入镜的照片或一条不超过 30 秒的视频。完成分析后，在「运动记录」确认成绩，然后到首页签到。
+5. 真机调试和体验版请按[小程序运行说明](VersionSportMiniProgram/README.md)配置。微信登录需要使用同一小程序的 AppID 和 AppSecret。
 
 ## 配置说明
 
-后端全部配置走 `.env`：
+复制 `VersionSport/.env.example` 为同目录的 `.env`。服务会读取该文件，系统环境变量优先。
 
-| 变量 | 说明 | 示例 |
-| --- | --- | --- |
-| `HOST` / `PORT` | 监听地址与端口 | `127.0.0.1:8001` |
-| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | MySQL 连接 | `versionsport_db` |
-| `DB_POOL_SIZE` | 连接池大小 | `5` |
-| `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 小程序凭证，用于 `jscode2session` | — |
-| `AI_API_BASE_URL` / `AI_API_KEY` / `AI_MODEL` | 大模型服务（兼容 OpenAI 协议） | DashScope `qwen-turbo` |
-| `ALLOWED_ORIGINS` / `TRUSTED_HOSTS` | CORS 与可信主机 | 生产域名 |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 管理后台账号 | — |
-
-小程序端配置集中在 `utils/config.js`：`API_BASE`、`WS_BASE`、各类超时与评分档位。
-
----
+| 变量 | 用途 |
+| --- | --- |
+| `HOST` / `PORT` | API 监听地址和端口，默认 `127.0.0.1:8001` |
+| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | 本地或部署环境的数据库连接 |
+| `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 微信注册和登录使用的小程序凭证 |
+| `AI_API_KEY` / `AI_MODEL` / `AI_API_BASE_URL` | 可选云端问答。未配置密钥时使用中文动作指南和本地模型 |
+| `COACH_LOCAL_MODEL` | 可选的本地 GGUF 模型路径，详见[中文教练配置](VersionSport/SETUP_GUIDE.md#中文教练) |
+| `APP_SESSION_TTL_HOURS` | 小程序登录有效期，默认 168 小时 |
+| `MEDIA_SIGNING_KEY` | 私有附件链接的签名密钥。多进程部署时各进程使用同一密钥 |
+| `ALLOWED_ORIGINS` / `TRUSTED_HOSTS` | 允许的网页来源和 API 主机名 |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 选填，配置后初始化运营后台账号 |
 
 ## API 概览
 
-后端共 53 个接口，按模块划分：
+主要接口如下。需登录的接口使用 `Authorization: Bearer <token>`。
 
 | 模块 | 路径前缀 | 示例 |
 | --- | --- | --- |
@@ -225,43 +179,15 @@ mysql -u root -p versionsport_db < mock_admin_data.sql
 
 ## 数据库
 
-- 引擎：MySQL 8.0，字符集 `utf8mb4`
-- 建库脚本：`versionsport_db_full.sql`
-- 主要表：`users`、`exercise_records`、`checkins`、`training_plans`、`coach_bindings`、`coach_binding_requests`、`coach_applications`、`chat_messages`、`vip_memberships`、`app_usage_logs`
+新环境使用 `VersionSport/schema.sql` 建立基础表，后端启动时会补齐训练计划、签到、教练申请和登录会话等表。仓库根目录的 SQL 导出和模拟管理数据用于历史恢复或演示。已有数据库先备份，再在测试库演练升级。
 
-服务启动时会自动补建教练申请、用户资料等扩展字段，因此升级时无需手工迁移。
+登录接口签发可退出的会话，后端从会话确定操作账号。历史密码会在账号正常登录后迁移为带随机盐的密码哈希。用户上传的运动照片和视频用于本次分析，数据库保存训练成绩。教练申请材料仅供申请人和审核员查看，聊天附件需要从会话获取临时链接。
 
----
+## 部署与体验版
 
-## 部署
+`VersionSport/deploy/` 提供 systemd 和 Nginx 配置示例。将后端和数据库部署到自己的服务器，用自己的域名配置 TLS，在小程序中填写 `RELEASE_API_BASE`，并在微信公众平台登记同一域名的请求、上传、下载和 WebSocket 地址。
 
-`VersionSport/deploy/` 提供了开箱即用的部署文件：
-
-- `versionsport.service`：systemd 单元，以 `versionsport` 用户运行 `.venv` 中的 uvicorn，监听 `127.0.0.1:8001`
-- `nginx.beikun.world.conf`：Nginx 反向代理 + HTTPS + 静态资源
-- `bootstrap_ubuntu.sh`：Ubuntu 一键初始化
-
-```bash
-sudo cp deploy/versionsport.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now versionsport
-```
-
----
-
-## 安全说明
-
-> ⚠️ **当前版本的身份校验是为内网演示设计的，公网部署前必须改造。**
-
-现状：登录接口只返回 `user_id`，之后所有请求通过查询参数 `?user_id=` 标识身份，服务端据此判断角色。这意味着：
-
-- 任何人构造别人的 `user_id` 即可读写其资料、聊天记录与运动数据；
-- 管理员接口仅校验传入的 `user_id` 是否为 admin，存在越权风险；
-- 账号密码使用无盐 SHA-256 存储。
-
-**建议改造**：登录签发 JWT 或随机 token 并由小程序持久化，请求统一携带 `Authorization` 头，服务端从 token 解析身份、不再信任入参；密码改用 bcrypt / argon2；管理接口增加服务端角色中间件。
-
----
+提交审核前，用开发者工具生成体验版，在真机上验证微信登录、相机和相册授权、实时纠正、训练历史和退出后重新登录。按实际处理的数据配置小程序隐私保护指引，启用真人教练之前核对申请材料的收集范围和保留期限。[微信小程序开发文档](https://developers.weixin.qq.com/miniprogram/dev/framework/)
 
 ## 开发说明
 

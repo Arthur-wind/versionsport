@@ -1,43 +1,104 @@
-<view class="page">
-  <view class="hero-card">
-    <view class="hero-tag">COACH</view>
-    <view class="hero-title">你的专属教练</view>
-    <view class="hero-desc">可以问动作标准、训练安排、呼吸节奏和常见错误，当前支持文字问答。</view>
-    <view class="quota-tip {{quotaClass}}">{{quotaText}}</view>
+<template name="coachFace">
+  <view class="coach-face">
+    <view class="face-band"></view>
+    <view class="face-eyes"></view>
+    <view class="face-smile"></view>
+  </view>
+</template>
+
+<view class="chat-page {{keyboardHeight ? 'keyboard-open' : ''}}" style="padding-bottom: {{keyboardHeight}}px">
+  <view class="chat-header" style="padding-top: {{statusBarHeight}}px">
+    <view class="chat-nav" style="height: {{navBarHeight}}px; padding-right: {{capsuleWidth}}px">
+      <button class="nav-back" aria-label="返回" bindtap="goBack"><view class="back-icon"></view></button>
+      <view class="header-copy">
+        <view class="header-name">AI 运动教练</view>
+        <view class="header-status">{{quotaText}}</view>
+      </view>
+      <button wx:if="{{messages.length}}" class="new-chat" aria-label="清空本次对话" bindtap="clearConversation" disabled="{{sending}}">
+        <view class="refresh-icon"></view>
+      </button>
+    </view>
   </view>
 
-  <scroll-view class="suggestion-row" scroll-x="true" enable-flex="true" show-scrollbar="false">
-    <view class="suggestion-row-inner">
-      <view class="suggestion-chip" wx:for="{{suggestions}}" wx:key="*this" data-question="{{item}}" bindtap="useSuggestion">{{item}}</view>
-    </view>
-  </scroll-view>
-
-  <scroll-view class="chat-list" scroll-y="true" scroll-into-view="{{scrollIntoView}}">
-    <view class="message-card {{item.role}}" wx:for="{{messages}}" wx:key="id" id="{{item.id}}">
-      <view class="message-role">{{item.role === 'assistant' ? '教练' : '你'}}</view>
-      <view class="message-content">{{item.content}}</view>
-
-      <view class="knowledge-list" wx:if="{{item.knowledgeCards && item.knowledgeCards.length}}">
-        <view class="knowledge-card" wx:for="{{item.knowledgeCards}}" wx:for-item="card" wx:key="id">
-          <view class="knowledge-title">{{card.title}}</view>
-          <view class="knowledge-summary">{{card.summary}}</view>
+  <scroll-view class="chat-scroll" scroll-y="true" scroll-into-view="{{scrollIntoView}}" show-scrollbar="{{false}}">
+    <view wx:if="{{!messages.length}}" class="welcome">
+      <view class="welcome-greeting">
+        <view class="welcome-copy">
+          <view class="greeting-name">你好，{{profileName}}</view>
+          <view class="welcome-title">今天想练什么？</view>
+        </view>
+        <view class="welcome-figure">
+          <view class="figure-halo"></view>
+          <template is="coachFace" />
+          <view class="spark spark-big"></view>
+          <view class="spark spark-small"></view>
         </view>
       </view>
+      <view class="starter-caption" wx:if="{{canAsk}}">试着问我</view>
+      <view wx:if="{{canAsk}}" class="starter-list">
+        <button class="starter" wx:for="{{suggestions}}" wx:key="*this" bindtap="useSuggestion" data-question="{{item}}" hover-class="starter-pressed">
+          <view class="starter-symbol symbol-{{index}}"><view class="starter-icon"></view></view>
+          <text class="starter-text">{{item}}</text>
+          <view class="diagonal-arrow"></view>
+        </button>
+      </view>
+      <view wx:else class="state-text">{{quotaText}}</view>
     </view>
 
-    <view class="typing-state" wx:if="{{sending}}">教练正在打字...</view>
+    <view wx:else class="chat-list">
+      <block wx:for="{{messages}}" wx:key="id">
+        <view class="message-time" wx:if="{{item.timeText}}">{{item.timeText}}</view>
+        <view class="message-row {{item.role === 'user' ? 'message-row-self' : 'message-row-other'}}" id="{{item.id}}">
+          <view class="message-avatar avatar-coach" wx:if="{{item.role === 'assistant'}}"><template is="coachFace" /></view>
+          <image class="message-avatar" wx:elif="{{avatarUrl}}" src="{{avatarUrl}}" mode="aspectFill" binderror="resetAvatar"></image>
+          <view class="message-avatar avatar-initial" wx:else>{{initial}}</view>
+          <view class="message-body">
+            <view class="message-bubble {{item.role === 'user' ? 'bubble-self' : 'bubble-other'}}">
+              <view wx:if="{{item.sourceLabel}}" class="source-label">{{item.sourceLabel}}</view>
+              <text class="message-text" user-select="true">{{item.content}}</text>
+              <block wx:if="{{item.knowledgeCards.length}}">
+                <button class="reference-toggle" data-id="{{item.id}}" bindtap="toggleKnowledge">
+                  <text>{{item.expanded ? '收起参考要点' : '查看参考要点'}}</text>
+                  <view class="fold-arrow {{item.expanded ? 'folded' : ''}}"></view>
+                </button>
+                <view wx:if="{{item.expanded}}" class="knowledge-list">
+                  <view class="knowledge-card" wx:for="{{item.knowledgeCards}}" wx:for-item="card" wx:key="id">
+                    <view class="knowledge-title">{{card.title}}</view>
+                    <view class="knowledge-summary">{{card.summary}}</view>
+                  </view>
+                </view>
+              </block>
+            </view>
+            <button wx:if="{{item.error}}" class="retry-button" bindtap="retryQuestion" data-id="{{item.id}}" disabled="{{sending || !canAsk}}">
+              {{item.error}} · 点击重试
+            </button>
+          </view>
+        </view>
+      </block>
+      <view class="message-row" id="thinking" wx:if="{{sending}}">
+        <view class="message-avatar avatar-coach"><template is="coachFace" /></view>
+        <view class="typing bubble-other" aria-label="教练正在回复"><view></view><view></view><view></view></view>
+      </view>
+      <view id="chat-end" class="chat-end"></view>
+    </view>
   </scroll-view>
 
-  <view class="composer-card">
-    <textarea
-      class="composer-input"
-      maxlength="300"
-      placeholder="例如：如何正确做深蹲？"
-      value="{{inputValue}}"
-      bindinput="onInput"
-      auto-height
-      cursor-spacing="24"
-    ></textarea>
-    <button class="send-button" bindtap="sendCurrentInput" loading="{{sending}}" disabled="{{sending}}">发送</button>
+  <view class="composer">
+    <scroll-view wx:if="{{messages.length && !sending && canAsk}}" class="suggestion-row" scroll-x="true" show-scrollbar="{{false}}">
+      <view class="suggestion-inner">
+        <button class="suggestion-chip" wx:for="{{suggestions}}" wx:key="*this" data-question="{{item}}" bindtap="useSuggestion">{{item}}</button>
+      </view>
+    </scroll-view>
+    <view wx:if="{{canAsk || sending}}" class="composer-bar">
+      <view class="composer-center">
+        <textarea class="composer-input" maxlength="300" auto-height="{{true}}" confirm-type="send" confirm-hold="{{true}}"
+          adjust-position="{{false}}" bindkeyboardheightchange="keyboardChanged" bindfocus="keyboardChanged" bindblur="keyboardClosed"
+          placeholder="输入你的训练问题…" placeholder-class="input-placeholder"
+          value="{{inputValue}}" bindinput="onInput" bindconfirm="sendCurrentInput"></textarea>
+      </view>
+      <button class="send-btn" aria-label="发送问题" disabled="{{!canSend || sending}}" loading="{{sending}}" bindtap="sendCurrentInput">
+        <view wx:if="{{!sending}}" class="send-arrow"></view>
+      </button>
+    </view>
   </view>
 </view>

@@ -1,9 +1,10 @@
 const API = require('../../utils/api.js')
+const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 function resolveRoleLabel(role) {
   if (role === 'coach') return '\u6559\u7ec3'
   if (role === 'admin') return '\u7ba1\u7406\u5458'
-  return 'VIP'
+  return role === 'vip' ? 'VIP' : '普通用户'
 }
 
 function resolveRoleClass(role) {
@@ -30,7 +31,6 @@ Page({
       totalDurationLine2: '(\u5206\u949f)',
       avgScore: '\u5e73\u5747\u5f97\u5206',
       history: '\u8fd0\u52a8\u8bb0\u5f55',
-      achievements: '\u6210\u5c31\u7cfb\u7edf',
       goals: '\u7d2f\u8ba1\u7b7e\u5230',
       coachEntry: '\u6211\u7684\u6559\u7ec3',
       coachStudentEntry: '\u6211\u7684\u5b66\u5458',
@@ -40,11 +40,8 @@ Page({
       feedback: '\u610f\u89c1\u53cd\u9988',
       version: '\u7248\u672c 1.0.0',
       vipOnlyPrompt: '\u5347\u7ea7\u4e3aVIP\u540e\u624d\u53ef\u8fdb\u5165',
-      achievementsPending: '\u6210\u5c31\u7cfb\u7edf\u5f00\u53d1\u4e2d',
       coachAlready: '\u5f53\u524d\u5df2\u662f\u6559\u7ec3\u8eab\u4efd',
       adminHold: '\u7ba1\u7406\u5458\u8bf7\u4f7f\u7528\u7ba1\u7406\u540e\u53f0',
-      feedbackTitle: '\u610f\u89c1\u53cd\u9988',
-      feedbackContent: '\u8bf7\u901a\u8fc7\u4ee5\u4e0b\u65b9\u5f0f\u8054\u7cfb\u6211\u4eec\n\n\u90ae\u7bb1\uff1afeedback@example.com\n\u7535\u8bdd\uff1a400-800-1234'
     },
     isLoggedIn: false,
     avatarUrl: '/images/icons/default.png',
@@ -60,10 +57,6 @@ Page({
     showCoachApplyEntry: false,
     todayStats: { count: 0, duration: 0, avgScore: 0 },
     currentUser: null
-  },
-
-  onLoad() {
-    this.refreshPage()
   },
 
   onShow() {
@@ -213,8 +206,8 @@ Page({
     this.goToLoginPage()
   },
 
-  onAchievements() {
-    wx.showToast({ title: this.data.text.achievementsPending, icon: 'none' })
+  onEnergy() {
+    openRootPage(ROOT_ROUTES.energy)
   },
 
   onGoals() {
@@ -282,13 +275,5 @@ Page({
       return
     }
     wx.navigateTo({ url: '/pages/vip/vip' })
-  },
-
-  onFeedback() {
-    wx.showModal({
-      title: this.data.text.feedbackTitle,
-      content: this.data.text.feedbackContent,
-      showCancel: false
-    })
   }
 })

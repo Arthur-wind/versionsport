@@ -1,5 +1,5 @@
 const API = require('../../utils/api.js')
-const { requestLoginCode, showUserError } = require('../../utils/wechat-auth.js')
+const { checkWechatAvailability, requestLoginCode, showUserError } = require('../../utils/wechat-auth.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
 const GENDER_OPTIONS = ['男', '女']
@@ -23,11 +23,8 @@ Page({
       back: '返回',
       badge: 'COACH',
       title: '创建你的运动账户',
-      // desc: '手机号仅作为资料登记信息保存，不再作为单独注册方式。',
       wechatTab: '微信注册',
       accountTab: '账号密码注册',
-      wechatHint: '使用微信创建账户，并登记手机号等基础资料。',
-      accountHint: '填写昵称、手机号和密码，创建账号密码账户。',
       sectionAccount: '账户信息',
       sectionProfile: '基础资料',
       avatarTitle: '头像与昵称',
@@ -36,9 +33,8 @@ Page({
       usernameLabel: '用户昵称',
       usernamePlaceholder: '请输入你想展示的昵称',
       usernameRequired: '请填写昵称',
-      phoneLabel: '手机号',
+      phoneLabel: '手机号（选填）',
       phonePlaceholder: '请输入 11 位手机号',
-      phoneRequired: '请填写手机号',
       invalidPhone: '请输入正确的 11 位手机号',
       wechatPasswordLabel: '登录密码（可选）',
       accountPasswordLabel: '登录密码',
@@ -46,7 +42,7 @@ Page({
       confirmPasswordLabel: '确认密码',
       confirmPasswordPlaceholder: '再次输入密码',
       passwordTipWechat: '如果不设置密码，后续仍可使用微信登录。',
-      passwordTipAccount: '设置后可使用用户名、邮箱或手机号配合密码登录。',
+      passwordTipAccount: '可使用用户名和密码登录。填写手机号后，也可以用手机号登录。',
       genderLabel: '性别',
       heightLabel: '身高',
       weightLabel: '体重',
@@ -61,13 +57,16 @@ Page({
       goLogin: '去登录',
       chooseAvatarFailed: '未获取到头像',
       registerSuccess: '注册成功',
-      avatarUploadPartial: '账号已创建，但头像上传失败，当前先显示本地头像。你可以稍后到个人资料页重新上传。',
+      avatarUploadPartial: '账号已创建。你可以稍后在个人资料页重新上传头像。',
       passwordRequired: '请设置密码',
       passwordLength: '密码至少 6 位',
       passwordMismatch: '两次输入的密码不一致'
     },
     statusBarHeight: 20,
     activeMode: 'wechat',
+    wechatReady: false,
+    checkingWechat: false,
+    wechatNotice: '',
     supportsChooseAvatar: false,
     supportsNicknameInput: false,
     submitting: false,
@@ -86,7 +85,7 @@ Page({
     heightValue: 170,
     weightOptions: WEIGHT_OPTIONS,
     weightIndex: clampIndex(WEIGHT_OPTIONS.indexOf(60), WEIGHT_OPTIONS, 30),
-    weightValue: 60,
+    weightValue: null,
     ageOptions: AGE_OPTIONS,
     ageIndex: clampIndex(AGE_OPTIONS.indexOf(25), AGE_OPTIONS, 20),
     ageValue: 25
@@ -108,10 +107,18 @@ Page({
     if (user && user.id) this.prefillUser(user)
   },
 
+  onShow() {
+    if (this.data.activeMode === 'wechat') return this.refreshWechat()
+  },
+
+  refreshWechat() {
+    return checkWechatAvailability(this)
+  },
+
   prefillUser(user) {
     const app = getApp()
     const heightValue = Number(user.height_cm) || 170
-    const weightValue = Number(user.weight_kg) || 60
+    const weightValue = Number(user.weight_kg) || null
     const ageValue = Number(user.age) || 25
     const resolvedGender = GENDER_OPTIONS.includes(user.gender) ? user.gender : '男'
     this.setData({
@@ -123,8 +130,8 @@ Page({
       genderIndex: clampIndex(GENDER_OPTIONS.indexOf(resolvedGender), GENDER_OPTIONS, 0),
       heightIndex: clampIndex(HEIGHT_OPTIONS.indexOf(heightValue), HEIGHT_OPTIONS, 50),
       heightValue,
-      weightIndex: clampIndex(WEIGHT_OPTIONS.indexOf(Math.round(weightValue)), WEIGHT_OPTIONS, 30),
-      weightValue: Math.round(weightValue),
+      weightIndex: clampIndex(WEIGHT_OPTIONS.indexOf(Math.round(weightValue || 60)), WEIGHT_OPTIONS, 30),
+      weightValue,
       ageIndex: clampIndex(AGE_OPTIONS.indexOf(ageValue), AGE_OPTIONS, 20),
       ageValue
     })
@@ -168,6 +175,7 @@ Page({
   },
 
   switchMode(e) {
+    if (this.data.submitting) return
     const activeMode = e.currentTarget.dataset.mode
     if (!activeMode || activeMode === this.data.activeMode) return
     this.setData({
@@ -175,6 +183,7 @@ Page({
       password: '',
       confirmPassword: ''
     })
+    if (activeMode === 'wechat') return this.refreshWechat()
   },
 
   applySelectedAvatar(filePath) {
@@ -290,7 +299,8 @@ Page({
 
   resolveSubmitValues(formValues = {}) {
     const username = trimValue(formValues.nickname || this.data.username, 30)
-    const phone = String(formValues.phone || this.data.phone || '').replace(/\D/g, '').slice(0, 11)
+    const phoneInput = typeof formValues.phone === 'string' ? formValues.phone : this.data.phone
+    const phone = String(phoneInput || '').replace(/\D/g, '')
     return { username, phone }
   },
 
@@ -299,11 +309,7 @@ Page({
       wx.showToast({ title: this.data.text.usernameRequired, icon: 'none' })
       return false
     }
-    if (!phone) {
-      wx.showToast({ title: this.data.text.phoneRequired, icon: 'none' })
-      return false
-    }
-    if (!PHONE_PATTERN.test(phone)) {
+    if (phone && !PHONE_PATTERN.test(phone)) {
       wx.showToast({ title: this.data.text.invalidPhone, icon: 'none' })
       return false
     }
@@ -313,13 +319,13 @@ Page({
   buildCommonPayload(username, phone, password) {
     const payload = {
       username,
-      phone,
       avatar_url: this.data.localAvatarPath ? '' : this.data.remoteAvatarUrl,
       gender: this.data.gender,
       height_cm: this.data.heightValue,
       weight_kg: this.data.weightValue,
       age: this.data.ageValue
     }
+    if (phone) payload.phone = phone
     if (password) payload.password = password
     return payload
   },
@@ -333,7 +339,7 @@ Page({
   },
 
   async onWechatRegister(e = {}) {
-    if (this.data.submitting) return
+    if (this.data.submitting || this.data.activeMode !== 'wechat') return
 
     const { username, phone } = this.resolveSubmitValues((e.detail && e.detail.value) || {})
     if (!this.validateProfileFields(username, phone)) return
@@ -343,6 +349,7 @@ Page({
 
     this.setData({ submitting: true, username, phone })
     try {
+      if (!(await this.refreshWechat())) return
       const code = await requestLoginCode()
       const response = await API.wechatRegister({
         ...this.buildCommonPayload(username, phone, validation.password),
@@ -377,26 +384,23 @@ Page({
   },
 
   async finalizeRegister(response) {
-    let user = (response && response.user) || null
-    if (!user || !user.id) {
+    const app = getApp()
+    let sessionUser = app.startUserSession(response)
+    if (!sessionUser) {
       throw new Error((response && response.message) || '注册失败')
     }
 
     let avatarUploadError = null
     if (this.data.localAvatarPath) {
       try {
-        const uploadResponse = await API.uploadUserAvatar(user.id, this.data.localAvatarPath)
-        user = (uploadResponse && uploadResponse.user) || user
+        const uploadResponse = await API.uploadUserAvatar(sessionUser.id, this.data.localAvatarPath)
+        if (!uploadResponse || !uploadResponse.user) throw new Error('头像上传失败')
+        sessionUser = app.applyUserSession(uploadResponse.user) || sessionUser
       } catch (error) {
         avatarUploadError = error
-        user = {
-          ...user,
-          avatar_url: user.avatar_url || this.data.localAvatarPath
-        }
       }
     }
 
-    const sessionUser = getApp().applyUserSession(user) || user
     this.setData({
       localAvatarPath: avatarUploadError ? this.data.localAvatarPath : '',
       remoteAvatarUrl: sessionUser.avatar_url || '',
@@ -416,6 +420,6 @@ Page({
     }
 
     wx.showToast({ title: this.data.text.registerSuccess, icon: 'success' })
-    setTimeout(() => this.finishAfterSuccess(), 500)
+    this.finishAfterSuccess()
   }
 })

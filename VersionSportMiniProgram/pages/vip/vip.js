@@ -38,16 +38,12 @@ Page({
     alreadyVip: false,
     isCoach: false,
     isAdmin: false,
-    actionText: '金币不足',
+    actionText: '开通 VIP',
     statusText: ''
   },
 
-  onLoad() {
-    this.loadOverview()
-  },
-
   onShow() {
-    this.loadOverview()
+    if (!this.data.activating) this.loadOverview()
   },
 
   buildActionState(payload = {}) {
@@ -72,7 +68,7 @@ Page({
     if (payload.canActivate) {
       return {
         actionText: this.data.text.openNow,
-        statusText: `已满足开通条件，可立即使用 ${payload.vip_open_cost || 0} 金币开通 VIP。`
+        statusText: `可使用 ${payload.vipOpenCost} 金币开通 VIP。`
       }
     }
     return {
@@ -82,6 +78,7 @@ Page({
   },
 
   async loadOverview() {
+    if (this.fetchingOverview) return
     const app = getApp()
     if (!app.isLoggedIn || !app.isLoggedIn()) {
       wx.showToast({ title: this.data.text.loginRequired, icon: 'none' })
@@ -89,13 +86,13 @@ Page({
       return
     }
 
+    this.fetchingOverview = true
     this.setData({ loading: true })
     try {
       const response = await API.getVipOverview(app.globalData.userId)
       const user = (response && response.user) || null
       const sessionUser = user ? (app.applyUserSession(user) || user) : null
-      const actionState = this.buildActionState(response)
-      this.setData({
+      const overview = {
         user: sessionUser,
         benefits: response.benefits || [],
         roleText: resolveRoleText(sessionUser && sessionUser.role),
@@ -105,14 +102,14 @@ Page({
         canActivate: !!response.can_activate,
         alreadyVip: !!response.already_vip,
         isCoach: !!response.is_coach,
-        isAdmin: !!response.is_admin,
-        actionText: actionState.actionText,
-        statusText: actionState.statusText,
-        loading: false
-      })
+        isAdmin: !!response.is_admin
+      }
+      this.setData({ ...overview, ...this.buildActionState(overview) })
     } catch (error) {
-      this.setData({ loading: false })
       wx.showToast({ title: (error && error.message) || '加载失败', icon: 'none' })
+    } finally {
+      this.fetchingOverview = false
+      this.setData({ loading: false })
     }
   },
 
@@ -135,22 +132,21 @@ Page({
       return
     }
 
-    const confirmed = await new Promise((resolve) => {
-      wx.showModal({
-        title: this.data.text.activateConfirmTitle,
-        content: this.data.text.activateConfirmTemplate.replace('{cost}', this.data.vipOpenCost),
-        success: (res) => resolve(!!res.confirm),
-        fail: () => resolve(false)
-      })
-    })
-
-    if (!confirmed) return
-
     const userId = Number((this.data.user && this.data.user.id) || 0)
     if (!userId) return
 
     this.setData({ activating: true })
     try {
+      const confirmed = await new Promise((resolve) => {
+        wx.showModal({
+          title: this.data.text.activateConfirmTitle,
+          content: this.data.text.activateConfirmTemplate.replace('{cost}', this.data.vipOpenCost),
+          success: (res) => resolve(!!res.confirm),
+          fail: () => resolve(false)
+        })
+      })
+      if (!confirmed) return
+
       const response = await API.activateVipMembership({ user_id: userId })
       const user = (response && response.user) || null
       if (user) {
