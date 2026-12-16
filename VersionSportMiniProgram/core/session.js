@@ -13,32 +13,36 @@ function createSessionStore({ storage, apiBase = config.API_BASE, storageKey = S
   let user = null
   let loaded = false
 
-  function persist() {
-    if (!token || !user) return
-    storage.set(storageKey, { apiBase, token, user })
-  }
-
   function set(nextUser, options = {}) {
     const resolvedUserId = Number((nextUser && nextUser.id) || 0)
-    const currentUserId = user ? user.id : 0
-    const nextToken = options.token || (currentUserId === resolvedUserId ? token : '')
+    const previous = user && user.id === resolvedUserId ? user : null
+    const nextToken = options.token || (previous ? token : '')
     if (!Number.isInteger(resolvedUserId) || resolvedUserId <= 0 || typeof nextToken !== 'string' || !nextToken.trim()) {
       return null
     }
 
-    const rawAvatarUrl = (nextUser && (nextUser.avatar_url || nextUser.avatarUrl)) || ''
+    const rawAvatarUrl = nextUser.avatar_url !== undefined
+      ? nextUser.avatar_url || ''
+      : nextUser.avatarUrl || (previous && previous.avatar_url) || ''
     const normalizedUser = {
-      ...(currentUserId === resolvedUserId && user ? user : null),
-      ...(nextUser || {}),
+      ...previous,
+      ...nextUser,
       id: resolvedUserId,
       avatar_url: rawAvatarUrl,
       avatarUrl: resolveAvatarUrl(rawAvatarUrl)
     }
 
+    if (options.persist !== false) {
+      try {
+        storage.set(storageKey, { apiBase, token: nextToken, user: normalizedUser })
+      } catch (error) {
+        // 新凭证必须先保存成功。同一会话的资料已经在服务端生效，仍应在本次使用中同步。
+        if (!previous || nextToken !== token) throw new Error('无法保存登录信息，请检查存储空间后重试')
+      }
+    }
     token = nextToken
     user = normalizedUser
     loaded = true
-    if (options.persist !== false) persist()
     return normalizedUser
   }
 
@@ -46,14 +50,15 @@ function createSessionStore({ storage, apiBase = config.API_BASE, storageKey = S
     if (loaded) return
     loaded = true
 
-    const saved = storage.get(storageKey)
-    if (!saved || saved.apiBase !== apiBase) {
-      storage.remove(storageKey)
+    let saved
+    try {
+      saved = storage.get(storageKey)
+    } catch (error) {
+      // 临时读取失败时按未登录启动，不覆盖可能仍有效的缓存。
       return
     }
-
-    const restored = set(saved.user, { token: saved.token, persist: false })
-    if (!restored) storage.remove(storageKey)
+    if (!saved) return
+    if (saved.apiBase !== apiBase || !set(saved.user, { token: saved.token, persist: false })) clear()
   }
 
   function restore() {
@@ -65,7 +70,17 @@ function createSessionStore({ storage, apiBase = config.API_BASE, storageKey = S
     token = ''
     user = null
     loaded = true
-    storage.remove(storageKey)
+    try {
+      storage.remove(storageKey)
+    } catch (error) {
+      // 无法删除时覆盖旧凭证，避免下次启动恢复已退出的会话。
+      try {
+        storage.set(storageKey, '')
+      } catch (writeError) {
+        return false
+      }
+    }
+    return true
   }
 
   function getToken() {

@@ -11,6 +11,7 @@ const exerciseOptions = [
 const exerciseGuideMap = {
   squat: {
     title: '深蹲标准动作',
+    photoHint: '从侧面拍下蹲位置，肩、髋、膝和脚踝都要入镜',
     subtitle: '建议侧拍，观察髋膝联动和下蹲深度。',
     camera: '建议侧拍',
     framing: '全身完整入镜',
@@ -23,6 +24,7 @@ const exerciseGuideMap = {
   },
   pushup: {
     title: '俯卧撑标准动作',
+    photoHint: '从侧面拍屈肘下放时的姿势，手腕和脚踝都要入镜',
     subtitle: '建议侧拍，观察头肩髋踝是否保持一条直线。',
     camera: '建议侧拍',
     framing: '身体横向居中',
@@ -35,6 +37,7 @@ const exerciseGuideMap = {
   },
   plank: {
     title: '平板支撑标准动作',
+    photoHint: '从侧面拍支撑姿势，肩、肘、髋和脚踝都要入镜',
     subtitle: '建议侧拍，重点看核心和臀部是否保持稳定。',
     camera: '建议侧拍',
     framing: '头到脚完整入镜',
@@ -47,6 +50,7 @@ const exerciseGuideMap = {
   },
   lunge: {
     title: '弓步蹲标准动作',
+    photoHint: '从斜侧方拍弓步下蹲时的姿势，双腿不要相互遮挡',
     subtitle: '建议斜侧拍，观察前后腿和躯干稳定性。',
     camera: '建议斜侧拍',
     framing: '双腿完整入镜',
@@ -59,6 +63,7 @@ const exerciseGuideMap = {
   },
   jumping_jack: {
     title: '开合跳标准动作',
+    photoHint: '从正面拍手脚同时打开时的姿势，双手双脚都要入镜',
     subtitle: '建议正拍，观察上下肢是否同步打开。',
     camera: '建议正拍',
     framing: '手脚打开不出框',
@@ -71,6 +76,7 @@ const exerciseGuideMap = {
   },
   shoulder_press: {
     title: '肩上推举标准动作',
+    photoHint: '拍手臂向上推举的姿势，从双手到髋部都要入镜',
     subtitle: '建议正拍，重点观察推举路线和核心控制。',
     camera: '建议正拍',
     framing: '上半身完整入镜',
@@ -83,9 +89,10 @@ const exerciseGuideMap = {
   },
   bicep_curl: {
     title: '二头弯举标准动作',
+    photoHint: '拍屈肘弯举时的姿势，从肩部到髋部和手腕都要入镜',
     subtitle: '建议正拍，观察肘部是否稳定贴近身体。',
     camera: '建议正拍',
-    framing: '上臂前臂完整入镜',
+    framing: '上臂、前臂和髋部入镜',
     focus: '固定上臂，控制离心',
     tips: [
       '站姿收紧核心，肘部自然贴近身体。',
@@ -103,7 +110,7 @@ const exerciseLabelMap = exerciseOptions.reduce((acc, item) => {
 const scoreLabelMap = {
   angle: '角度得分',
   amplitude: '幅度得分',
-  speed: '速度得分',
+  speed: '节奏得分',
   symmetry: '对称得分',
   alignment: '对齐得分',
   leg_width: '步距得分'

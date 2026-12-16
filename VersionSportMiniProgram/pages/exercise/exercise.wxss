@@ -155,7 +155,8 @@
 
 .upload-desc {
   font-size: 24rpx;
-  color: #999999;
+  color: #405e51;
+  line-height: 1.55;
   margin-top: 15rpx;
 }
 

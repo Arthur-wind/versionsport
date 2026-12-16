@@ -1,7 +1,7 @@
 import base64
 import os
 import tempfile
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 import cv2
 import numpy as np
@@ -18,6 +18,15 @@ from exercise_analyzers import (
 
 
 class FileAnalyzer:
+    photo_targets = {
+        "squat": "下蹲时的侧面",
+        "pushup": "屈肘下放时的侧面",
+        "lunge": "前后分腿、屈膝下蹲的姿势",
+        "shoulder_press": "手臂向上推举的姿势",
+        "bicep_curl": "屈肘弯举的姿势",
+        "jumping_jack": "手脚同时打开的姿势",
+    }
+
     analyzer_factories = {
         "squat": SquatAnalyzer,
         "pushup": PushupAnalyzer,
@@ -27,39 +36,6 @@ class FileAnalyzer:
         "shoulder_press": ShoulderPressAnalyzer,
         "bicep_curl": BicepCurlAnalyzer,
     }
-
-    def _build_image_scores(self, exercise_type: str, result: Dict[str, Any]) -> Tuple[float, Dict[str, Any]]:
-        detailed_scores = dict(result.get("detailed_scores") or {})
-        if not detailed_scores:
-            return float(result.get("score", 0) or 0), detailed_scores
-
-        if exercise_type == "plank":
-            return float(result.get("score", 0) or 0), detailed_scores
-
-        # 静态图片无法可靠反映动作幅度，因此图片分析不计入幅度权重。
-        weight_map = {
-            "angle": 0.4,
-            "alignment": 0.15,
-            "symmetry": 0.1,
-            "leg_width": 0.1,
-        }
-
-        filtered_scores = {}
-        used_weight = 0.0
-        total_score = 0.0
-        for key, value in detailed_scores.items():
-            if key in ("speed", "amplitude") or key not in weight_map:
-                continue
-            numeric = round(float(value or 0), 2)
-            filtered_scores[key] = numeric
-            total_score += numeric * weight_map[key]
-            used_weight += weight_map[key]
-
-        if used_weight == 0:
-            return float(result.get("score", 0) or 0), detailed_scores
-
-        image_score = round(total_score / used_weight, 2)
-        return image_score, filtered_scores
 
     def analyze_image(self, image_bytes: bytes, exercise_type: str = "squat") -> Dict[str, Any]:
         if exercise_type not in self.analyzer_factories:
@@ -79,11 +55,12 @@ class FileAnalyzer:
             analyzer.detector.close()
 
         if not result["pose_detected"]:
-            return {"error": "图片中未识别到人体，请确保全身入镜后重试", "success": False}
+            return {"error": result["feedback"], "success": False}
+        if result.get("at_start"):
+            return {"error": f"仅检测到起始姿势，请拍摄{self.photo_targets[exercise_type]}", "success": False}
 
         _, orig_buffer = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
         original_image = "data:image/jpeg;base64," + base64.b64encode(orig_buffer).decode("utf-8")
-        image_score, image_detailed_scores = self._build_image_scores(exercise_type, result)
 
         _, buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 85])
         img_base64 = "data:image/jpeg;base64," + base64.b64encode(buffer).decode("utf-8")
@@ -92,13 +69,14 @@ class FileAnalyzer:
             "success": True,
             "exercise_type": exercise_type,
             "count": result.get("count", 0),
-            "feedback": result.get("feedback", ""),
-            "score": image_score,
+            "feedback": result.get("pose_feedback", result["feedback"]),
+            "score": result["score"],
+            "score_basis": "pose",
             "stage": result.get("stage", ""),
             "processed_image": img_base64,
             "original_image": original_image,
             "angles": result.get("angles", {}),
-            "detailed_scores": image_detailed_scores,
+            "detailed_scores": result["detailed_scores"],
         }
 
         if exercise_type == "plank":
@@ -156,14 +134,9 @@ class FileAnalyzer:
             video_cover = None
             raw_frame_index = -1
             analyzed_frames = 0
-            scores = []
-            feedback_counts: Dict[str, int] = {}
             summary_frames = []
-            last_count = 0
-
-            detailed_keys = ("angle", "amplitude", "speed", "symmetry", "alignment", "leg_width")
-            detailed_sum = {k: 0.0 for k in detailed_keys}
-            detailed_count = {k: 0 for k in detailed_keys}
+            summary = None
+            last_hint = ""
 
             while True:
                 ret, frame = cap.read()
@@ -181,81 +154,55 @@ class FileAnalyzer:
                         "error": f"视频时长超过 {max_duration_seconds} 秒，请裁剪后再上传",
                         "success": False,
                     }
-                if raw_frame_index % frame_interval != 0:
+                # 最后一帧可能正好回到起点，即使不在抽样间隔上也要分析。
+                if raw_frame_index % frame_interval != 0 and raw_frame_index != total_frames - 1:
                     continue
 
-                if exercise_type == "plank":
-                    result = analyzer.analyze(frame, draw=True, timestamp=frame_timestamp)
-                else:
-                    result = analyzer.analyze(frame, draw=True)
+                result = analyzer.analyze(frame, draw=True, timestamp=frame_timestamp)
                 if not result["pose_detected"]:
+                    last_hint = result["feedback"]
                     continue
+                summary = result["summary"]
 
                 if video_cover is None:
                     _, cover_buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 80])
                     video_cover = "data:image/jpeg;base64," + base64.b64encode(cover_buffer).decode("utf-8")
                 analyzed_frames += 1
-                last_count = int(result.get("count", last_count) or 0)
-
-                score = float(result.get("score", 0) or 0)
-                scores.append(score)
-
-                feedback = result.get("feedback", "")
-                feedback_counts[feedback] = feedback_counts.get(feedback, 0) + 1
-
-                detailed_scores = result.get("detailed_scores") or {}
-                for key, value in detailed_scores.items():
-                    if key in detailed_sum:
-                        detailed_sum[key] += float(value or 0)
-                        detailed_count[key] += 1
-
                 if (not summary_frames or raw_frame_index in summary_indices) and len(summary_frames) < 5:
                     _, buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 80])
                     summary_frames.append(
                         {
                             "frame_number": raw_frame_index,
                             "count": result.get("count", 0),
-                            "feedback": feedback,
-                            "score": score,
+                            "feedback": result["feedback"],
+                            "score": result["score"],
                             "stage": result.get("stage", ""),
                             "processed_image": "data:image/jpeg;base64," + base64.b64encode(buffer).decode("utf-8"),
                             "angles": result.get("angles", {}),
-                            "detailed_scores": detailed_scores,
+                            "detailed_scores": result["detailed_scores"],
                         }
                     )
 
             if raw_frame_index < 0:
                 return {"error": "无法从视频中提取可分析帧", "success": False}
             if analyzed_frames == 0:
-                return {"error": "视频中未识别到人体，请确保全身入镜后重试", "success": False}
+                return {"error": last_hint or "未识别到清晰的动作，请重新拍摄", "success": False}
+            if not summary:
+                reason = ("有效支撑不足 1 秒，请保持姿势并确保全身入镜" if exercise_type == "plank"
+                          else "未识别到完整动作，请从起始姿势开始，完成动作后回到起始姿势")
+                return {"error": reason, "success": False}
 
             duration_seconds = (raw_frame_index + 1) / fps if fps > 0 else frame_timestamp
-            avg_score = float(np.mean(scores))
-            max_score = float(np.max(scores))
-            min_score = float(np.min(scores))
-            most_common_feedback = max(feedback_counts, key=feedback_counts.get)
-
-            detailed_scores_avg = {}
-            for key in detailed_keys:
-                if detailed_count[key] > 0:
-                    detailed_scores_avg[key] = round(detailed_sum[key] / detailed_count[key], 2)
-
             return {
                 "success": True,
                 "exercise_type": exercise_type,
                 "summary": {
+                    **summary,
                     "total_frames": raw_frame_index + 1,
                     "analyzed_frames": analyzed_frames,
                     "fps": fps,
-                    "duration_seconds": round(duration_seconds, 2),
+                    "video_duration_seconds": round(duration_seconds, 2),
                     "frame_interval": frame_interval,
-                    "final_count": last_count,
-                    "avg_score": round(avg_score, 2),
-                    "max_score": round(max_score, 2),
-                    "min_score": round(min_score, 2),
-                    "most_common_feedback": most_common_feedback,
-                    "feedback_distribution": feedback_counts,
-                    "detailed_scores_avg": detailed_scores_avg,
                 },
                 "frames": summary_frames,
                 "video_cover": video_cover,

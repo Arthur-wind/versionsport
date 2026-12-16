@@ -1,4 +1,5 @@
 const { updateUserProfile, uploadUserAvatar } = require('../../services/user.js')
+const session = require('../../core/session.js')
 const { formatErrorMessage, showError } = require('../../core/ui.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
@@ -82,7 +83,6 @@ Page({
     loggingOut: false,
     avatarPreviewPath: '/images/icons/default.png',
     localAvatarPath: '',
-    remoteAvatarUrl: '',
     userId: 0,
     loginTypeLabel: '--',
     identityLabel: '--',
@@ -110,19 +110,28 @@ Page({
     this.loadProfile()
   },
 
+  onUnload() {
+    this.profileToken = ''
+    clearTimeout(this.returnTimer)
+  },
+
   goBack() {
     wx.navigateBack()
   },
 
   async loadProfile() {
     const app = getApp()
+    const token = this.profileToken = session.getToken()
     if (!app.isLoggedIn || !app.isLoggedIn()) {
       wx.showToast({ title: this.data.text.loginRequired, icon: 'none' })
-      setTimeout(() => wx.redirectTo({ url: '/pages/login/login' }), 300)
+      this.returnTimer = setTimeout(() => {
+        if (!session.isLoggedIn()) wx.redirectTo({ url: '/pages/login/login' })
+      }, 300)
       return
     }
 
     const user = await app.loadUserProfile(true) || (app.globalData && app.globalData.userInfo) || null
+    if (this.profileToken !== token || !session.isTokenCurrent(token)) return
     if (!user || !user.id) {
       wx.showToast({ title: this.data.text.userLoadFailed, icon: 'none' })
       return
@@ -142,7 +151,6 @@ Page({
       loginTypeLabel: loginTypeMap[user.login_type] || '--',
       identityLabel: resolveIdentityLabel(user.role),
       avatarPreviewPath: (app.globalData && app.globalData.avatarUrl) || '/images/icons/default.png',
-      remoteAvatarUrl: user.avatar_url || '',
       username: user.username || '',
       phone: user.phone || '',
       role: user.role || 'normal',
@@ -159,11 +167,13 @@ Page({
   },
 
   chooseAvatar() {
+    const token = this.profileToken
     wx.chooseImage({
       count: 1,
       sizeType: ['compressed'],
       sourceType: ['album', 'camera'],
       success: (res) => {
+        if (this.profileToken !== token || !session.isTokenCurrent(token)) return
         const filePath = (res.tempFilePaths && res.tempFilePaths[0]) || ''
         if (!filePath) return
         this.setData({ localAvatarPath: filePath, avatarPreviewPath: filePath })
@@ -245,11 +255,19 @@ Page({
 
   async saveProfile() {
     if (this.data.saving || this.data.loggingOut) return
-    if (!this.data.userId) {
+    const { userId, localAvatarPath } = this.data
+    if (!userId) {
       wx.showToast({ title: this.data.text.missingUser, icon: 'none' })
       return
     }
 
+    // 资料更新和头像上传分别读取当前令牌。每个异步步骤都必须属于打开表单时的会话。
+    const token = this.profileToken
+    const current = () => this.profileToken === token && session.isTokenCurrent(token) && session.getUserId() === userId
+    if (!current()) return
+    const returnToProfile = () => {
+      if (current()) wx.navigateBack()
+    }
     const username = String(this.data.username || '').trim()
     const phone = String(this.data.phone || '').replace(/\D/g, '')
 
@@ -265,37 +283,42 @@ Page({
 
     this.setData({ saving: true })
     try {
-      const updateResponse = await updateUserProfile(this.data.userId, {
+      // 头像由专用上传接口更新。提前写入空地址会在上传失败时丢失旧头像。
+      const updateResponse = await updateUserProfile(userId, {
         username,
         phone,
         expertise: this.data.role === 'coach' ? this.data.expertise : '',
         gender: this.data.gender,
         height_cm: this.data.heightValue,
         weight_kg: this.data.weightValue,
-        age: this.data.ageValue,
-        avatar_url: this.data.localAvatarPath ? '' : this.data.remoteAvatarUrl
+        age: this.data.ageValue
       })
 
-      let user = (updateResponse && updateResponse.user) || null
+      if (!current()) return
+      let user = updateResponse && updateResponse.user
+      if (!user || Number(user.id) !== userId || updateResponse.success === false) {
+        throw new Error((updateResponse && updateResponse.message) || this.data.text.saveFailed)
+      }
       let avatarUploadError = null
 
-      if (this.data.localAvatarPath) {
+      if (localAvatarPath) {
         try {
-          const uploadResponse = await uploadUserAvatar(this.data.userId, this.data.localAvatarPath)
-          user = (uploadResponse && uploadResponse.user) || user
+          const uploadResponse = await uploadUserAvatar(userId, localAvatarPath)
+          const uploadedUser = uploadResponse && uploadResponse.user
+          if (!uploadedUser || Number(uploadedUser.id) !== userId || uploadResponse.success === false || !uploadedUser.avatar_url) {
+            throw new Error((uploadResponse && uploadResponse.message) || '头像上传失败')
+          }
+          user = uploadedUser
         } catch (error) {
           avatarUploadError = error
         }
+        if (!current()) return
       }
 
-      if (!user || !user.id) {
-        throw new Error((updateResponse && updateResponse.message) || this.data.text.saveFailed)
-      }
-
-      const sessionUser = getApp().applyUserSession(user) || user
+      const sessionUser = getApp().applyUserSession(user)
+      if (!sessionUser) return
       this.setData({
         localAvatarPath: '',
-        remoteAvatarUrl: sessionUser.avatar_url || '',
         avatarPreviewPath: sessionUser.avatarUrl || '/images/icons/default.png',
         role: sessionUser.role || this.data.role,
         identityLabel: resolveIdentityLabel(sessionUser.role),
@@ -307,17 +330,17 @@ Page({
           title: this.data.text.savedTitle,
           content: buildAvatarUploadWarning(avatarUploadError),
           showCancel: false,
-          success: () => wx.navigateBack()
+          success: returnToProfile
         })
         return
       }
 
       wx.showToast({ title: this.data.text.saveSuccess, icon: 'success' })
-      setTimeout(() => wx.navigateBack(), 500)
+      this.returnTimer = setTimeout(returnToProfile, 500)
     } catch (error) {
-      showError(error, this.data.text.saveFailed)
+      if (current()) showError(error, this.data.text.saveFailed)
     } finally {
-      this.setData({ saving: false })
+      if (this.profileToken === token) this.setData({ saving: false })
     }
   }
 })

@@ -1,757 +1,297 @@
+"""基于可见关节链的二维姿态评估。单帧只描述姿势，完整成绩见 summary。"""
+
+import math
 import time
-from typing import Dict, List, Optional
+from statistics import mean
 
-import numpy as np
-
-from vision_core import ActionAnalyzer, AngleCalculator, PoseDetector, ScoringSystem
-
-
-def _average(values: List[float]) -> float:
-    return float(sum(values) / len(values)) if values else 0.0
+from motion_scoring import MAX_FRAME_GAP, Observation, Repetitions, Summary, score
+from vision_core import AngleCalculator, PoseDetector, ScoringSystem, visible_chain
 
 
-def _distance(point_a, point_b) -> float:
-    return float(np.linalg.norm(np.array(point_a) - np.array(point_b)))
+def _distance(points, a, b):
+    return math.dist(points[a][1:3], points[b][1:3])
 
 
-def _ratio_score(current: float, target: float, tolerance: float, penalty: float = 35.0) -> float:
-    diff = abs(current - target)
-    if diff <= tolerance:
-        return 100.0
-    return max(0.0, 100.0 - (diff - tolerance) * penalty)
+def _angle(value, target, tolerance):
+    return round(ScoringSystem.calculate_angle_score(value, target, tolerance), 2)
+
+
+def _details(primary, angle, **extras):
+    details = {"angle": round(angle, 2), **extras}
+    if len(primary) == 2:
+        # 以左右关节角差取代像素高度差，单侧可见时不猜测对称性。
+        details["symmetry"] = _angle(primary[0], primary[1], 6)
+    return details
+
+
+def _side_angles(label, values):
+    return {("left_" if side == 0 else "right_") + label: round(value, 2)
+            for side, value in values.items()}
+
+
+def _joints(img, points, draw, *chains):
+    """返回每条关节链的角度，只保留所有必需关节都可辨认的那一侧。"""
+    values = [{} for _ in chains]
+    for side in (0, 1):
+        angles = [AngleCalculator.find_angle(img, points, *(p + side for p in chain), draw=draw)
+                  for chain in chains]
+        if None not in angles:
+            for column, value in zip(values, angles):
+                column[side] = value
+    return values
+
+
+def _horizontal(points, side):
+    shoulder, ankle = points[11 + side], points[27 + side]
+    length = _distance(points, 11 + side, 27 + side)
+    return length > 0 and abs(shoulder[2] - ankle[2]) / length <= .60
+
+
+def _upright(points, side):
+    return points[23 + side][2] - points[11 + side][2] > .35 * _distance(points, 11 + side, 23 + side)
+
+
+def _missing(img, summary, hint):
+    return dict(img=img, pose_detected=False, count=summary.count, feedback=hint,
+                score=0, stage="ready", angles={}, detailed_scores={}, summary=summary.result())
 
 
 class BaseRepAnalyzer:
-    def __init__(
-        self,
-        exercise_type: str,
-        up_threshold: float,
-        down_threshold: float,
-        amplitude_target_range: float,
-        speed_points: List[int],
-        rep_direction: str = "up_to_down",
-    ):
+    def __init__(self):
         self.detector = PoseDetector()
-        self.angle_calculator = AngleCalculator()
-        self.exercise_type = exercise_type
-        self.up_threshold = up_threshold
-        self.down_threshold = down_threshold
-        self.amplitude_target_range = amplitude_target_range
-        self.speed_points = speed_points
-        self.rep_direction = rep_direction
         self.reset()
 
     def reset(self):
-        self.count = 0
-        self.stage = "ready"
-        self.prev_lm_list = None
-        self.speed_measurements: List[float] = []
-        self.min_primary_angle = 180.0
-        self.max_primary_angle = 0.0
+        self.reps = Repetitions(self.exercise_type)
 
-    def _missing_pose_result(self, img):
+    def analyze(self, frame, draw=True, *, timestamp=None):
+        now = time.monotonic() if timestamp is None else timestamp
+        img = self.detector.find_pose(frame, draw)
+        points = self.detector.find_position(img, draw)
+        pose = self.measure(img, points, draw)
+        reps = self.reps
+        if pose is None:
+            reps.interrupt()
+            return _missing(img, reps.summary, self.hint)
+        completed = reps.observe(pose, now)
+        details = completed or pose.details
+        feedback = pose.feedback
+        cycle = reps.cycle
+        at_start = (pose.primary - cycle.start) * (cycle.peak - cycle.start) <= 0
+        if completed:
+            feedback = f"已完成 {reps.summary.count} 次"
+        elif reps.start is None:
+            feedback = "请先回到起始姿势，再完成一次往返"
+        elif reps.peak and reps.motion_samples >= 2:
+            feedback = cycle.return_hint
         return {
-            "img": img,
-            "pose_detected": False,
-            "count": self.count,
-            "feedback": "请完整显示身体",
-            "score": 0,
-            "stage": self.stage,
-            "angles": {},
-            "detailed_scores": {},
+            "img": img, "pose_detected": True, "count": reps.summary.count,
+            "score": score(self.exercise_type, details), "feedback": feedback,
+            "stage": reps.stage, "angles": pose.angles, "detailed_scores": details,
+            "pose_feedback": pose.feedback, "at_start": at_start,
+            "summary": reps.summary.result(),
         }
-
-    def _update_speed_score(self, lm_list: List[List[int]]) -> float:
-        speed = ActionAnalyzer.calculate_movement_speed(self.prev_lm_list, lm_list, self.speed_points, dt=1.0)
-        self.speed_measurements.append(speed)
-        if len(self.speed_measurements) > 10:
-            self.speed_measurements.pop(0)
-        avg_speed = float(np.mean(self.speed_measurements)) if self.speed_measurements else 0.0
-        return min(100.0, avg_speed * 10.0)
-
-    def _update_rep_state(self, primary_angle: float) -> bool:
-        completed = False
-        if self.rep_direction == "up_to_down":
-            if primary_angle >= self.up_threshold:
-                self.stage = "up"
-            elif primary_angle <= self.down_threshold and self.stage == "up":
-                self.stage = "down"
-                self.count += 1
-                completed = True
-        else:
-            if primary_angle <= self.down_threshold:
-                self.stage = "down"
-            elif primary_angle >= self.up_threshold and self.stage == "down":
-                self.stage = "up"
-                self.count += 1
-                completed = True
-        return completed
-
-    def _build_total_score(self, detailed_scores: Dict[str, float], weights: Dict[str, float]) -> float:
-        total_weight = 0.0
-        total_score = 0.0
-        for key, value in detailed_scores.items():
-            if key not in weights:
-                continue
-            total_weight += weights[key]
-            total_score += weights[key] * float(value)
-        if total_weight == 0:
-            return 0.0
-        return round(total_score / total_weight, 1)
 
 
 class SquatAnalyzer(BaseRepAnalyzer):
-    def __init__(self):
-        super().__init__(
-            exercise_type="squat",
-            up_threshold=160,
-            down_threshold=95,
-            amplitude_target_range=85,
-            speed_points=[25, 26],
-        )
+    exercise_type = "squat"
+    hint = "请侧身入镜，保持肩、髋、膝和脚踝清晰可见"
 
-    def analyze(self, frame, draw=True):
-        img = self.detector.find_pose(frame, draw)
-        lm_list = self.detector.find_position(img, draw)
-        if len(lm_list) < 29:
-            return self._missing_pose_result(img)
-
-        left_knee_angle = self.angle_calculator.find_angle(img, lm_list, 23, 25, 27, draw)
-        right_knee_angle = self.angle_calculator.find_angle(img, lm_list, 24, 26, 28, draw)
-        left_hip_angle = self.angle_calculator.find_angle(img, lm_list, 11, 23, 25, draw)
-        right_hip_angle = self.angle_calculator.find_angle(img, lm_list, 12, 24, 26, draw)
-
-        avg_knee_angle = _average([left_knee_angle, right_knee_angle])
-        avg_hip_angle = _average([left_hip_angle, right_hip_angle])
-
-        self.min_primary_angle = min(self.min_primary_angle, avg_knee_angle)
-        self.max_primary_angle = max(self.max_primary_angle, avg_knee_angle)
-
-        speed_score = self._update_speed_score(lm_list)
-        symmetry_score = ActionAnalyzer.calculate_symmetry(lm_list, [23, 25, 27], [24, 26, 28])
-        angle_score = round(
-            ScoringSystem.calculate_angle_score(avg_knee_angle, 95, tolerance=18) * 0.7
-            + ScoringSystem.calculate_angle_score(avg_hip_angle, 100, tolerance=20) * 0.3,
-            2,
-        )
-        amplitude_score = ScoringSystem.calculate_amplitude_score(
-            self.max_primary_angle,
-            self.min_primary_angle,
-            target_range=self.amplitude_target_range,
-        )
-
-        detailed_scores = {
-            "angle": round(angle_score, 2),
-            "amplitude": round(amplitude_score, 2),
-            "speed": round(speed_score, 2),
-            "symmetry": round(symmetry_score, 2),
-        }
-        total_score = self._build_total_score(
-            detailed_scores,
-            {"angle": 0.5, "amplitude": 0.3, "speed": 0.15, "symmetry": 0.05},
-        )
-
-        rep_complete = self._update_rep_state(avg_knee_angle)
-        if rep_complete:
-            self.min_primary_angle = 180.0
-            self.max_primary_angle = 0.0
-
-        self.prev_lm_list = lm_list
-        feedback = self._generate_feedback(avg_knee_angle, avg_hip_angle, total_score)
-
-        return {
-            "img": img,
-            "pose_detected": True,
-            "count": self.count,
-            "feedback": feedback,
-            "score": total_score,
-            "stage": self.stage,
-            "angles": {
-                "left_knee": round(left_knee_angle, 2),
-                "right_knee": round(right_knee_angle, 2),
-                "left_hip": round(left_hip_angle, 2),
-                "right_hip": round(right_hip_angle, 2),
-            },
-            "detailed_scores": detailed_scores,
-        }
-
-    def _generate_feedback(self, knee_angle: float, hip_angle: float, score: float) -> str:
-        if knee_angle > 140:
-            return "继续下蹲"
-        if knee_angle < 70:
-            return "下蹲过深，注意膝髋控制"
-        if hip_angle < 80:
-            return "保持上半身挺直"
-        if score >= 90:
-            return "动作标准"
-        if score >= 75:
-            return "动作良好，继续保持"
-        return "注意膝盖与脚尖方向一致"
+    def measure(self, img, points, draw):
+        knees, hips = _joints(img, points, draw, (23, 25, 27), (11, 23, 25))
+        if not knees or not all(_upright(points, s) for s in knees):
+            return None
+        knee, hip = mean(knees.values()), mean(hips.values())
+        if len(knees) == 2:
+            torso = mean(_distance(points, 11+s, 23+s) for s in knees)
+            # 前后明显分腿的弓步不作为双腿深蹲。
+            if _distance(points, 27, 28) > 1.3 * torso and abs(hips[0] - hips[1]) > 35:
+                return None
+        quality = mean(.7 * _angle(knees[s], 95, 12) + .3 * _angle(hips[s], 100, 18) for s in knees)
+        if knee > 110:
+            hint = "请展示下蹲位置"
+        elif hip < 65:
+            hint = "注意躯干前倾幅度"
+        elif knee < 70:
+            hint = "注意控制下蹲深度"
+        else:
+            hint = "保持膝髋协调"
+        return Observation(knee, _details(knees, quality),
+                           {**_side_angles("knee", knees), **_side_angles("hip", hips)}, hint,
+                           peak_ok=hip < 145, sides=frozenset(knees))
 
 
 class PushupAnalyzer(BaseRepAnalyzer):
-    def __init__(self):
-        super().__init__(
-            exercise_type="pushup",
-            up_threshold=160,
-            down_threshold=90,
-            amplitude_target_range=80,
-            speed_points=[13, 14, 15, 16],
-        )
+    exercise_type = "pushup"
+    hint = "请侧身展示俯卧撑，确保肩、肘、手腕、髋和脚踝入镜"
 
-    def analyze(self, frame, draw=True):
-        img = self.detector.find_pose(frame, draw)
-        lm_list = self.detector.find_position(img, draw)
-        if len(lm_list) < 29:
-            return self._missing_pose_result(img)
-
-        left_elbow_angle = self.angle_calculator.find_angle(img, lm_list, 11, 13, 15, draw)
-        right_elbow_angle = self.angle_calculator.find_angle(img, lm_list, 12, 14, 16, draw)
-        left_body_angle = self.angle_calculator.find_angle(img, lm_list, 11, 23, 27, draw)
-        right_body_angle = self.angle_calculator.find_angle(img, lm_list, 12, 24, 28, draw)
-
-        avg_elbow_angle = _average([left_elbow_angle, right_elbow_angle])
-        avg_body_angle = _average([left_body_angle, right_body_angle])
-
-        self.min_primary_angle = min(self.min_primary_angle, avg_elbow_angle)
-        self.max_primary_angle = max(self.max_primary_angle, avg_elbow_angle)
-
-        speed_score = self._update_speed_score(lm_list)
-        symmetry_score = ActionAnalyzer.calculate_symmetry(lm_list, [11, 13, 15], [12, 14, 16])
-        alignment_score = ScoringSystem.calculate_angle_score(avg_body_angle, 175, tolerance=15)
-        angle_score = round(
-            ScoringSystem.calculate_angle_score(avg_elbow_angle, 90, tolerance=18) * 0.7
-            + alignment_score * 0.3,
-            2,
-        )
-        amplitude_score = ScoringSystem.calculate_amplitude_score(
-            self.max_primary_angle,
-            self.min_primary_angle,
-            target_range=self.amplitude_target_range,
-        )
-
-        detailed_scores = {
-            "angle": round(angle_score, 2),
-            "amplitude": round(amplitude_score, 2),
-            "speed": round(speed_score, 2),
-            "symmetry": round(symmetry_score, 2),
-            "alignment": round(alignment_score, 2),
-        }
-        total_score = self._build_total_score(
-            detailed_scores,
-            {"angle": 0.4, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.1, "alignment": 0.1},
-        )
-
-        rep_complete = self._update_rep_state(avg_elbow_angle)
-        if rep_complete:
-            self.min_primary_angle = 180.0
-            self.max_primary_angle = 0.0
-
-        self.prev_lm_list = lm_list
-        feedback = self._generate_feedback(avg_elbow_angle, avg_body_angle, score=total_score)
-
-        return {
-            "img": img,
-            "pose_detected": True,
-            "count": self.count,
-            "feedback": feedback,
-            "score": total_score,
-            "stage": self.stage,
-            "angles": {
-                "left_elbow": round(left_elbow_angle, 2),
-                "right_elbow": round(right_elbow_angle, 2),
-                "body_line": round(avg_body_angle, 2),
-            },
-            "detailed_scores": detailed_scores,
-        }
-
-    def _generate_feedback(self, elbow_angle: float, body_angle: float, score: float) -> str:
-        if elbow_angle > 150:
-            return "开始下放"
-        if elbow_angle < 70:
-            return "下放过深，控制节奏"
-        if body_angle < 160:
-            return "收紧核心，保持身体成一直线"
-        if score >= 90:
-            return "动作标准"
-        if score >= 75:
-            return "保持稳定发力"
-        return "注意肘部角度和躯干稳定"
+    def measure(self, img, points, draw):
+        elbows, body = _joints(img, points, draw, (11, 13, 15), (11, 23, 27))
+        if not elbows or not all(_horizontal(points, s) for s in elbows):
+            return None
+        # 区分手掌支撑和前臂贴地的平板支撑。
+        if not any(points[15+s][2] - points[13+s][2] > .35 * _distance(points, 13+s, 15+s)
+                   for s in elbows):
+            return None
+        elbow, line = mean(elbows.values()), mean(body.values())
+        details = _details(elbows, mean(_angle(a, 90, 12) for a in elbows.values()),
+                           alignment=_angle(line, 180, 10))
+        hint = "保持肩、髋和脚踝一线" if line < 155 else "请展示下放位置" if elbow > 110 else "保持躯干稳定"
+        return Observation(elbow, details, {**_side_angles("elbow", elbows), "body_line": round(line, 2)},
+                           hint, sides=frozenset(elbows))
 
 
 class LungeAnalyzer(BaseRepAnalyzer):
-    def __init__(self):
-        super().__init__(
-            exercise_type="lunge",
-            up_threshold=150,
-            down_threshold=100,
-            amplitude_target_range=55,
-            speed_points=[25, 26, 27, 28],
-        )
+    exercise_type = "lunge"
+    hint = "请从斜侧方拍摄，双腿和两侧脚踝都需入镜"
 
-    def analyze(self, frame, draw=True):
-        img = self.detector.find_pose(frame, draw)
-        lm_list = self.detector.find_position(img, draw)
-        if len(lm_list) < 29:
-            return self._missing_pose_result(img)
-
-        left_knee_angle = self.angle_calculator.find_angle(img, lm_list, 23, 25, 27, draw)
-        right_knee_angle = self.angle_calculator.find_angle(img, lm_list, 24, 26, 28, draw)
-        left_torso_angle = self.angle_calculator.find_angle(img, lm_list, 11, 23, 25, draw)
-        right_torso_angle = self.angle_calculator.find_angle(img, lm_list, 12, 24, 26, draw)
-
-        front_leg_angle = min(left_knee_angle, right_knee_angle)
-        back_leg_angle = max(left_knee_angle, right_knee_angle)
-        torso_angle = _average([left_torso_angle, right_torso_angle])
-
-        self.min_primary_angle = min(self.min_primary_angle, front_leg_angle)
-        self.max_primary_angle = max(self.max_primary_angle, front_leg_angle)
-
-        speed_score = self._update_speed_score(lm_list)
-        symmetry_score = ActionAnalyzer.calculate_symmetry(lm_list, [23, 25, 27], [24, 26, 28])
-        alignment_score = ScoringSystem.calculate_angle_score(torso_angle, 165, tolerance=18)
-        angle_score = round(
-            ScoringSystem.calculate_angle_score(front_leg_angle, 95, tolerance=15) * 0.65
-            + ScoringSystem.calculate_angle_score(back_leg_angle, 110, tolerance=20) * 0.35,
-            2,
-        )
-        amplitude_score = ScoringSystem.calculate_amplitude_score(
-            self.max_primary_angle,
-            self.min_primary_angle,
-            target_range=self.amplitude_target_range,
-        )
-
-        detailed_scores = {
-            "angle": round(angle_score, 2),
-            "amplitude": round(amplitude_score, 2),
-            "speed": round(speed_score, 2),
-            "symmetry": round(symmetry_score, 2),
-            "alignment": round(alignment_score, 2),
-        }
-        total_score = self._build_total_score(
-            detailed_scores,
-            {"angle": 0.45, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.05, "alignment": 0.1},
-        )
-
-        rep_complete = self._update_rep_state(front_leg_angle)
-        if rep_complete:
-            self.min_primary_angle = 180.0
-            self.max_primary_angle = 0.0
-
-        self.prev_lm_list = lm_list
-        feedback = self._generate_feedback(front_leg_angle, torso_angle, total_score)
-
-        return {
-            "img": img,
-            "pose_detected": True,
-            "count": self.count,
-            "feedback": feedback,
-            "score": total_score,
-            "stage": self.stage,
-            "angles": {
-                "left_knee": round(left_knee_angle, 2),
-                "right_knee": round(right_knee_angle, 2),
-                "torso": round(torso_angle, 2),
-            },
-            "detailed_scores": detailed_scores,
-        }
-
-    def _generate_feedback(self, front_leg_angle: float, torso_angle: float, score: float) -> str:
-        if front_leg_angle > 135:
-            return "继续下蹲，前膝对准脚尖"
-        if front_leg_angle < 75:
-            return "后膝不要落得过低"
-        if torso_angle < 145:
-            return "保持躯干直立"
-        if score >= 90:
-            return "弓步蹲动作标准"
-        if score >= 75:
-            return "保持前后腿稳定发力"
-        return "注意前腿角度和身体平衡"
+    def measure(self, img, points, draw):
+        knees, hips = _joints(img, points, draw, (23, 25, 27), (11, 23, 25))
+        if len(knees) != 2 or not all(_upright(points, s) for s in knees):
+            return None
+        # 屈髋较多的一侧作为前腿，躯干用肩髋连线相对竖直方向的倾角衡量。
+        front = min(hips, key=hips.get)
+        tilt = mean(math.degrees(math.atan2(abs(points[11+s][1] - points[23+s][1]),
+                                           points[23+s][2] - points[11+s][2])) for s in knees)
+        spread = _distance(points, 27, 28) / mean(_distance(points, 11+s, 23+s) for s in knees)
+        separated = spread > .75 and abs(hips[0] - hips[1]) > 15
+        knee, back = knees[front], knees[1-front]
+        if min(knees.values()) < 110 and not separated:
+            return None
+        quality = .65 * _angle(knee, 95, 12) + .35 * _angle(back, 110, 20)
+        details = {"angle": round(quality, 2), "alignment": _angle(tilt, 0, 15)}
+        hint = "保持躯干稳定" if tilt > 25 else "请展示弓步下蹲位置" if knee > 115 else "保持前后腿稳定"
+        return Observation(knee, details, {**_side_angles("knee", knees), "torso": round(180-tilt, 2)},
+                           hint, start_ok=min(knees.values()) >= 140, peak_ok=separated, sides=frozenset(knees))
 
 
 class ShoulderPressAnalyzer(BaseRepAnalyzer):
-    def __init__(self):
-        super().__init__(
-            exercise_type="shoulder_press",
-            up_threshold=155,
-            down_threshold=105,
-            amplitude_target_range=55,
-            speed_points=[13, 14, 15, 16],
-            rep_direction="down_to_up",
-        )
+    exercise_type = "shoulder_press"
+    hint = "请正面拍摄肩上推举，确保肩部、手肘和双手清晰可见"
 
-    def analyze(self, frame, draw=True):
-        img = self.detector.find_pose(frame, draw)
-        lm_list = self.detector.find_position(img, draw)
-        if len(lm_list) < 29:
-            return self._missing_pose_result(img)
-
-        left_elbow_angle = self.angle_calculator.find_angle(img, lm_list, 11, 13, 15, draw)
-        right_elbow_angle = self.angle_calculator.find_angle(img, lm_list, 12, 14, 16, draw)
-        left_shoulder_angle = self.angle_calculator.find_angle(img, lm_list, 23, 11, 13, draw)
-        right_shoulder_angle = self.angle_calculator.find_angle(img, lm_list, 24, 12, 14, draw)
-
-        avg_elbow_angle = _average([left_elbow_angle, right_elbow_angle])
-        avg_shoulder_angle = _average([left_shoulder_angle, right_shoulder_angle])
-
-        self.min_primary_angle = min(self.min_primary_angle, avg_elbow_angle)
-        self.max_primary_angle = max(self.max_primary_angle, avg_elbow_angle)
-
-        speed_score = self._update_speed_score(lm_list)
-        symmetry_score = ActionAnalyzer.calculate_symmetry(lm_list, [11, 13, 15], [12, 14, 16])
-        alignment_score = ScoringSystem.calculate_angle_score(avg_shoulder_angle, 160, tolerance=20)
-        angle_score = round(
-            ScoringSystem.calculate_angle_score(avg_elbow_angle, 170, tolerance=18) * 0.65
-            + alignment_score * 0.35,
-            2,
-        )
-        amplitude_score = ScoringSystem.calculate_amplitude_score(
-            self.max_primary_angle,
-            self.min_primary_angle,
-            target_range=self.amplitude_target_range,
-        )
-
-        detailed_scores = {
-            "angle": round(angle_score, 2),
-            "amplitude": round(amplitude_score, 2),
-            "speed": round(speed_score, 2),
-            "symmetry": round(symmetry_score, 2),
-            "alignment": round(alignment_score, 2),
-        }
-        total_score = self._build_total_score(
-            detailed_scores,
-            {"angle": 0.4, "amplitude": 0.2, "speed": 0.15, "symmetry": 0.1, "alignment": 0.15},
-        )
-
-        rep_complete = self._update_rep_state(avg_elbow_angle)
-        if rep_complete:
-            self.min_primary_angle = 180.0
-            self.max_primary_angle = 0.0
-
-        self.prev_lm_list = lm_list
-        feedback = self._generate_feedback(avg_elbow_angle, avg_shoulder_angle, total_score)
-
-        return {
-            "img": img,
-            "pose_detected": True,
-            "count": self.count,
-            "feedback": feedback,
-            "score": total_score,
-            "stage": self.stage,
-            "angles": {
-                "left_elbow": round(left_elbow_angle, 2),
-                "right_elbow": round(right_elbow_angle, 2),
-                "shoulder_drive": round(avg_shoulder_angle, 2),
-            },
-            "detailed_scores": detailed_scores,
-        }
-
-    def _generate_feedback(self, elbow_angle: float, shoulder_angle: float, score: float) -> str:
-        if elbow_angle < 110:
-            return "从肩部稳定发力向上推起"
-        if shoulder_angle < 125:
-            return "双手继续推至头顶"
-        if score >= 90:
-            return "推举动作标准"
-        if score >= 75:
-            return "注意保持双臂同步"
-        return "避免耸肩，保持推举轨迹稳定"
+    def measure(self, img, points, draw):
+        elbows, shoulders = _joints(img, points, draw, (11, 13, 15), (23, 11, 13))
+        if not elbows or not all(_upright(points, s) for s in elbows):
+            return None
+        if not all(points[15+s][2] < points[13+s][2] - .25 * _distance(points, 13+s, 15+s)
+                   for s in elbows):
+            return None
+        torso = mean(_distance(points, 11+s, 23+s) for s in elbows)
+        if visible_chain(points, (27, 28)) and _distance(points, 27, 28) > 1.35 * torso:
+            return None
+        elbow, drive = mean(elbows.values()), mean(shoulders.values())
+        details = _details(elbows, mean(_angle(a, 170, 10) for a in elbows.values()),
+                           alignment=_angle(drive, 160, 20))
+        hint = "请展示推举至头顶的位置" if elbow < 150 or drive < 135 else "注意双臂同步"
+        return Observation(elbow, details, {**_side_angles("elbow", elbows), "shoulder_drive": round(drive, 2)},
+                           hint, start_ok=drive > 45, peak_ok=drive >= 130, sides=frozenset(elbows))
 
 
 class BicepCurlAnalyzer(BaseRepAnalyzer):
-    def __init__(self):
-        super().__init__(
-            exercise_type="bicep_curl",
-            up_threshold=150,
-            down_threshold=70,
-            amplitude_target_range=80,
-            speed_points=[13, 14, 15, 16],
-        )
+    exercise_type = "bicep_curl"
+    hint = "请让肩、肘、腕和髋部入镜，保持上臂靠近躯干"
 
-    def analyze(self, frame, draw=True):
-        img = self.detector.find_pose(frame, draw)
-        lm_list = self.detector.find_position(img, draw)
-        if len(lm_list) < 29:
-            return self._missing_pose_result(img)
-
-        left_elbow_angle = self.angle_calculator.find_angle(img, lm_list, 11, 13, 15, draw)
-        right_elbow_angle = self.angle_calculator.find_angle(img, lm_list, 12, 14, 16, draw)
-        left_upper_arm_angle = self.angle_calculator.find_angle(img, lm_list, 23, 11, 13, draw)
-        right_upper_arm_angle = self.angle_calculator.find_angle(img, lm_list, 24, 12, 14, draw)
-
-        avg_elbow_angle = _average([left_elbow_angle, right_elbow_angle])
-        avg_upper_arm_angle = _average([left_upper_arm_angle, right_upper_arm_angle])
-
-        self.min_primary_angle = min(self.min_primary_angle, avg_elbow_angle)
-        self.max_primary_angle = max(self.max_primary_angle, avg_elbow_angle)
-
-        speed_score = self._update_speed_score(lm_list)
-        symmetry_score = ActionAnalyzer.calculate_symmetry(lm_list, [11, 13, 15], [12, 14, 16])
-        alignment_score = ScoringSystem.calculate_angle_score(avg_upper_arm_angle, 25, tolerance=20)
-        angle_score = round(
-            ScoringSystem.calculate_angle_score(avg_elbow_angle, 60, tolerance=15) * 0.7
-            + alignment_score * 0.3,
-            2,
-        )
-        amplitude_score = ScoringSystem.calculate_amplitude_score(
-            self.max_primary_angle,
-            self.min_primary_angle,
-            target_range=self.amplitude_target_range,
-        )
-
-        detailed_scores = {
-            "angle": round(angle_score, 2),
-            "amplitude": round(amplitude_score, 2),
-            "speed": round(speed_score, 2),
-            "symmetry": round(symmetry_score, 2),
-            "alignment": round(alignment_score, 2),
-        }
-        total_score = self._build_total_score(
-            detailed_scores,
-            {"angle": 0.4, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.1, "alignment": 0.1},
-        )
-
-        rep_complete = self._update_rep_state(avg_elbow_angle)
-        if rep_complete:
-            self.min_primary_angle = 180.0
-            self.max_primary_angle = 0.0
-
-        self.prev_lm_list = lm_list
-        feedback = self._generate_feedback(avg_elbow_angle, avg_upper_arm_angle, total_score)
-
-        return {
-            "img": img,
-            "pose_detected": True,
-            "count": self.count,
-            "feedback": feedback,
-            "score": total_score,
-            "stage": self.stage,
-            "angles": {
-                "left_elbow": round(left_elbow_angle, 2),
-                "right_elbow": round(right_elbow_angle, 2),
-                "upper_arm": round(avg_upper_arm_angle, 2),
-            },
-            "detailed_scores": detailed_scores,
-        }
-
-    def _generate_feedback(self, elbow_angle: float, upper_arm_angle: float, score: float) -> str:
-        if elbow_angle > 140:
-            return "开始向上弯举"
-        if elbow_angle < 55:
-            return "顶点稍作停顿再下放"
-        if upper_arm_angle > 55:
-            return "固定大臂，避免前后摆动"
-        if score >= 90:
-            return "弯举动作标准"
-        if score >= 75:
-            return "保持稳定节奏"
-        return "注意肘部夹紧身体两侧"
+    def measure(self, img, points, draw):
+        elbows, arms = _joints(img, points, draw, (11, 13, 15), (23, 11, 13))
+        if not elbows or not all(_upright(points, s) for s in elbows):
+            return None
+        elbow, arm = mean(elbows.values()), mean(arms.values())
+        if arm > 80:
+            return None
+        details = _details(elbows, mean(_angle(a, 60, 12) for a in elbows.values()),
+                           alignment=_angle(arm, 20, 20))
+        hint = "固定上臂，减少摆动" if arm > 50 else "请展示弯举顶点" if elbow > 85 else "保持上臂稳定"
+        return Observation(elbow, details, {**_side_angles("elbow", elbows), "upper_arm": round(arm, 2)},
+                           hint, sides=frozenset(elbows))
 
 
 class JumpingJackAnalyzer(BaseRepAnalyzer):
-    def __init__(self):
-        super().__init__(
-            exercise_type="jumping_jack",
-            up_threshold=150,
-            down_threshold=45,
-            amplitude_target_range=110,
-            speed_points=[15, 16, 27, 28],
-        )
-        self.min_leg_ratio = 10.0
-        self.max_leg_ratio = 0.0
+    exercise_type = "jumping_jack"
+    hint = "请正面拍摄开合跳，双手和双脚都要入镜"
 
-    def reset(self):
-        super().reset()
-        self.min_leg_ratio = 10.0
-        self.max_leg_ratio = 0.0
-
-    def analyze(self, frame, draw=True):
-        img = self.detector.find_pose(frame, draw)
-        lm_list = self.detector.find_position(img, draw)
-        if len(lm_list) < 29:
-            return self._missing_pose_result(img)
-
-        left_arm_angle = self.angle_calculator.find_angle(img, lm_list, 23, 11, 15, draw)
-        right_arm_angle = self.angle_calculator.find_angle(img, lm_list, 24, 12, 16, draw)
-        avg_arm_angle = _average([left_arm_angle, right_arm_angle])
-
-        shoulder_width = max(
-            _distance((lm_list[11][1], lm_list[11][2]), (lm_list[12][1], lm_list[12][2])),
-            1.0,
-        )
-        ankle_distance = _distance((lm_list[27][1], lm_list[27][2]), (lm_list[28][1], lm_list[28][2]))
-        leg_ratio = ankle_distance / shoulder_width
-
-        self.min_primary_angle = min(self.min_primary_angle, avg_arm_angle)
-        self.max_primary_angle = max(self.max_primary_angle, avg_arm_angle)
-        self.min_leg_ratio = min(self.min_leg_ratio, leg_ratio)
-        self.max_leg_ratio = max(self.max_leg_ratio, leg_ratio)
-
-        speed_score = self._update_speed_score(lm_list)
-        symmetry_score = ActionAnalyzer.calculate_symmetry(lm_list, [11, 15, 27], [12, 16, 28])
-        angle_score = ScoringSystem.calculate_angle_score(avg_arm_angle, 170, tolerance=20)
-        leg_width_score = _ratio_score(leg_ratio, 2.2, tolerance=0.35, penalty=35)
-        arm_amplitude_score = ScoringSystem.calculate_amplitude_score(
-            self.max_primary_angle,
-            self.min_primary_angle,
-            target_range=self.amplitude_target_range,
-        )
-        leg_amplitude = max(0.0, self.max_leg_ratio - self.min_leg_ratio)
-        leg_amplitude_score = _ratio_score(leg_amplitude, 1.1, tolerance=0.2, penalty=45)
-        amplitude_score = round((arm_amplitude_score + leg_amplitude_score) / 2.0, 2)
-
-        detailed_scores = {
-            "angle": round(angle_score, 2),
-            "amplitude": round(amplitude_score, 2),
-            "speed": round(speed_score, 2),
-            "symmetry": round(symmetry_score, 2),
-            "leg_width": round(leg_width_score, 2),
-        }
-        total_score = self._build_total_score(
-            detailed_scores,
-            {"angle": 0.35, "amplitude": 0.25, "speed": 0.2, "symmetry": 0.1, "leg_width": 0.1},
-        )
-
-        rep_complete = self._update_rep_state(avg_arm_angle, leg_ratio)
-        if rep_complete:
-            self.min_primary_angle = 180.0
-            self.max_primary_angle = 0.0
-            self.min_leg_ratio = 10.0
-            self.max_leg_ratio = 0.0
-
-        self.prev_lm_list = lm_list
-        feedback = self._generate_feedback(avg_arm_angle, leg_ratio, total_score)
-
-        return {
-            "img": img,
-            "pose_detected": True,
-            "count": self.count,
-            "feedback": feedback,
-            "score": total_score,
-            "stage": self.stage,
-            "angles": {
-                "arm_open": round(avg_arm_angle, 2),
-                "leg_ratio": round(leg_ratio, 2),
-            },
-            "detailed_scores": detailed_scores,
-        }
-
-    def _update_rep_state(self, arm_angle: float, leg_ratio: float) -> bool:
-        if arm_angle < self.down_threshold and leg_ratio < 1.35:
-            self.stage = "closed"
-            return False
-        if arm_angle > self.up_threshold and leg_ratio > 1.95 and self.stage == "closed":
-            self.stage = "open"
-            self.count += 1
-            return True
-        return False
-
-    def _generate_feedback(self, arm_angle: float, leg_ratio: float, score: float) -> str:
-        if arm_angle < 130:
-            return "双手继续举过头顶"
-        if leg_ratio < 1.8:
-            return "双脚打开更宽一些"
-        if score >= 90:
-            return "开合跳动作标准"
-        if score >= 75:
-            return "节奏稳定，继续保持"
-        return "注意手脚同时打开和回收"
+    def measure(self, img, points, draw):
+        arms, = _joints(img, points, draw, (23, 11, 15))
+        if len(arms) != 2 or not visible_chain(points, (27, 28)) or not all(_upright(points, s) for s in arms):
+            return None
+        shoulder_width = _distance(points, 11, 12)
+        torso = mean(_distance(points, 11+s, 23+s) for s in arms)
+        if shoulder_width < .35 * torso:
+            return None
+        spread = _distance(points, 27, 28) / shoulder_width
+        arm = mean(arms.values())
+        quality = mean(_angle(a, 170, 15) for a in arms.values())
+        width_score = max(0., 100 - 45 * max(0., abs(spread - 2.2) - .35))
+        details = _details(arms, quality, leg_width=round(width_score, 2))
+        hint = "双手和双脚同步打开" if spread < 1.8 or arm < 145 else "保持手脚同步"
+        return Observation(arm, details, {"arm_open": round(arm, 2), "leg_ratio": round(spread, 3)},
+                           hint, start_ok=spread < 1.35, peak_ok=spread >= 1.8, sides=frozenset(arms))
 
 
 class PlankAnalyzer:
+    exercise_type = "plank"
+
     def __init__(self):
         self.detector = PoseDetector()
-        self.angle_calculator = AngleCalculator()
         self.reset()
 
     def reset(self):
-        self.hold_start_time: Optional[float] = None
-        self.total_hold_time = 0.0
-        self.posture_scores: List[float] = []
+        self.summary = Summary(self.exercise_type)
+        self.previous = None
 
-    def analyze(self, frame, draw=True, *, timestamp: Optional[float] = None):
-        current_time = time.monotonic() if timestamp is None else timestamp
+    def analyze(self, frame, draw=True, *, timestamp=None):
+        now = time.monotonic() if timestamp is None else timestamp
         img = self.detector.find_pose(frame, draw)
-        lm_list = self.detector.find_position(img, draw)
-        if len(lm_list) < 29:
-            self._finish_hold(current_time)
-            return {
-                "img": img,
-                "pose_detected": False,
-                "count": 0,
-                "feedback": "请完整显示身体",
-                "score": 0,
-                "stage": "ready",
-                "hold_time": 0,
-                "angles": {},
-                "detailed_scores": {},
-            }
+        points = self.detector.find_position(img, draw)
+        body, = _joints(img, points, draw, (11, 23, 27))
+        # 单靠肩、髋、踝共线也会把平躺当作支撑。至少一侧需看到肩下的支点。
+        supported = any(
+            visible_chain(points, (13+s,)) and
+            points[13+s][2] - points[11+s][2] > .18 * _distance(points, 11+s, 23+s)
+            for s in body
+        )
+        if not supported or not all(_horizontal(points, s) for s in body):
+            self.previous = None
+            return {**_missing(img, self.summary, "请侧拍支撑姿势，确保肩、肘、髋和脚踝清晰可见"),
+                    "hold_time": self.summary.count}
 
-        left_shoulder = (lm_list[11][1], lm_list[11][2])
-        left_hip = (lm_list[23][1], lm_list[23][2])
-        left_ankle = (lm_list[27][1], lm_list[27][2])
-        body_angle = self.angle_calculator.calculate_angle(left_shoulder, left_hip, left_ankle)
-
-        diff_shoulder_hip = abs(lm_list[11][2] - lm_list[23][2])
-        diff_hip_ankle = abs(lm_list[23][2] - lm_list[27][2])
-        total_height = diff_shoulder_hip + diff_hip_ankle
-        body_percentage = (diff_hip_ankle / total_height) * 100 if total_height > 0 else 50
-
-        angle_score = ScoringSystem.calculate_angle_score(body_angle, 180, tolerance=15)
-        alignment_score = ScoringSystem.calculate_angle_score(body_percentage, 50, tolerance=10)
-        symmetry_score = ActionAnalyzer.calculate_symmetry(lm_list, [11, 23, 27], [12, 24, 28])
-        total_score = round(angle_score * 0.5 + alignment_score * 0.3 + symmetry_score * 0.2, 1)
-
-        self.posture_scores.append(total_score)
-        if len(self.posture_scores) > 30:
-            self.posture_scores.pop(0)
-
-        avg_posture_score = round(float(np.mean(self.posture_scores)) if self.posture_scores else 0.0, 1)
-        if total_score >= 70:
-            if self.hold_start_time is None:
-                self.hold_start_time = current_time
-            current_hold_time = current_time - self.hold_start_time
+        # 髋部到肩踝线的有向垂距 / 肩踝距离。镜像不改变高低方向，水平线也不会除零。
+        offsets, slopes = [], []
+        for side in body:
+            x, y = points[11+side][1:3]
+            hx, hy = points[23+side][1:3]
+            ax, ay = points[27+side][1:3]
+            dx, dy = ax-x, ay-y
+            cross = dx * (hy-y) - dy * (hx-x)
+            offsets.append(cross * (1 if dx > 0 else -1) / (dx*dx + dy*dy))
+            slopes.append(math.degrees(math.atan2(abs(dy), abs(dx))))
+        offset, slope, line = mean(offsets), mean(slopes), mean(body.values())
+        alignment = max(0., 100 - 900 * max(0., abs(offset) - .025) - 3 * max(0., slope - 15))
+        details = _details(body, _angle(line, 180, 8), alignment=round(alignment, 2))
+        value = score(self.exercise_type, details)
+        holding = value >= 70 and slope <= 30 and abs(offset) <= .085
+        if slope > 30:
+            hint = "请调整拍摄角度，保持身体接近水平"
+        elif abs(offset) > .045:
+            hint = "髋部偏高" if offset < 0 else "髋部偏低"
         else:
-            self._finish_hold(current_time)
-            current_hold_time = 0.0
+            hint = "保持当前姿势" if holding else "请调整肩、髋和脚踝的位置"
 
-        feedback = self._generate_feedback(body_angle, body_percentage, avg_posture_score)
-        hold_time = int(self.total_hold_time + current_hold_time)
+        if holding and math.isfinite(now):
+            if self.previous:
+                then, before, sides = self.previous
+                dt = now - then
+                if 0 < dt <= MAX_FRAME_GAP and sides.intersection(body):
+                    average = {k: (v + before[k]) / 2 for k, v in details.items() if k in before}
+                    self.summary.add(average, hint, dt, units=dt)
+            self.previous = (now, details, set(body))
+        else:
+            self.previous = None
 
         return {
-            "img": img,
-            "pose_detected": True,
-            "count": hold_time,
-            "feedback": feedback,
-            "score": avg_posture_score,
-            "stage": "holding" if self.hold_start_time is not None else "adjust",
-            "hold_time": hold_time,
-            "angles": {
-                "body_angle": round(body_angle, 2),
-                "body_percentage": round(body_percentage, 2),
-            },
-            "detailed_scores": {
-                "angle": round(angle_score, 2),
-                "alignment": round(alignment_score, 2),
-                "symmetry": round(symmetry_score, 2),
-            },
+            "img": img, "pose_detected": True, "count": self.summary.count,
+            "score": value, "stage": "holding" if holding else "adjust", "feedback": hint,
+            "hold_time": self.summary.count, "summary": self.summary.result(),
+            "angles": {"body_angle": round(line, 2), "hip_offset_ratio": round(offset, 4),
+                       "body_tilt": round(slope, 2)},
+            "detailed_scores": details,
         }
-
-    def _finish_hold(self, current_time: float):
-        if self.hold_start_time is not None:
-            self.total_hold_time += current_time - self.hold_start_time
-            self.hold_start_time = None
-
-    def _generate_feedback(self, body_angle: float, body_percentage: float, score: float) -> str:
-        if body_angle < 165:
-            return "注意头肩髋踝保持一条直线"
-        if body_percentage < 45:
-            return "臀部略高，向下收紧核心"
-        if body_percentage > 55:
-            return "臀部略低，避免塌腰"
-        if score >= 90:
-            return "平板支撑姿势标准"
-        if score >= 70:
-            return "保持核心稳定"
-        return "继续调整姿势"

@@ -52,7 +52,7 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 - `pages/` 之间不互相 `require` JS 或引用 WXSS；有复用价值的代码上移到 `utils/`、`core/` 或 `services/`。
 - `services/` 不直接调用 `wx`，请求细节留在 `core/http.js`。
 - `utils/` 不反向依赖页面；`websocket.js`、`wechat-auth.js` 属于平台适配器，可以调用 `core/` 与 `services/` 的公开能力。
-- 需要修改登录态时调用 `app.applyUserSession()` / `app.clearUserSession()` 或 `core/session.js`；不要直接给 `globalData.sessionToken` 赋值。
+- 页面通过 `app.startUserSession()`、`app.applyUserSession()` 和 `app.logout()` 更新会话，由应用同步 `globalData`。页面直接改写存储对象或镜像会使两者不一致。
 
 ## 3. 核心模块
 
@@ -90,23 +90,23 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 
 ### 3.3 `core/session.js`
 
-`createSessionStore({ storage, apiBase, storageKey })` 是可测试的会话存储工厂；默认实例使用 `wx.getStorageSync` / `setStorageSync` / `removeStorageSync`。
+`createSessionStore({ storage, apiBase, storageKey })` 可接入内存存储进行测试。默认实例使用微信同步存储接口，键为 `versionsportSession`，值为 `{ apiBase, token, user }`。
 
-存储键为 `versionsportSession`，内容为 `{ apiBase, token, user }`。行为：
-
-- `set(user, { token, persist })`：校验用户 id 与 token；同一用户未传 token 时沿用旧 token；合并用户字段；解析 `avatarUrl`；默认写入存储。
-- `restore()`：读取存储并校验 `apiBase` 是否与当前配置一致；无效数据会被移除。
-- `clear()`：清空内存状态并移除存储。
+- `set(user, { token, persist })` 校验用户 ID 和令牌。登录、换号或更换令牌时先写入缓存，成功后才切换内存会话。写入失败会抛出中文错误并保留原状态。
+- 同一用户更新资料时可沿用当前令牌，未提供头像字段时保留旧头像。若同一会话的资料写入缓存失败，内存和页面仍采用服务端确认的最新资料。
+- `restore()` 校验服务地址、用户和令牌。无效缓存会尝试清除。读取异常时本次按未登录启动，保留原缓存供下次启动尝试恢复。
+- `clear()` 先清空内存，再删除缓存。删除失败时尝试写入空字符串，两种操作都失败时返回 `false`。
 - `getToken()`、`getUserId()`、`getUser()`、`isLoggedIn()`、`isTokenCurrent(token)` 供页面、请求层与 401 处理使用。
 
-`app.js` 通过 `syncSessionState()` 把会话同步到 `globalData`。页面读取 `getApp().globalData` 仍可工作，但请求层只读 `core/session.js`。
+`app.js` 通过 `syncSessionState()` 把会话同步到 `globalData`。令牌改变时清除旧的 AI 对话、资料请求引用、分析结果和待审核教练申请。请求层只从 `core/session.js` 读取令牌。
 
 ### 3.4 `core/tracking.js`
 
 - `installPageTracking()` 在 `app.js` 顶层执行，必须在页面模块求值前完成。
-- 包装 `Page()`：对 `onShow` 记录页面访问，对符合 `onXxx`、`handleXxx`、`goToXxx`、`openXxx`、`chooseXxx`、`sendXxx`、`requestXxx` 的交互方法记录 `tap` 事件。
-- 埋点仅在 `config.enableUsageTracking` 为真且已登录时发送，模块内做 800ms 去重，不阻塞原方法执行。
-- 埋点失败静默忽略，不影响业务。
+- 仅在已登录且 `config.enableUsageTracking` 开启时上报。开发环境默认关闭。上报异步执行，失败时不阻断原方法。
+- `onShow` 记录 `page_view`。自动交互埋点只接受带 `currentTarget` 的 `tap`、`longpress`、`confirm`、`submit`、`change` 和 `chooseavatar` 事件。相机帧、WebSocket 回调和普通内部调用不会记为点击。
+- 同一事件对象转交给多个方法时只记录入口。默认按用户、事件类型、方法名和页面路径在 800 毫秒内去重。自动上报移除路由参数和片段，不复制 `detail` 或 `dataset`。
+- 实时训练页将 `toggleAnalysis` 和 `saveTraining` 列入 `manualUsageActions`。准备发送首帧、结束已开始的训练、确认保存成功时分别记录 `training_start`、`training_end`、`training_saved`。这三项按每次训练的状态变化记录，不受 800 毫秒窗口限制。
 
 ### 3.5 `core/ui.js` 与 `core/auth-guard.js`
 
@@ -139,7 +139,7 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 | 文件 | 内容 |
 | --- | --- |
 | `config.js` | 运行环境判定、API / WS 地址、超时与调试开关 |
-| `media.js` | `resolveMediaUrl`、`resolveAvatarUrl` |
+| `media.js` | `resolveMediaUrl`、`resolveAvatarUrl` 解析媒体和头像地址，`withAvatarUrl` 为用户对象的副本添加展示用头像地址 |
 | `exercises.js` | 7 类动作定义、动作指南、评分维度顺序 |
 | `energy.js` | 北京时间日期、餐次分组、时长格式化 |
 | `foods.js` | 食物热量参考数据 |
@@ -164,14 +164,16 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 2. 注册 `App()` 配置。
 3. `onLaunch`：清除 `analysisResultPayload` 临时项；注册 401 处理器；调用 `restoreSession()`。
 4. `restoreSession()` 调用 `session.restore()`：校验 `apiBase`、解析用户、恢复 token。
-5. 成功时 `syncSessionState()` 写入 `globalData`；失败时 `clearUserSession()` 清空会话与旧版存储键。
+5. `syncSessionState()` 将恢复结果写入 `globalData`。没有可用会话时，应用还会尝试删除旧版存储键。
 
 ### 4.2 登录、资料刷新、退出
 
 - 登录页 / 认证页调用 `services/auth.js`，成功后用 `app.startUserSession(response)` 或 `app.applyUserSession(user, { token })` 写入会话。
 - 页面刷新资料时调用 `app.loadUserProfile()`：同一 token 的并发请求会复用同一个 Promise；响应返回前如果用户资料已被更新、token 已变化，则丢弃旧响应，避免覆盖较新的资料。
-- 退出调用 `app.logout()`：先发起 `services/auth.logout()`，再清理本地会话与缓存；请求失败时只有 401 视为已退出。
-- 401 失效：`core/http.js` 回调 `app.expireUserSession(token)`；只有 token 仍与当前会话一致时才清理并 `reLaunch` 到 `/pages/login/login?reason=expired`。
+- 资料编辑页先提交不含 `avatar_url` 的资料。选择新头像后，页面另行调用 `uploadUserAvatar()`。上传失败或响应缺少有效头像时，页面保留原头像和已保存的其他资料，并提示上传问题。
+- `app.logout()` 用原令牌发起退出请求，随后立即清空本地会话。服务端返回成功或 401 时，方法返回 `true`。
+- 普通请求或上传收到 401 时，`app.expireUserSession(token)` 仅清理与当前令牌匹配的会话，并跳转至 `/pages/login/login?reason=expired`。并发的旧 401 不会重复跳转或清除新会话。
+- 退出或会话失效时，即使本地登录缓存既无法删除也无法覆盖，页面仍更新为未登录，并提示用户本机可能残留登录信息。
 
 ### 4.3 一次业务请求
 
@@ -188,16 +190,27 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 
 ### 4.4 运动分析
 
+#### 照片与视频上传
+
 1. `pages/exercise` 选择动作、图片或视频，校验文件类型与大小。
 2. 调用 `services/analysis.js` 的 `analyzeImage` / `analyzeVideo`，带 `exercise_type` 与 `client_record_key`。
-3. 成功后把结果放入 `app.globalData.analysisResult`，跳转 `pages/analysis`。
-4. `pages/analysis` 只保留两种模式：`result`（分析结果）和 `coach`（教练工作台）；`coach` 模式下已移除不再被 WXML 使用的旧聊天代码，聊天统一进入 `pages/coach-chat`。
-5. 展示模型由 `utils/analysis-result.js` 提供：HTML 转义、Markdown 转 rich-text、分项评分、等级样式。
+3. 成功后把结果放入 `app.globalData.analysisResult`，跳转 `pages/analysis`。照片仅评估画面中可见的静态姿势。视频采用后端 `summary` 的平均分、次数或有效支撑秒数和分项均分。保存时使用 `duration_seconds` 表示的有效训练时长，`video_duration_seconds` 单独表示视频全长。
+4. 结果页用 `record_saved` 显示保存状态，`utils/analysis-result.js` 负责 HTML 转义、Markdown 转 rich-text、分项评分与等级样式。
+
+#### 实时训练与成绩汇总
+
+1. `pages/realtime` 记下启动训练时的用户 ID 和令牌。相机授权后通过 `utils/websocket.js` 连接分析服务。每帧携带 `capture_ms`，表示自开始采集以来的毫秒数。收到上一帧结果后才继续发帧，开合跳发送间隔至少 150 毫秒，其余动作至少 300 毫秒。
+2. 视频和实时训练共用后端[动作汇总逻辑](../../VersionSport/motion_scoring.py)。动态动作从起点进入目标区再回位，按完整次数等权计分。平板支撑按有效支撑时长加权计分。`summary.final_count` 分别表示完整次数和有效整秒数。没有完整往返或有效支撑不足 1 秒时不生成可保存的汇总。
+3. 动态动作显示已完成动作的均分，平板支撑训练中显示当前姿势分。手动结束时立即停止采集，已发出的最后一帧最多等待 1.2 秒。超时或末帧未识别到人体时仍保留此前的有效汇总。动态动作保存的时长取 `duration_seconds` 四舍五入后的整秒，最少 1 秒。平板支撑使用 `final_count` 中向下取整的有效秒数。
+4. 实时连接若始终未收到 `summary` 字段，页面兼容旧服务的逐帧均分，只有计数或有效秒数达到 1 的帧才参与汇总。收到过该字段后，即使值为 `null`，也只采用有效的后端汇总。
+5. 结束训练后，用户点「保存训练」调用 `saveExerciseRecord()`，失败重试沿用本次训练的 `client_record_key`。用户或令牌变化后停止推帧并丢弃旧会话的待保存成绩。
+6. 已建立的连接若因令牌过期或被撤销而收到关闭码 `4401`，只清理该连接所属的当前会话。握手失败或收到通用关闭码 `1008` 时，通过用户资料接口复核登录。普通断线、空闲超时和服务暂不可用均保留登录。
 
 ### 4.5 教练与管理员共享展示
 
 - `utils/labels.js` 统一身份、登录方式、申请状态文案，管理后台列表、用户详情、申请详情共用。
 - `utils/coach-materials.js` 统一教练申请材料的标题、顺序、说明和附件 URL 解析，用户端教练详情与管理端审核共用。
+- 教练名片、已绑定教练和教练详情通过 `withAvatarUrl()` 补全相对头像地址，保留完整 URL，缺少头像时使用默认图片。
 - `utils/chat-layout.js` 被 AI 教练页和真人会话页共用；后续若继续增长，可拆为独立组件。
 
 ## 5. 页面开发约定
@@ -230,11 +243,14 @@ npm run check   # 只运行结构校验
 
 | 文件 | 覆盖 |
 | --- | --- |
-| `tests/session.test.js` | 会话规范化、持久化、恢复、切换用户、失效清理 |
+| `tests/session.test.js` | 会话恢复、存储读写和删除异常、换号、资料刷新、并发 401 与退出 |
+| `tests/avatar.test.js` | 头像更换、上传失败保留原头像、教练名片与详情头像地址 |
+| `tests/tracking.test.js` | 微信交互筛选、去重、上报字段、实时训练事件、迟到回调 |
+| `tests/realtime-score.test.js` | 采集时间、发帧间隔、成绩汇总、旧协议、保存重试与会话变更 |
 | `tests/http.test.js` | 查询参数、错误分类、token 注入、401 失效回调 |
 | `tests/services.test.js` | 各业务域导出清单、接口 URL / 方法 / 请求体 / 上传字段 |
 | `tests/energy.test.js` | 北京时间日期、餐次分组、时长格式 |
-| `tests/analysis-result.test.js` | HTML 转义、Markdown 列表、视频平均分、评分等级 |
+| `tests/analysis-result.test.js` | HTML 转义、Markdown 列表、视频分项均分及旧格式兼容、评分等级 |
 | `tests/shared-helpers.test.js` | 身份文案、申请材料、AI 额度文案、聊天时间与头像 |
 | `tests/structure.test.js` | JS/JSON 语法、页面与组件登记、导航路径、WXSS 引用、WXML 事件绑定、`require` 与解构导入、`app.js` 组合根与会话恢复 |
 

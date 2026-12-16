@@ -44,9 +44,9 @@ Page({
       realtimeName: '边练边看',
       realtimeDesc: '打开相机，AI实时分析',
       videoName: '录完再分析',
-      videoDesc: '录好视频发过来，逐帧分析',
+      videoDesc: '按完整动作或有效支撑时长评分',
       imageName: '拍照快评',
-      imageDesc: '拍照上传分析动作',
+      imageDesc: '只评照片中可见的姿势',
       uploadTap: '点击选取',
       cancel: '取消',
       confirm: '确定',
@@ -367,7 +367,8 @@ Page({
       this.toAnalysisResultPage(result, uploadType)
       this.closeUploadModal()
     } else {
-      wx.showToast({ title: (result && (result.error || result.message)) || '分析未完成，请重试', icon: 'none' })
+      const content = (result && (result.error || result.message)) || '请重新拍摄后再试'
+      wx.showModal({ title: '分析未完成', content, showCancel: false, confirmText: '知道了' })
     }
   },
 

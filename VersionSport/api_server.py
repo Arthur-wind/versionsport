@@ -52,6 +52,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from mysql.connector import Error
 
 from file_analyzer import FileAnalyzer
+from motion_scoring import WEIGHTS
 from admin_support import AdminFeatureSet
 import coach_local
 import coach_zh
@@ -135,49 +136,49 @@ EXERCISE_INFO = {
         "description": "深蹲是基础下肢力量训练，主要训练膝髋协调与深度控制。",
         "key_points": ["knee angle", "hip angle", "symmetry"],
         "target_angles": {"knee": 95, "hip": 100},
-        "scoring_weights": {"angle": 0.5, "amplitude": 0.3, "speed": 0.15, "symmetry": 0.05},
+        "scoring_weights": WEIGHTS["squat"],
     },
     "pushup": {
         "name": "pushup",
         "description": "俯卧撑是上肢推力训练，重点在于肘关节角度、躯干对齐与核心稳定。",
         "key_points": ["elbow angle", "body line", "symmetry"],
-        "target_angles": {"elbow": 90, "body_line": 175},
-        "scoring_weights": {"angle": 0.4, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.1, "alignment": 0.1},
+        "target_angles": {"elbow": 90, "body_line": 180},
+        "scoring_weights": WEIGHTS["pushup"],
     },
     "plank": {
         "name": "plank",
         "description": "平板支撑是核心等长支撑训练，需保持头肩髋踝在一条直线上。",
         "key_points": ["body line", "hip height", "symmetry"],
         "target_angles": {"body": 180},
-        "scoring_weights": {"angle": 0.5, "alignment": 0.3, "symmetry": 0.2},
+        "scoring_weights": WEIGHTS["plank"],
     },
     "lunge": {
         "name": "lunge",
         "description": "弓步蹲是单腿下肢训练，强调前后腿稳定和躯干控制。",
         "key_points": ["front knee", "back leg", "torso alignment"],
-        "target_angles": {"front_knee": 95, "back_knee": 110, "torso": 165},
-        "scoring_weights": {"angle": 0.45, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.05, "alignment": 0.1},
+        "target_angles": {"front_knee": 95, "back_knee": 110, "torso": 180},
+        "scoring_weights": WEIGHTS["lunge"],
     },
     "jumping_jack": {
         "name": "jumping_jack",
         "description": "开合跳是全身协调性训练，注重节奏、同步性和落地缓冲。",
         "key_points": ["arm opening", "leg opening", "rhythm"],
         "target_angles": {"arms": 170, "leg_ratio": 2.2},
-        "scoring_weights": {"angle": 0.35, "amplitude": 0.25, "speed": 0.2, "symmetry": 0.1, "leg_width": 0.1},
+        "scoring_weights": WEIGHTS["jumping_jack"],
     },
     "shoulder_press": {
         "name": "shoulder_press",
         "description": "肩上推举是垂直推力训练，关注肩部发力轨迹与躯干稳定。",
         "key_points": ["elbow extension", "shoulder drive", "symmetry"],
         "target_angles": {"elbow": 170, "shoulder": 160},
-        "scoring_weights": {"angle": 0.4, "amplitude": 0.2, "speed": 0.15, "symmetry": 0.1, "alignment": 0.15},
+        "scoring_weights": WEIGHTS["shoulder_press"],
     },
     "bicep_curl": {
         "name": "bicep_curl",
         "description": "二头弯举是肘屈孤立训练，核心在于上臂稳定和离心控制。",
         "key_points": ["elbow flexion", "upper-arm stability", "symmetry"],
-        "target_angles": {"elbow": 60, "upper_arm": 25},
-        "scoring_weights": {"angle": 0.4, "amplitude": 0.25, "speed": 0.15, "symmetry": 0.1, "alignment": 0.1},
+        "target_angles": {"elbow": 60, "upper_arm": 20},
+        "scoring_weights": WEIGHTS["bicep_curl"],
     },
 }
 
@@ -3954,7 +3955,7 @@ def _format_score_items(detailed_scores: Dict[str, Any]) -> str:
     name_map = {
         "angle": "关节角度",
         "amplitude": "动作幅度",
-        "speed": "动作速度",
+        "speed": "动作节奏",
         "symmetry": "左右对称性",
         "alignment": "身体对齐",
         "leg_width": "站距",
@@ -3970,19 +3971,21 @@ def _format_score_items(detailed_scores: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _build_rule_based_advice(exercise_type: str, total_score: float, detailed_scores: Dict[str, Any]) -> str:
+def _build_rule_based_advice(
+    exercise_type: str, total_score: float, detailed_scores: Dict[str, Any], *, photo: bool = False,
+) -> str:
     if total_score >= 90:
-        diagnosis = "整体动作质量稳定，发力模式优秀。"
+        diagnosis = "可见姿势与参考角度较为接近。"
     elif total_score >= 75:
         diagnosis = "动作质量良好，个别细节可进一步优化。"
     else:
-        diagnosis = "动作稳定性有待提升，建议放慢节奏，优先关注动作控制。"
+        diagnosis = "部分姿势与参考位置有差距，可结合拍摄角度复查。"
 
     suggestion_map = {
-        "angle": "注意关节角度控制，放慢动作速度以找到正确的发力轨迹。",
+        "angle": "请对照动作示范检查关节角度。",
         "amplitude": "建议完成完整动作幅度，避免半程动作。",
-        "speed": "保持匀速节奏，特别控制离心阶段（下落过程）。",
-        "symmetry": "左右侧存在不平衡，建议增加单侧针对性训练。",
+        "speed": "请检查每次动作的节奏，留意过快的往返或较长的停顿。",
+        "symmetry": "画面中左右角度差异较大，请检查拍摄方向和两侧动作是否同步。",
         "alignment": "收紧核心肌群，保持躯干在动作全程中处于中立位。",
         "leg_width": "保持稳定的站距，避免过宽或过窄。",
     }
@@ -4008,7 +4011,7 @@ def _build_rule_based_advice(exercise_type: str, total_score: float, detailed_sc
     weak_items.sort(key=lambda item: item[0])
     suggestions = [suggestion_map[key] for _, key in weak_items[:2] if key in suggestion_map]
     if not suggestions:
-        suggestions.append("保持当前训练节奏，动作执行稳定，继续巩固。")
+        suggestions.append("可拍摄完整往返或持续支撑的视频，查看动态评估。" if photo else "请继续保持动作控制。")
 
     advice = "\n".join([
         f"- 综合评估：{diagnosis}",
@@ -4025,9 +4028,16 @@ def _build_ai_prompt(exercise_type: str, result: Dict[str, Any], detailed_scores
 
     base_feedback = result.get("feedback") or (result.get("summary") or {}).get("most_common_feedback", "")
     score_items_text = _format_score_items(detailed_scores)
+    basis = result.get("score_basis") or (result.get("summary") or {}).get("score_basis")
+    evidence = {
+        "pose": "仅一张照片。只评价可见姿势，不推断速度、运动幅度、次数或稳定性。",
+        "repetitions": "仅汇总已完成的往返动作，每次等权。",
+        "hold": "仅按有效支撑时间加权汇总。",
+    }.get(basis, "仅依据提供的评分项。")
 
     return (
         "你是一名专业运动教练。请根据以下信息，用简体中文给出简洁的动作纠正建议。\n"
+        f"评分范围：{evidence}缺失的分项无法判断。\n"
         f"运动类型：{EXERCISE_LABELS.get(exercise_type, '运动训练')}\n"
         f"总分：{round(float(total_score or 0), 2)}\n"
         f"实时反馈：{base_feedback}\n"
@@ -4113,7 +4123,8 @@ def generate_ai_feedback(exercise_type: str, result: Dict[str, Any]) -> str:
     if ai_text:
         return _limit_text(ai_text, 200)
 
-    return _build_rule_based_advice(exercise_type, float(total_score or 0), detailed_scores)
+    return _build_rule_based_advice(exercise_type, float(total_score or 0), detailed_scores,
+                                    photo=result.get("score_basis") == "pose")
 
 
 def _coach_doc_to_prompt_text(doc: Dict[str, Any]) -> str:
@@ -5149,7 +5160,10 @@ async def serve_uploaded_file(file_path: str, expires: int = 0, signature: str =
         headers['Cache-Control'] = 'private, no-store'
     return FileResponse(str(target), headers=headers)
 
-def _analyze_camera_frame(analyzer, exercise_type: str, contents: bytes, rgba_size: Optional[tuple[int, int]] = None, preview: bool = True) -> Dict[str, Any]:
+def _analyze_camera_frame(
+    analyzer, exercise_type: str, contents: bytes, rgba_size: Optional[tuple[int, int]] = None,
+    preview: bool = True, timestamp: Optional[float] = None,
+) -> Dict[str, Any]:
     pixels = np.frombuffer(contents, np.uint8)
     if rgba_size:
         width, height = rgba_size
@@ -5158,13 +5172,14 @@ def _analyze_camera_frame(analyzer, exercise_type: str, contents: bytes, rgba_si
         image = cv2.imdecode(pixels, cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError('无法解码相机画面')
-    result = analyzer.analyze(image, draw=preview)
+    result = analyzer.analyze(image, draw=preview, timestamp=timestamp)
     payload = {
         'count': result.get('count', 0),
         'feedback': result.get('feedback', ''),
         'score': result.get('score', 0),
         'stage': result.get('stage', ''),
         'pose_detected': result.get('pose_detected', False),
+        'summary': result.get('summary'),
         'angles': result.get('angles', {}),
         'detailed_scores': result.get('detailed_scores', {}),
     }
@@ -5235,13 +5250,15 @@ async def websocket_analyze(websocket: WebSocket, session_id: str, exercise_type
             now = datetime.now(timezone.utc).replace(tzinfo=None)
             timeout = min(45, (expires_at - now).total_seconds())
             if timeout <= 0:
-                await websocket.close(code=1008)
+                # 只有已确认的登录失效才用 4401。空闲超时和服务异常不应让小程序退出登录。
+                await websocket.close(code=4401)
                 return
 
             try:
                 data = await asyncio.wait_for(websocket.receive_text(), timeout=timeout)
             except asyncio.TimeoutError:
-                await websocket.close(code=1000)
+                expired = datetime.now(timezone.utc).replace(tzinfo=None) >= expires_at
+                await websocket.close(code=4401 if expired else 1000)
                 return
             if len(data) > max_base64_length + 256:
                 await websocket.close(code=1009)
@@ -5257,7 +5274,7 @@ async def websocket_analyze(websocket: WebSocket, session_id: str, exercise_type
             message_type = message.get('type')
             if message_type == 'ping' or loop.time() >= next_session_check:
                 if not await run_in_threadpool(_get_app_session, token):
-                    await websocket.close(code=1008)
+                    await websocket.close(code=4401)
                     return
                 next_session_check = loop.time() + 20
             if message_type == 'ping':
@@ -5284,8 +5301,14 @@ async def websocket_analyze(websocket: WebSocket, session_id: str, exercise_type
                         ):
                             raise ValueError
                         rgba_size = (width, height)
+                    # 新小程序上报相机采样的相对毫秒数，避免网络抖动和推理耗时影响节奏。
+                    capture_ms = message.get('capture_ms')
+                    if capture_ms is not None and (type(capture_ms) is not int or not 0 <= capture_ms <= 86_400_000):
+                        raise ValueError
+                    timestamp = capture_ms / 1000 if capture_ms is not None else loop.time()
                     result = await run_in_threadpool(
-                        _analyze_camera_frame, session_analyzer, exercise_type, contents, rgba_size, message.get('preview') is not False,
+                        _analyze_camera_frame, session_analyzer, exercise_type, contents, rgba_size,
+                        message.get('preview') is not False, timestamp,
                     )
                     await websocket.send_json({'type': 'analysis_result', **result})
                 except (ValueError, cv2.error):
@@ -5922,7 +5945,8 @@ async def analyze_video_file(
             exercise_type=exercise_type,
             score=summary.get("avg_score", 0),
             count=summary.get("final_count", 0),
-            duration=max(0, int(round(summary.get("duration_seconds", 0) or 0))),
+            duration=(summary["final_count"] if exercise_type == "plank"
+                      else max(1, int(float(summary["duration_seconds"]) + .5))),
             feedback=summary.get("most_common_feedback", ""),
             client_record_key=client_record_key,
         )

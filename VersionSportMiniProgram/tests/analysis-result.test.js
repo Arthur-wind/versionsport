@@ -46,11 +46,13 @@ test('getDetailedScores 对视频帧取平均并忽略非数值', () => {
   const averaged = getDetailedScores({
     frames: [
       { detailed_scores: { angle: 80, speed: 10 } },
-      { detailed_scores: { angle: 90, speed: 20, extra: 'x' } }
+      { detailed_scores: { angle: 90, speed: '20', extra: 'x' } },
+      { detailed_scores: { angle: null, speed: '', symmetry: false, amplitude: 101 } }
     ]
   }, true)
 
   assert.deepEqual(averaged, { angle: 85, speed: 15 })
+  assert.deepEqual(buildScoreItems({ speed: ' ', angle: 0, leg_width: true }, 75).map(item => item.score), [0, 75])
 })
 
 test('评分等级按 90/75/60 分界', () => {
@@ -64,15 +66,33 @@ test('评分等级按 90/75/60 分界', () => {
 
 test('buildScoreItems 按固定顺序输出分项并追加总分', () => {
   const items = buildScoreItems(
-    { angle: 91.4, amplitude: 74.6, symmetry: 59.5, ignored: 100 },
+    { angle: 91.4, amplitude: 74.6, symmetry: 59.5, alignment: null, speed: 'bad', ignored: 100 },
     88.2,
     '总分'
   )
 
   assert.deepEqual(items.map((item) => item.name), ['角度得分', '幅度得分', '对称得分', '总分'])
-  assert.deepEqual(items.map((item) => item.score), [91, 75, 60, 88])
+  assert.deepEqual(items.map((item) => item.score), [91.4, 74.6, 59.5, 88.2])
   assert.deepEqual(
     items.map((item) => item.levelClass),
-    ['score-excellent', 'score-good', 'score-fair', 'score-good']
+    ['score-excellent', 'score-fair', 'score-poor', 'score-good']
   )
+})
+
+test('上传结果与实时成绩保留相同精度，平板显示有效整秒，照片不显示次数', () => {
+  require('./helpers/wx-env.js').installWxStub()
+  const { captured } = require('./helpers/miniprogram-runtime.js').installMiniProgramRuntime()
+  require('../pages/analysis/analysis.js')
+  const page = { ...captured.pages[0], setData(patch) { Object.assign(this.data, patch) } }
+  const summary = { score_basis: 'hold', avg_score: 89.94, final_count: 7, detailed_scores_avg: { angle: 82.31 } }
+  page.normalizePayload({ exerciseType: 'plank', uploadType: 'video', result: { summary } })
+  assert.equal(page.data.scoreLabel, '有效支撑均分')
+  assert.equal(page.data.countValue, '7 秒')
+  assert.equal(page.data.mainScore, 89.94)
+  assert.deepEqual(page.data.scoreItems.map(item => item.score), [82.31, 89.94])
+  assert.equal(page.data.scoreItems[1].levelClass, 'score-good')
+  page.normalizePayload({ exerciseType: 'squat', uploadType: 'image', result: { score: 87.65 } })
+  assert.equal(page.data.showCount, false)
+  assert.equal(page.data.scoreLabel, '单帧姿势得分')
+  assert.equal(page.data.mainScore, 87.65)
 })

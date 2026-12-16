@@ -4,7 +4,7 @@
   "private": true,
   "description": "VersionSport 微信小程序：分层架构、接口服务与结构校验",
   "scripts": {
-    "test": "node tests/session.test.js && node tests/http.test.js && node tests/services.test.js && node tests/energy.test.js && node tests/analysis-result.test.js && node tests/shared-helpers.test.js && node tests/structure.test.js",
+    "test": "node --test tests/session.test.js tests/http.test.js tests/services.test.js tests/energy.test.js tests/analysis-result.test.js tests/shared-helpers.test.js tests/avatar.test.js tests/tracking.test.js tests/realtime-score.test.js tests/structure.test.js",
     "check": "node tests/structure.test.js"
   },
   "engines": {

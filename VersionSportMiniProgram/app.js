@@ -8,29 +8,49 @@ const { getUserProfile } = require('./services/user.js')
 const LEGACY_SESSION_KEYS = ['userId', 'userInfo', 'isLoggedIn']
 const LEGACY_CACHE_KEYS = ['exerciseHistory', 'todayStats', 'userSettings']
 
+function removeLegacyKey(key) {
+  try {
+    wx.removeStorageSync(key)
+  } catch (error) {
+    // 已停用的缓存项不应阻断启动或会话失效处理。
+  }
+}
+
+function warnSessionCache() {
+  wx.showModal({
+    title: '登录缓存未清除',
+    content: '本机可能仍保留登录信息，请清理此小程序的本地数据后再使用。',
+    showCancel: false
+  })
+}
+
 // 必须在任何页面注册前安装，才能拦截 Page()。
 tracking.installPageTracking()
 
 App({
   onLaunch() {
-    wx.removeStorageSync('analysisResultPayload')
+    removeLegacyKey('analysisResultPayload')
     setUnauthorizedHandler((token) => this.expireUserSession(token))
     this.restoreSession()
   },
 
   restoreSession() {
     const restored = session.restore()
-    if (restored) {
-      this.syncSessionState()
-      return
-    }
-    this.clearUserSession()
+    this.syncSessionState()
+    if (!restored) LEGACY_SESSION_KEYS.forEach(removeLegacyKey)
   },
 
   syncSessionState() {
     const user = session.getUser()
+    const token = session.getToken()
+    if (this.globalData.sessionToken !== token) {
+      this.coachConversation = null
+      this.profileRequest = null
+      this.globalData.analysisResult = null
+      this.globalData.pendingCoachApplication = null
+    }
     this.globalData.userId = session.getUserId()
-    this.globalData.sessionToken = session.getToken()
+    this.globalData.sessionToken = token
     this.globalData.isLoggedIn = session.isLoggedIn()
     this.globalData.userInfo = user
     this.globalData.avatarUrl = (user && user.avatarUrl) || this.globalData.defaultAvatar
@@ -57,39 +77,39 @@ App({
   },
 
   clearUserSession() {
-    this.coachConversation = null
-    session.clear()
-    this.globalData.userId = 0
-    this.globalData.isLoggedIn = false
-    this.globalData.sessionToken = ''
-    this.globalData.userInfo = null
-    this.globalData.avatarUrl = this.globalData.defaultAvatar
-
-    LEGACY_SESSION_KEYS.forEach((key) => wx.removeStorageSync(key))
+    const cleared = session.clear()
+    this.syncSessionState()
+    LEGACY_SESSION_KEYS.forEach(removeLegacyKey)
+    return cleared
   },
 
   clearLocalCache() {
     this.globalData.analysisResult = null
-    LEGACY_CACHE_KEYS.forEach((key) => wx.removeStorageSync(key))
+    LEGACY_CACHE_KEYS.forEach(removeLegacyKey)
   },
 
   async logout() {
     const revoke = this.isLoggedIn() ? authService.logout() : Promise.resolve()
-    this.clearUserSession()
+    const cleared = this.clearUserSession()
     this.clearLocalCache()
     try {
       await revoke
       return true
     } catch (error) {
       return error.statusCode === 401
+    } finally {
+      if (!cleared && !this.isLoggedIn()) warnSessionCache()
     }
   },
 
   expireUserSession(token) {
     if (!session.isTokenCurrent(token)) return
-    this.clearUserSession()
+    const cleared = this.clearUserSession()
     this.clearLocalCache()
-    wx.reLaunch({ url: '/pages/login/login?reason=expired' })
+    wx.reLaunch({
+      url: '/pages/login/login?reason=expired',
+      complete: () => { if (!cleared) warnSessionCache() }
+    })
   },
 
   loadUserProfile() {

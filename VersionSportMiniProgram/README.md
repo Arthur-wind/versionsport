@@ -12,8 +12,8 @@ AI 运动识别与纠正平台的用户端，配合 `../VersionSport` 的 FastAP
 | 热量记录 | `pages/energy/energy` | 按日期查看饮食摄入和运动消耗 |
 | 记录饮食 | `pages/energy/meal` | 食物称重换算、手动填写、编辑和删除 |
 | 运动 | `pages/exercise` | 动作选择，进入拍摄 / 上传分析 |
-| 实时纠正 | `pages/realtime` | 相机采集 + WebSocket 实时反馈 |
-| 分析结果 | `pages/analysis` | 评分明细、改进建议、保存记录 |
+| 实时纠正 | `pages/realtime` | 相机采集、WebSocket 实时反馈、结束后手动保存训练 |
+| 分析结果 | `pages/analysis` | 照片与视频评分明细、改进建议、记录保存状态 |
 | 运动记录 | `pages/history` | 历史记录与维度统计 |
 | 训练计划 | `pages/training-plan` | 我的计划、模板库 |
 | 创建训练 | `pages/training-plan-editor` | 自定义训练计划 |
@@ -83,25 +83,44 @@ VersionSportMiniProgram/
 
 - 页面只处理视图状态与事件，通过 `services/*` 调用接口，通过 `core/session.js` 读取当前登录态。
 - `core/http.js` 负责 `wx.request` / `wx.uploadFile`、错误分类与 401 会话失效；`services/*` 只描述接口路径与参数。
+- `core/tracking.js` 仅在已登录且开启埋点时记录页面访问与交互，开发环境默认关闭。实时训练按开始、结束和保存成功分别上报，相机帧和 WebSocket 消息不会记为点击。
 - 共享的展示逻辑放在 `utils/`，共享样式放在 `styles/`；页面之间不互相 `require`。详见[架构说明](docs/architecture.md)。
 
 ## 运行
 
 1. 按[后端启动指南](../VersionSport/SETUP_GUIDE.md)启动 API 和数据库。
 2. 在微信开发者工具中导入本目录。使用应用 AppID 或工具支持的测试模式。开发环境默认访问 `127.0.0.1:8001`，模拟器调试时在本地设置勾选「不校验合法域名」。
-3. 用账号密码注册并登录，手机号可留空。查看「运动」「运动记录」和签到。实时训练结束后点击「保存训练」。真实微信登录需要在工具里使用自己的小程序 AppID，并在后端 `.env` 填写同一个应用的 AppID 与 AppSecret。
+3. 用账号密码注册并登录，手机号可留空。查看「运动」「运动记录」和签到。真实微信登录需要在工具里使用自己的小程序 AppID，并在后端 `.env` 填写同一个应用的 AppID 与 AppSecret。
 4. 微信真机调试时，让手机和电脑使用同一局域网，修改 `utils/config.js` 的 `LOCAL_DEV_HOST`。后端要监听局域网地址，并在 `TRUSTED_HOSTS` 中允许该 IP。体验版或正式版使用 `RELEASE_API_BASE` 指定 HTTPS 域名，WebSocket 地址自动使用 WSS。后台需要配置 `request`、`uploadFile`、`downloadFile` 和 `socket` 合法域名。[小程序网络通信](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html)
+
+## 训练评分与保存
+
+在「运动」中选择动作和训练方式。使用本项目配套后端时，评分和保存方式如下。
+
+| 训练方式 | 评分依据 | 保存方式 |
+| --- | --- | --- |
+| 拍照快评 | 照片中可见的静态姿势，不推算速度、完整动作次数或支撑时长 | 后端尝试保存，记录时长为零 |
+| 录完再分析 | 视频中的完整动作或有效支撑时长 | 后端尝试保存，结果页显示实际保存状态 |
+| 边练边看 | 动态动作显示已完成动作的均分，平板支撑显示当前姿势分。结束后显示本次汇总 | 结束后点「保存训练」，保存失败可重试 |
+
+拍照时请按页面提示展示动作的关键姿势。若只拍到动态动作的起点，页面会提示重拍。
+
+视频和实时训练使用后端返回的 `summary`。深蹲等动态动作从起始姿势到达目标位置再回到起点后计一次，每次等权计分。平板支撑按有效时长加权计分，保存时只记完整秒数。没有完成一次往返或有效支撑不足 1 秒时，不保存该次训练。
+
+手动结束实时训练后，页面最多等待 1.2 秒接收已发出的最后一帧反馈。超时后保留已有成绩。会话失效、切换账号或重新登录会清除尚未保存的成绩。
 
 ## 测试与校验
 
 需要 Node.js 18 或更新版本，仅用于开发检查；小程序运行不依赖 npm 包。在 `VersionSportMiniProgram` 目录执行：
 
 ```bash
-npm test        # 单元测试 + 结构校验
+npm test        # 单元测试、模拟页面流程与结构校验
 npm run check   # 仅运行结构校验
+node --test tests/session.test.js tests/avatar.test.js tests/tracking.test.js tests/realtime-score.test.js
 ```
 
-- 单元测试覆盖会话持久化、请求错误分类与 401 处理、接口服务、日期与热量工具、分析结果模型、教练展示工具。
+- 上述第三条命令单独运行会话、头像、交互埋点和实时训练测试。测试用内存模拟微信存储、相机与网络，覆盖存储异常、并发 401、头像上传失败、连续帧上报、成绩汇总和保存重试。真机相机授权与实际网络连接仍需在微信中验证。
+- `npm test` 还覆盖请求错误分类、接口服务、日期与热量工具、分析结果模型和教练展示工具。
 - 结构校验覆盖页面四件套登记、组件引用、页面跳转路径、WXML 事件处理器、`require` / 解构导入、JS/JSON 语法和 `app.js` 兼容入口。
 - 测试与文档已通过 `project.config.json` 的 `packOptions.ignore` 排除，不会进入小程序包。
 
@@ -117,7 +136,9 @@ npm run check   # 仅运行结构校验
 
 ## 接口约定
 
-`services/*.js` 按业务域封装接口，`core/http.js` 统一处理请求、上传、错误分类和 401 会话失效，`core/session.js` 是登录态的唯一来源。页面不再直接持有请求细节。切换后端地址后需重新登录。图片和视频分析成功后由服务端尝试保存记录，结果页显示实际保存状态。
+切换后端地址后需重新登录。登录或换号时，只有本地成功保存新令牌后才切换会话。旧请求迟到的 401 不会影响新会话。退出或会话失效时，应用先清空内存，再尝试删除或覆盖本地登录缓存。两种方式都失败时，应用会提示本机可能仍保留登录信息。
+
+资料编辑页先通过 `/user/profile/update` 保存基本信息，选了新头像时再通过 `/user/avatar/upload` 上传。上传失败时保留原头像和已保存的其他资料。教练名片、已绑定教练和教练详情统一解析头像地址，缺少头像时显示默认图片。
 
 服务启动时自动创建 `meal_entries` 表。热量接口按登录会话识别用户，`GET /energy/day?date=YYYY-MM-DD` 返回日汇总、食物和分动作记录。新增使用 `POST /energy/meals`，网络失败重试复用同一 `client_record_key`。编辑和删除分别使用 `PUT` 和 `DELETE /energy/meals/{id}`。
 

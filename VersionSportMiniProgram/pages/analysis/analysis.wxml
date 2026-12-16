@@ -17,7 +17,7 @@
   <view wx:elif="{{chatTarget}}" class="coach-panel-card">
     <view class="panel-title">{{coachRole === 'coach' ? '当前学员对话' : '当前教练对话'}}</view>
     <view class="coach-card coach-card-active">
-      <image class="coach-card-avatar" src="{{chatTarget.avatarUrl || chatTarget.avatar_url || '/images/icons/default.png'}}" mode="aspectFill"></image>
+      <image class="coach-card-avatar" src="{{chatTarget.avatarUrl}}" mode="aspectFill"></image>
       <view class="coach-card-main">
         <view class="coach-card-top">
           <view class="coach-card-name">{{chatTarget.username}}</view>
@@ -62,7 +62,7 @@
 
     <view wx:if="{{showCoachCards}}" class="coach-card-list">
       <view class="coach-card" wx:for="{{coachCards}}" wx:key="id" bindtap="viewCoachDetail" data-coach-id="{{item.id}}">
-        <image class="coach-card-avatar" src="{{item.avatar_url || '/images/icons/default.png'}}" mode="aspectFill"></image>
+        <image class="coach-card-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
         <view class="coach-card-main">
           <view class="coach-card-top">
             <view class="coach-card-name">{{item.username}}</view>
@@ -123,7 +123,7 @@
   <view class="result-section">
     <view class="score-display">
       <view class="score-value">{{mainScore}}</view>
-      <view class="score-label">{{text.scoreLabel}}</view>
+      <view class="score-label">{{scoreLabel}}</view>
     </view>
 
     <view class="info-grid">
@@ -136,7 +136,7 @@
         <view class="info-value">{{resultTypeLabel}}</view>
       </view>
       <view class="info-item" wx:if="{{showCount}}">
-        <view class="info-label">{{text.countLabel}}</view>
+        <view class="info-label">{{countLabel}}</view>
         <view class="info-value">{{countValue}}</view>
       </view>
     </view>

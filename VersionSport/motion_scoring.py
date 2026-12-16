@@ -1,0 +1,190 @@
+"""按动作周期或有效支撑时间汇总，视频和实时训练使用同一套逻辑。"""
+
+from dataclasses import dataclass
+from math import isfinite
+
+# 沿用各动作的分项权重，无法观测的分项在分母中一并剔除。
+WEIGHTS = {
+    "squat": dict(angle=.5, amplitude=.3, speed=.15, symmetry=.05),
+    "pushup": dict(angle=.4, amplitude=.25, speed=.15, symmetry=.1, alignment=.1),
+    "lunge": dict(angle=.45, amplitude=.25, speed=.15, alignment=.15),
+    "shoulder_press": dict(angle=.4, amplitude=.2, speed=.15, symmetry=.1, alignment=.15),
+    "bicep_curl": dict(angle=.4, amplitude=.25, speed=.15, symmetry=.1, alignment=.1),
+    "jumping_jack": dict(angle=.35, amplitude=.25, speed=.2, symmetry=.1, leg_width=.1),
+    "plank": dict(angle=.5, alignment=.3, symmetry=.2),
+}
+MAX_FRAME_GAP = 1.25  # 超过此间隔，不能假定中间姿势或动作连续。
+
+
+def score(exercise, details):
+    weights = WEIGHTS[exercise]
+    total = sum(weights[k] for k in details)
+    return round(sum(weights[k] * v for k, v in details.items()) / total, 2)
+
+
+@dataclass
+class Observation:
+    primary: float
+    details: dict
+    angles: dict
+    feedback: str
+    # 屈伸角之外的动作特征，例如手脚必须同时打开。
+    start_ok: bool = True
+    peak_ok: bool = True
+    sides: frozenset = frozenset((0, 1))
+
+
+class Summary:
+    """固定内存，动态动作每次等权，静态支撑按照相邻有效帧的时间加权。"""
+
+    def __init__(self, exercise):
+        self.exercise = exercise
+        self.units = self.total = self.duration = 0.
+        self.minimum, self.maximum = 100., 0.
+        self.sums, self.weights, self.feedback = {}, {}, {}
+
+    def add(self, details, feedback, duration, units=1):
+        value = score(self.exercise, details)
+        self.units += units
+        self.duration += duration
+        self.total += value * units
+        self.minimum = min(self.minimum, value)
+        self.maximum = max(self.maximum, value)
+        for key, item in details.items():
+            self.sums[key] = self.sums.get(key, 0.) + item * units
+            self.weights[key] = self.weights.get(key, 0.) + units
+        self.feedback[feedback] = self.feedback.get(feedback, 0.) + units
+
+    @property
+    def count(self):
+        return int(self.units + 1e-8)
+
+    def result(self):
+        if not self.count:
+            return None
+        return {
+            "score_basis": "hold" if self.exercise == "plank" else "repetitions",
+            "final_count": self.count,
+            "avg_score": round(self.total / self.units, 2),
+            "min_score": self.minimum,
+            "max_score": self.maximum,
+            "duration_seconds": round(self.duration, 2),
+            "detailed_scores_avg": {k: round(v / self.weights[k], 2) for k, v in self.sums.items()},
+            "most_common_feedback": max(self.feedback, key=self.feedback.get),
+            "feedback_distribution": {k: round(v, 3) for k, v in self.feedback.items()},
+        }
+
+
+@dataclass(frozen=True)
+class Cycle:
+    start: float
+    peak: float
+    target_range: float
+    start_stage: str = "up"
+    peak_stage: str = "down"
+    return_hint: str = "回到起始姿势完成本次动作"
+
+
+CYCLES = {
+    "squat": Cycle(160, 100, 70, return_hint="站起回到起始姿势"),
+    "pushup": Cycle(155, 100, 65, return_hint="撑起回到起始姿势"),
+    "lunge": Cycle(150, 105, 60, return_hint="站起回到起始姿势"),
+    "shoulder_press": Cycle(110, 155, 60, "down", "up", "回落至起始位置"),
+    "bicep_curl": Cycle(150, 75, 90, return_hint="下放回到起始位置"),
+    "jumping_jack": Cycle(45, 145, 125, "closed", "open", "手脚同时收回"),
+}
+
+
+class Repetitions:
+    def __init__(self, exercise):
+        self.exercise = exercise
+        self.cycle = CYCLES[exercise]
+        self.summary = Summary(exercise)
+        self.interrupt()
+
+    def interrupt(self):
+        self.stage = "ready"
+        self.start = self.peak = None
+        self.last_time = self.previous = None
+        self.integrals, self.intervals = {}, {}
+        self.motion_samples = 0
+        self.sides = frozenset()
+
+    def _arm(self, pose, now):
+        self.interrupt()
+        self.stage = self.cycle.start_stage
+        self.start = pose
+        self.start_time = now
+        self.sides = pose.sides
+
+    def observe(self, pose, now):
+        """必须经过起点、目标区、回位。反复等待时刷新起点，排除站立休息。"""
+        if not isfinite(now):
+            self.interrupt()
+            return None
+        if self.last_time is not None and not 0 < now - self.last_time <= MAX_FRAME_GAP:
+            self.interrupt()
+        c = self.cycle
+        progress = (pose.primary - c.start) / (c.peak - c.start)
+        if self.start and (now - self.start_time > 15 or self.sides.isdisjoint(pose.sides)):
+            self.interrupt()
+        if self.previous:
+            dt = now - self.last_time
+            # 快速采样时排除瞬间跳变。保留上一可信点，下一帧仍按实际时间差计算。
+            max_rate = 1000 if self.exercise == "jumping_jack" else 500
+            if abs(pose.primary - self.previous.primary) > max(32, max_rate * dt):
+                return None
+            # 对齐和对称要看整个往返。肩推的肩角只在推到顶点时才应接近目标。
+            for key in ("alignment", "symmetry"):
+                if key == "alignment" and self.exercise == "shoulder_press":
+                    continue
+                if key in self.previous.details and key in pose.details:
+                    avg = (self.previous.details[key] + pose.details[key]) / 2
+                    self.integrals[key] = self.integrals.get(key, 0.) + avg * dt
+                    self.intervals[key] = self.intervals.get(key, 0.) + dt
+        if progress <= 0 and pose.start_ok:
+            completed = None
+            if self.peak and self.motion_samples >= 2:
+                completed = self._finish(pose, now)
+            self._arm(pose, now)
+            self.previous, self.last_time = pose, now
+            return completed
+        if self.start is None:
+            return None
+        self.previous, self.last_time = pose, now
+        self.sides = self.sides.intersection(pose.sides)
+        if progress >= .45:
+            self.motion_samples += 1
+        if progress >= 1 and pose.peak_ok:
+            self.stage = c.peak_stage
+            if self.peak is None or progress > self.peak_progress:
+                self.peak = pose
+                self.peak_time = now
+                self.peak_progress = progress
+        return None
+
+    def _finish(self, end, now):
+        outbound = self.peak_time - self.start_time
+        inbound = now - self.peak_time
+        jump = self.exercise == "jumping_jack"
+        # 拒绝瞬间跳变。这里是采样防抖阈值，不是处方节奏。
+        if min(outbound, inbound) < (.08 if jump else .15):
+            return None
+        duration = outbound + inbound
+        # 使用起点区的边界，避免不同帧率下回位时越过阈值的角度差影响幅度得分。
+        excursion = abs(self.peak.primary - self.cycle.start)
+        amplitude = min(1., excursion / self.cycle.target_range)
+        if jump:
+            spread = self.peak.angles["leg_ratio"] - max(p.angles["leg_ratio"] for p in (self.start, end))
+            amplitude = (amplitude + min(1., max(0., spread) / 1.1)) / 2
+        # 采用完整周期的真实秒数，不以像素移动量或处理视频的机器速度加分。
+        fast, slow = (.5, 2.5) if jump else (1.2, 6.)
+        tempo = 100 * min(1., duration / fast, slow / duration)
+        details = {**self.peak.details, "amplitude": round(100 * amplitude, 2), "speed": round(tempo, 2)}
+        for key in self.intervals:
+            details[key] = round(self.integrals[key] / self.intervals[key], 2)
+        feedback = self.peak.feedback
+        if tempo < 75:
+            feedback = "动作较快，放慢一些" if duration < fast else "动作间停顿较长，注意节奏"
+        self.summary.add(details, feedback, duration)
+        return details

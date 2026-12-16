@@ -36,13 +36,31 @@ class PoseDetector:
     def find_position(self, img, draw=True):
         lm_list = []
         if self.results.pose_landmarks:
-            for id, lm in enumerate(self.results.pose_landmarks.landmark):
-                h, w, c = img.shape
-                cx, cy = int(lm.x * w), int(lm.y * h)
-                lm_list.append([id, cx, cy])
-                if draw:
-                    cv2.circle(img, (cx, cy), 5, (255, 0, 0), cv2.FILLED)
+            h, w = img.shape[:2]
+            for idx, lm in enumerate(self.results.pose_landmarks.landmark):
+                # 保留亚像素坐标和可见度，画面外的推测位置不能用于评分。
+                x, y = lm.x * w, lm.y * h
+                visibility = lm.visibility if 0 <= x < w and 0 <= y < h else 0.0
+                lm_list.append([idx, x, y, visibility])
+                if draw and visibility >= MIN_VISIBILITY:
+                    cv2.circle(img, (round(x), round(y)), 5, (255, 0, 0), cv2.FILLED)
         return lm_list
+
+
+MIN_VISIBILITY = 0.55
+
+
+def visible_chain(points, indices):
+    """检查一个动作所需的关节链。部分旧调用只传入 [id, x, y]。"""
+    for index in indices:
+        if index >= len(points) or len(points[index]) < 3:
+            return False
+        point = points[index]
+        if not all(math.isfinite(v) for v in point[1:3]):
+            return False
+        if len(point) > 3 and not MIN_VISIBILITY <= point[3] <= 1:
+            return False
+    return True
 
 
 class AngleCalculator:
@@ -62,16 +80,19 @@ class AngleCalculator:
 
     @staticmethod
     def find_angle(img, lm_list, p1, p2, p3, draw=True):
-        if len(lm_list) < 33:
-            return 0
+        if not visible_chain(lm_list, (p1, p2, p3)):
+            return None
         
         x1, y1 = lm_list[p1][1], lm_list[p1][2]
         x2, y2 = lm_list[p2][1], lm_list[p2][2]
         x3, y3 = lm_list[p3][1], lm_list[p3][2]
         
-        angle = AngleCalculator.calculate_angle((x1, y1), (x2, y2), (x3, y3))
+        if min(math.hypot(x1-x2, y1-y2), math.hypot(x2-x3, y2-y3)) < 2:
+            return None
+        angle = float(AngleCalculator.calculate_angle((x1, y1), (x2, y2), (x3, y3)))
         
         if draw:
+            x1, y1, x2, y2, x3, y3 = map(round, (x1, y1, x2, y2, x3, y3))
             cv2.line(img, (x1, y1), (x2, y2), (255, 255, 255), 3)
             cv2.line(img, (x2, y2), (x3, y3), (255, 255, 255), 3)
             cv2.circle(img, (x1, y1), 5, (0, 0, 255), cv2.FILLED)
@@ -119,7 +140,7 @@ class ActionAnalyzer:
                 total_movement += distance
                 count += 1
         
-        return total_movement / count if count > 0 else 0
+        return total_movement / count / dt if count > 0 else 0
 
 
 class ExerciseCounter:

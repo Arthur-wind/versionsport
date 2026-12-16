@@ -1,5 +1,5 @@
 const { getCoachBindingStatus, getCoachCards, getCoachDashboard, requestCoachBinding, respondCoachBinding } = require('../../services/coach.js')
-const { resolveMediaUrl } = require('../../utils/media.js')
+const { withAvatarUrl } = require('../../utils/media.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
 const { buildScoreItems, formatMonthDayTime, getDetailedScores, markdownToHtml } = require('../../utils/analysis-result.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
@@ -13,10 +13,8 @@ Page({
       videoType: '视频上传',
       imageType: '图片上传',
       totalScore: '总分',
-      scoreLabel: '动作得分',
       exerciseLabel: '运动类型',
       methodLabel: '分析方式',
-      countLabel: '动作次数',
       feedbackLabel: '改进建议',
       pointUnit: '分',
       back: '返回',
@@ -129,12 +127,7 @@ Page({
 
     const status = await getCoachBindingStatus(userId)
     const activeBinding = status.active_binding || null
-    const targetUser = activeBinding && activeBinding.target_user
-      ? {
-          ...activeBinding.target_user,
-          avatarUrl: resolveMediaUrl(activeBinding.target_user.avatar_url || activeBinding.target_user.avatarUrl)
-        }
-      : null
+    const targetUser = withAvatarUrl(activeBinding && activeBinding.target_user)
 
     this.setData({
       pendingRequest: status.pending_request || null,
@@ -152,7 +145,7 @@ Page({
     const userId = Number(this.data.currentUser && this.data.currentUser.id)
     if (!userId) return
     const response = await getCoachCards(userId)
-    this.setData({ coachCards: response.cards || [], showCoachCards: true })
+    this.setData({ coachCards: (response.cards || []).map(withAvatarUrl), showCoachCards: true })
   },
 
   async toggleCoachCards() {
@@ -241,7 +234,8 @@ Page({
   normalizePayload(payload) {
     const result = payload.result || {}
     const isVideo = !!result.summary
-    const mainScore = isVideo ? Math.round((result.summary && result.summary.avg_score) || 0) : Math.round(result.score || 0)
+    const mainScore = Number(isVideo ? result.summary.avg_score : result.score) || 0
+    const isHold = isVideo && (result.summary.score_basis === 'hold' || payload.exerciseType === 'plank')
     const countValue = isVideo ? ((result.summary && result.summary.final_count) || 0) : (result.count || 0)
     const defaultFeedback = isVideo ? result.summary.most_common_feedback : result.feedback
     const feedbackText = String(result.ai_feedback || defaultFeedback || '')
@@ -267,7 +261,9 @@ Page({
       mainScore,
       exerciseLabel: exerciseLabelMap[payload.exerciseType] || payload.exerciseType || '--',
       resultTypeLabel,
-      countValue,
+      scoreLabel: !isVideo ? '单帧姿势得分' : isHold ? '有效支撑均分' : '已完成动作均分',
+      countLabel: isHold ? '有效支撑时长' : '完成次数',
+      countValue: isHold ? countValue + ' 秒' : countValue,
       showCount: isVideo,
       feedbackHtml: markdownToHtml(feedbackText, this.data.text.empty),
       scoreItems: buildScoreItems(detailedScores, mainScore, this.data.text.totalScore),

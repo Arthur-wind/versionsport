@@ -112,6 +112,7 @@
         <view class="upload-area upload-area-empty" bindtap="onUploadTap" wx:if="{{!uploadedFile}}">
           <view class="upload-icon">+</view>
           <view class="upload-text">{{text.uploadTap}}</view>
+          <view class="upload-desc">{{uploadType === 'image' ? exerciseGuide.photoHint : (currentExercise === 'plank' ? '侧拍支撑过程，保持有效姿势至少 1 秒' : '从起始姿势拍到回位，至少完整做一次')}}</view>
         </view>
 
         <view class="upload-area upload-area-filled" wx:else>

@@ -1,19 +1,86 @@
 const { saveExerciseRecord } = require('../../services/records.js')
 const { openExerciseSocket } = require('../../utils/websocket.js')
 const { exerciseLabelMap, scoreLabelMap, scoreOrder } = require('../../utils/exercises.js')
+const { getScoreLevelClass } = require('../../utils/analysis-result.js')
+const auth = require('../../core/session.js')
+const { trackUsage } = require('../../core/tracking.js')
 
-const FRAME_INTERVAL_MS = 300
 const RESPONSE_TIMEOUT_MS = 10000
-const STAGES = { up: '上升', down: '下降', ready: '准备', open: '展开', closed: '收拢' }
+const LAST_FRAME_TIMEOUT_MS = 1200
+const STAGES = { ready: '准备', open: '展开', closed: '收拢', holding: '保持', adjust: '调整' }
+const POSITIONS = {
+  squat: { up: '起点', down: '蹲下' },
+  lunge: { up: '起点', down: '蹲下' },
+  pushup: { up: '撑起', down: '下放' },
+  bicep_curl: { up: '伸臂', down: '屈肘' },
+  shoulder_press: { up: '推起', down: '回落' }
+}
 
-function scoreClass(score) {
-  if (score >= 90) return 'score-excellent'
-  if (score >= 75) return 'score-good'
-  if (score >= 60) return 'score-fair'
-  return 'score-poor'
+function stopFrames(session) {
+  const frames = session.frames
+  session.frames = null
+  try { if (frames) frames.stop() } catch (error) {}
+}
+
+function emptyResult() {
+  return {
+    finishing: false, hasResult: false, recordSaved: false, currentScore: '--', scoreItems: [],
+    count: 0, holdTime: 0, stage: '--', duration: 0, showPoseScore: false
+  }
+}
+
+function validScore(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 100
+}
+
+function scoreItems(scores) {
+  return scoreOrder.filter(key => scores && validScore(scores[key])).map(key => ({
+    name: scoreLabelMap[key], score: scores[key], levelClass: getScoreLevelClass(scores[key])
+  }))
+}
+
+function updateSummary(session, message, plank) {
+  // 新协议中 null 表示尚无完整成绩。空帧、局部动作或缺字段不能覆盖之前的有效汇总。
+  if (Object.prototype.hasOwnProperty.call(message, 'summary')) {
+    if (!session.usesSummary) session.summary = null
+    session.usesSummary = true
+    const summary = message.summary
+    if (!summary || !validScore(summary.avg_score) || !Number.isInteger(summary.final_count) ||
+        summary.final_count < 1 || !Number.isFinite(summary.duration_seconds) || summary.duration_seconds <= 0) return
+    session.summary = {
+      score: summary.avg_score,
+      count: summary.final_count,
+      // 平板的 final_count 已按有效时间向下取整，避免对两位小数的时长再次舍入。
+      duration: plank ? summary.final_count : Math.max(1, Math.round(summary.duration_seconds)),
+      feedback: String(summary.most_common_feedback || '已完成训练').trim(),
+      scoreItems: scoreItems(summary.detailed_scores_avg)
+    }
+    return
+  }
+
+  // 旧服务没有 summary 字段，只能沿用逐帧平均。收到过新协议后不再回退。
+  if (session.usesSummary || !message.pose_detected || !validScore(message.score)) return
+  const count = Math.floor(Number(plank ? message.hold_time || message.count : message.count))
+  if (!Number.isFinite(count) || count < 1) return
+  session.scoreTotal += message.score
+  session.poseFrames++
+  session.summary = {
+    score: Number((session.scoreTotal / session.poseFrames).toFixed(2)),
+    count,
+    duration: plank ? count : Math.max(1, Math.round((session.lastSentAt - session.startedAt) / 1000)),
+    feedback: String(message.feedback || '已完成训练').trim(),
+    scoreItems: []
+  }
+}
+
+function trackTraining(page, eventName, userId) {
+  // 以本次训练的状态变化去重，避免把快速重开的两次训练合并。
+  void trackUsage({ eventType: 'training', eventName, pagePath: page.route, expectedUserId: userId, dedupe: false })
 }
 
 Page({
+  manualUsageActions: ['toggleAnalysis', 'saveTraining'],
+
   data: {
     exerciseType: 'squat',
     cameraPosition: 'back',
@@ -21,17 +88,10 @@ Page({
     starting: false,
     training: false,
     saving: false,
-    hasResult: false,
-    recordSaved: false,
-    currentScore: '--',
-    count: 0,
-    holdTime: 0,
-    stage: '--',
-    duration: 0,
+    ...emptyResult(),
     feedback: '准备开始训练',
     liveConnected: false,
-    liveStatus: '实时反馈未连接',
-    scoreItems: []
+    liveStatus: '实时反馈未连接'
   },
 
   onLoad(options = {}) {
@@ -40,6 +100,7 @@ Page({
   },
 
   onShow() {
+    if (this.owner) this.checkOwner()
     this.setData({ cameraEnabled: true })
   },
 
@@ -50,6 +111,20 @@ Page({
 
   onUnload() {
     this.cleanup()
+    this.owner = null
+    this.savedSummary = null
+  },
+
+  checkOwner() {
+    if (this.owner && auth.getUserId() === this.owner.userId && auth.isTokenCurrent(this.owner.token)) return true
+    this.cleanup()
+    this.owner = null
+    this.savedSummary = null
+    this.setData({
+      ...emptyResult(), starting: false, training: false, saving: false, liveConnected: false,
+      liveStatus: '登录状态已变更', feedback: '请确认当前账号后重新开始训练'
+    })
+    return false
   },
 
   switchCamera() {
@@ -59,31 +134,41 @@ Page({
 
   toggleAnalysis() {
     if (this.data.starting || this.data.saving) return
-    if (this.data.training) this.finishTraining('训练已结束')
-    else this.startTraining()
+    if (!this.data.training) return this.startTraining()
+    const session = this.session
+    if (!session || !this.checkOwner() || this.data.finishing) return
+    if (!session.awaitingFrame) return this.finishTraining('训练已结束')
+
+    // 用户可能刚好在回到起点时按下结束，仅等待已经发出的最后一帧。
+    clearTimeout(session.timer)
+    this.setData({ finishing: true, liveStatus: '正在等待最后一帧反馈' })
+    session.timer = setTimeout(() => {
+      if (this.session === session) this.finishTraining('末帧反馈超时，训练已结束')
+    }, LAST_FRAME_TIMEOUT_MS)
+    stopFrames(session)
   },
 
   async startTraining() {
+    if (this.session || this.data.saving) return
     const app = getApp()
     if (!app.isLoggedIn()) {
       wx.navigateTo({ url: '/pages/login/login' })
       return
     }
 
+    this.owner = { userId: auth.getUserId(), token: auth.getToken() }
     const session = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      userId: app.globalData.userId,
+      frameInterval: this.data.exerciseType === 'jumping_jack' ? 150 : 300,
       scoreTotal: 0,
       poseFrames: 0,
-      lastSentAt: 0,
-      startedAt: 0,
-      lastPoseAt: 0
+      lastSentAt: null,
+      startedAt: 0
     }
     this.session = session
     this.savedSummary = null
     this.setData({
-      starting: true, hasResult: false, recordSaved: false, currentScore: '--', count: 0, holdTime: 0,
-      duration: 0, stage: '--', scoreItems: [], liveStatus: '正在连接实时反馈', feedback: '请让全身进入画面'
+      ...emptyResult(), starting: true, liveStatus: '正在连接实时反馈', feedback: '请让全身进入画面'
     })
 
     try {
@@ -92,13 +177,13 @@ Page({
       if (this.session === session) this.finishTraining('需授权相机后才能开始训练')
       return
     }
-    if (this.session !== session) return
+    if (this.session !== session || !this.checkOwner()) return
     try {
       session.timer = setTimeout(() => this.onSocketFailure(session), RESPONSE_TIMEOUT_MS)
       session.socket = openExerciseSocket(this.data.exerciseType, session.id, {
         open: () => this.onSocketOpen(session),
         message: (message) => this.onSocketMessage(session, message),
-        close: () => this.onSocketFailure(session),
+        close: (event) => this.onSocketFailure(session, '', event && event.code),
         error: () => this.onSocketFailure(session)
       })
     } catch (error) {
@@ -107,7 +192,7 @@ Page({
   },
 
   onSocketOpen(session) {
-    if (this.session !== session) return
+    if (this.session !== session || !this.checkOwner() || !this.data.starting) return
     clearTimeout(session.timer)
     const camera = wx.createCameraContext()
     if (!camera || typeof camera.onCameraFrame !== 'function' || typeof wx.arrayBufferToBase64 !== 'function') {
@@ -126,16 +211,24 @@ Page({
   },
 
   sendFrame(session, frame) {
-    if (this.session !== session || session.awaitingFrame) return
+    if (this.session !== session || !this.checkOwner() || this.data.finishing || session.awaitingFrame) return
     const now = Date.now()
-    if (now - session.lastSentAt < FRAME_INTERVAL_MS) return
+    if (session.lastSentAt !== null && now - session.lastSentAt < session.frameInterval) return
     session.lastSentAt = now
-    const elapsed = Math.floor((now - session.startedAt) / 1000)
+    const captureMs = Math.max(0, now - session.startedAt)
+    const elapsed = Math.floor(captureMs / 1000)
     if (elapsed !== this.data.duration) this.setData({ duration: elapsed })
 
     try {
       const { data, width, height } = frame
-      const message = { type: 'frame', encoding: 'rgba', width, height, data: wx.arrayBufferToBase64(data), preview: false }
+      const message = {
+        type: 'frame', encoding: 'rgba', width, height, data: wx.arrayBufferToBase64(data),
+        capture_ms: captureMs, preview: false
+      }
+      if (!session.hasFrame) {
+        session.hasFrame = true
+        trackTraining(this, 'training_start', this.owner.userId)
+      }
       clearTimeout(session.timer)
       session.awaitingFrame = true
       session.timer = setTimeout(() => this.onSocketFailure(session, '实时反馈超时，请重试'), RESPONSE_TIMEOUT_MS)
@@ -146,78 +239,98 @@ Page({
   },
 
   onSocketMessage(session, message) {
-    if (this.session !== session || !message) return
+    if (this.session !== session || !this.checkOwner() || !message) return
     if (message.type === 'error') {
       this.onSocketFailure(session, message.message)
       return
     }
-    if (message.type !== 'analysis_result') return
+    if (message.type !== 'analysis_result' || !session.awaitingFrame) return
     clearTimeout(session.timer)
     session.awaitingFrame = false
+    const plank = this.data.exerciseType === 'plank'
+    updateSummary(session, message, plank)
+    if (this.data.finishing) return this.finishTraining('训练已结束')
+    const summary = session.summary
+    const count = summary ? summary.count : 0
+    const feedback = String(message.feedback || '').trim()
     if (!message.pose_detected) {
-      this.setData({ liveStatus: '未识别到完整人体', feedback: '请让全身进入画面，并保持光线充足' })
+      this.setData({
+        currentScore: '--', scoreItems: [], stage: '--', count, holdTime: plank ? count : 0,
+        liveStatus: '未识别到完整人体', feedback: feedback || '请让全身进入画面，并保持光线充足'
+      })
       return
     }
 
-    const score = Number(message.score || 0)
-    session.scoreTotal += score
-    session.poseFrames += 1
-    session.lastPoseAt = session.lastSentAt
-    const feedback = String(message.feedback || '请继续').trim()
-    const detailed = message.detailed_scores || {}
-    const scoreItems = scoreOrder.filter((key) => Number.isFinite(Number(detailed[key]))).map((key) => {
-      const value = Math.round(Number(detailed[key]))
-      return { name: scoreLabelMap[key] || key, score: value, levelClass: scoreClass(value) }
-    })
-    session.lastFeedback = feedback
+    const showPoseScore = plank || !session.usesSummary
+    const score = showPoseScore ? message.score : summary && summary.score
+    const positions = POSITIONS[this.data.exerciseType] || {}
     this.setData({
-      currentScore: Math.round(score), count: Number(message.count || 0),
-      holdTime: Math.round(Number(message.hold_time || 0)),
-      stage: STAGES[message.stage] || '--', liveStatus: '实时反馈已连接', feedback, scoreItems
+      showPoseScore, currentScore: validScore(score) ? score : '--',
+      scoreItems: showPoseScore ? scoreItems(message.detailed_scores) : (summary ? summary.scoreItems : []),
+      count, holdTime: plank ? count : 0, stage: positions[message.stage] || STAGES[message.stage] || '--',
+      liveStatus: '实时反馈已连接', feedback: feedback || '请继续'
     })
   },
 
-  onSocketFailure(session, message) {
-    if (this.session === session) this.finishTraining(message || '实时反馈连接已断开')
+  onSocketFailure(session, message, code) {
+    if (this.session !== session || !this.checkOwner()) return
+    if (code === 4401) {
+      getApp().expireUserSession(this.owner.token)
+      this.checkOwner()
+      return
+    }
+    // 握手被拒时微信可能只返回通用错误。用现有资料接口核对，仅 HTTP 401 可清理登录。
+    if (this.data.starting || code === 1008) void getApp().loadUserProfile()
+    this.finishTraining(message || '实时反馈连接已断开')
   },
 
   finishTraining(status) {
     const session = this.session
-    const hasResult = Boolean(session && session.poseFrames)
-    const feedback = hasResult ? session.lastFeedback : '本次未获得可保存的训练结果'
-    const score = hasResult ? Math.round(session.scoreTotal / session.poseFrames) : '--'
-    const duration = hasResult ? Math.max(1, Math.round((session.lastPoseAt - session.startedAt) / 1000)) : 0
-    this.savedSummary = hasResult ? {
-      exercise_type: this.data.exerciseType, score, count: this.data.count, duration,
-      feedback, client_record_key: session.id
-    } : null
-    this.summaryUserId = hasResult ? session.userId : null
+    if (!session || !this.checkOwner()) return
+    const summary = session.summary
+    const plank = this.data.exerciseType === 'plank'
     this.cleanup()
+    if (!summary) {
+      this.savedSummary = null
+      this.setData({
+        ...emptyResult(), starting: false, training: false, liveConnected: false, liveStatus: status,
+        feedback: plank ? '有效支撑不足 1 秒，本次没有可保存的成绩' : '尚未完成一次完整动作，本次没有可保存的成绩'
+      })
+      return
+    }
+    const { score, count, duration, feedback } = summary
+    this.savedSummary = {
+      exercise_type: this.data.exerciseType, score, count, duration, feedback, client_record_key: session.id
+    }
     this.setData({
-      starting: false, training: false, liveConnected: false, hasResult,
-      liveStatus: status, currentScore: score, duration, feedback
+      starting: false, training: false, finishing: false, liveConnected: false, hasResult: true, showPoseScore: false,
+      liveStatus: status, currentScore: score, count, holdTime: plank ? count : 0, duration, feedback,
+      stage: '--', scoreItems: summary.scoreItems
     })
   },
 
   async saveTraining() {
     if (!this.savedSummary || this.data.saving || this.data.recordSaved) return
-    if (!getApp().isLoggedIn() || getApp().globalData.userId !== this.summaryUserId) {
-      wx.showToast({ title: '请使用开始训练的账号登录', icon: 'none' })
-      return
-    }
+    if (!this.checkOwner()) return
+    const record = this.savedSummary
     this.setData({ saving: true })
     try {
-      await saveExerciseRecord(this.savedSummary)
+      const result = await saveExerciseRecord(record)
+      if (record !== this.savedSummary || !this.checkOwner()) return
+      if (!result || !result.success) throw new Error((result && result.message) || '保存失败，请重试')
+      trackTraining(this, 'training_saved', this.owner.userId)
       this.setData({ recordSaved: true })
       wx.showToast({ title: '已保存到运动记录', icon: 'success' })
     } catch (error) {
+      if (record !== this.savedSummary || !this.checkOwner()) return
       wx.showToast({ title: error.message || '保存失败，请重试', icon: 'none' })
     } finally {
-      this.setData({ saving: false })
+      if (record === this.savedSummary) this.setData({ saving: false })
     }
   },
 
   onCameraError() {
+    if (this.data.finishing) return
     const message = '相机无法启动，请检查权限或在手机上使用'
     if (this.session) this.finishTraining(message)
     else this.setData({ liveStatus: message })
@@ -227,8 +340,11 @@ Page({
     const session = this.session
     if (!session) return
     this.session = null
+    if (session.hasFrame && this.owner && auth.isTokenCurrent(this.owner.token)) {
+      trackTraining(this, 'training_end', this.owner.userId)
+    }
     clearTimeout(session.timer)
-    if (session.frames) session.frames.stop()
-    if (session.socket) session.socket.close({ code: 1000 })
+    stopFrames(session)
+    try { if (session.socket) session.socket.close({ code: 1000 }) } catch (error) {}
   }
 })

@@ -1,5 +1,6 @@
 const { getCoachDetail } = require('../../services/coach.js')
 const { buildMaterialSections } = require('../../utils/coach-materials.js')
+const { withAvatarUrl } = require('../../utils/media.js')
 
 Page({
   data: {
@@ -25,7 +26,7 @@ Page({
       const response = await getCoachDetail(coachId, viewerId)
       this.setData({
         loading: false,
-        coach: response.coach || null,
+        coach: withAvatarUrl(response.coach),
         application: response.application || null,
         materialSections: buildMaterialSections(response.application)
       })

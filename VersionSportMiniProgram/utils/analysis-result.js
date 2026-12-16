@@ -74,6 +74,12 @@ function markdownToHtml(text, emptyText = '暂无建议') {
   return html || `<p>${escapeHtml(emptyText)}</p>`
 }
 
+function readScore(raw) {
+  if (typeof raw !== 'number' && !(typeof raw === 'string' && raw.trim())) return null
+  const value = Number(raw)
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
+}
+
 function getDetailedScores(result = {}, isVideo = false) {
   if (!isVideo) return result.detailed_scores || {}
 
@@ -85,8 +91,8 @@ function getDetailedScores(result = {}, isVideo = false) {
   ;(result.frames || []).forEach((frame) => {
     const detailed = frame.detailed_scores || {}
     Object.keys(detailed).forEach((key) => {
-      const value = Number(detailed[key])
-      if (!Number.isFinite(value)) return
+      const value = readScore(detailed[key])
+      if (value === null) return
       accum[key] = (accum[key] || 0) + value
       counts[key] = (counts[key] || 0) + 1
     })
@@ -109,8 +115,8 @@ function getScoreLevelClass(score) {
 function buildScoreItems(detailedScores = {}, mainScore, totalLabel = '总分') {
   const items = []
   scoreOrder.forEach((key) => {
-    if (detailedScores[key] === undefined) return
-    const score = Math.round(Number(detailedScores[key]) || 0)
+    const score = readScore(detailedScores[key])
+    if (score === null) return
     items.push({
       name: scoreLabelMap[key] || key,
       score,
@@ -119,7 +125,7 @@ function buildScoreItems(detailedScores = {}, mainScore, totalLabel = '总分') 
   })
   items.push({
     name: totalLabel,
-    score: Math.round(Number(mainScore) || 0),
+    score: Number(mainScore) || 0,
     levelClass: getScoreLevelClass(mainScore)
   })
   return items

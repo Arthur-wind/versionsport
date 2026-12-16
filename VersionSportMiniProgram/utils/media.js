@@ -21,8 +21,14 @@ function resolveAvatarUrl(url, defaultAvatar = DEFAULT_AVATAR) {
   return `${config.API_BASE}${normalized}`
 }
 
+function withAvatarUrl(user) {
+  if (!user) return null
+  return { ...user, avatarUrl: resolveAvatarUrl(user.avatar_url || user.avatarUrl) }
+}
+
 module.exports = {
   DEFAULT_AVATAR,
   resolveMediaUrl,
-  resolveAvatarUrl
+  resolveAvatarUrl,
+  withAvatarUrl
 }

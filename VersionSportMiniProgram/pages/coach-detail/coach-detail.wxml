@@ -3,7 +3,7 @@
 
   <view wx:else>
     <view class="hero-card">
-      <image class="coach-avatar" src="{{coach.avatar_url || '/images/icons/default.png'}}" mode="aspectFill"></image>
+      <image class="coach-avatar" src="{{coach.avatarUrl || '/images/icons/default.png'}}" mode="aspectFill"></image>
       <view class="hero-main">
         <view class="coach-name-row">
           <view class="coach-name">{{coach.username}}</view>

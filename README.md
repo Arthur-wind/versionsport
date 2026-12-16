@@ -32,7 +32,7 @@
 | --- | --- | --- | --- |
 | 小程序前端 | `VersionSportMiniProgram/` | 微信原生框架（WXML/WXSS/JS） | 面向普通用户、教练和管理员 |
 | 后端服务 | `VersionSport/` | FastAPI + Uvicorn | REST 接口和 WebSocket |
-| 视觉算法 | `VersionSport/vision_core.py`、`exercise_analyzers.py` | MediaPipe + OpenCV | 姿态关键点、关节角度、动作计数与四维评分 |
+| 视觉算法 | `VersionSport/vision_core.py`、`exercise_analyzers.py` | MediaPipe + OpenCV | 姿态关键点、关节角度、动作计数与分项评分 |
 | 运营后台 | `VersionSport/admin.html` | 原生 HTML/JS | 用户管理、教练审核、数据大盘 |
 
 前后端通过 HTTPS 通信，小程序生产域名走 Nginx 反向代理，上传文件与头像落在 `/static/uploads/` 下。
@@ -44,7 +44,7 @@
 ### 用户端（小程序）
 
 - **AI 动作识别**：拍摄或从相册选择图片 / 视频，上传后由 MediaPipe 分析动作角度、幅度、速度与对称性，输出评分和逐条改进建议。
-- **实时纠正**：`<camera>` 采集 + WebSocket 推帧，边做边反馈当前得分、计数与阶段（上升 / 下降）。
+- **实时纠正**：`<camera>` 采集 + WebSocket 推帧，边做边反馈动作均分、计数与阶段。
 - **支持动作**：深蹲、俯卧撑、平板支撑、弓步蹲、开合跳、肩推、二头弯举，共 7 类。
 - **AI 教练**：接入大模型对话（默认 Qwen），提供训练建议与答疑。
 - **真人教练体系**：教练申请、学员绑定、教练会话（文字 / 图片 / 视频）。
@@ -79,7 +79,7 @@
 | websockets | 16.0 | 实时推流 |
 | pydantic | 2.12.5 | 数据校验 |
 
-**评分模型**：动作角度 40% + 动作幅度 30% + 动作速度 20% + 身体对称性 10%。
+**评分模型**按动作设置权重。视频和实时训练按完整往返次数或有效支撑时长计分，照片仅评价画面中的姿势。详见[评分规则与验证方法](VersionSport/README.md#评分算法)。
 
 ---
 
@@ -125,6 +125,7 @@
 │   ├── api_server.py                 # FastAPI 主服务（全部路由）
 │   ├── vision_core.py                # 姿态检测 / 角度计算 / 评分
 │   ├── exercise_analyzers.py         # 各动作分析器
+│   ├── motion_scoring.py             # 完整动作、有效时长和分项汇总
 │   ├── admin_support.py              # 管理后台支撑逻辑
 │   ├── admin.html                    # 运营后台页面
 │   ├── requirement*.txt              # 依赖清单
