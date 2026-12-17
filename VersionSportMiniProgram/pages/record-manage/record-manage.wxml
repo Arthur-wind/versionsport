@@ -1,0 +1,47 @@
+<view class="manage">
+  <view wx:if="{{!loggedIn}}" class="state">
+    <view class="headline">登录后管理运动记录</view>
+    <navigator class="primary" url="/pages/login/login" hover-class="pressed">去登录</navigator>
+  </view>
+  <block wx:else>
+    <view class="row date-line">
+      <button class="step prev" aria-label="前一天" data-step="-1" bindtap="stepDate" disabled="{{!!busyId || date === firstDay}}" hover-class="pressed"><view class="chevron"></view></button>
+      <picker mode="date" value="{{date}}" start="{{firstDay}}" end="{{today}}" bindchange="pickDate" disabled="{{!!busyId}}">
+        <view class="date-label"><image src="/images/ui/calendar.svg" class="calendar"/>{{label}}</view>
+      </picker>
+      <button class="step" aria-label="后一天" data-step="1" bindtap="stepDate" disabled="{{!!busyId || date === today}}" hover-class="pressed"><view class="chevron"></view></button>
+    </view>
+    <view class="info">
+      <view class="row">
+        <view class="headline">{{date === today ? '今天' : '当天'}}的运动记录</view>
+        <button wx:if="{{date !== today}}" class="today" bindtap="backToday" disabled="{{!!busyId}}" hover-class="pressed">回到今天</button>
+      </view>
+      <view class="desc">训练按整场删除，照片快评可单独删除。删除后无法恢复，计划完成状态和签到奖励不变。</view>
+    </view>
+    <view wx:if="{{loading}}" class="state">正在读取记录…</view>
+    <view wx:elif="{{error}}" class="state">
+      <view>{{error}}</view>
+      <button class="primary" bindtap="retry" hover-class="pressed">重新加载</button>
+    </view>
+    <view wx:elif="{{!records.length}}" class="state">
+      <view class="headline">这一天没有运动记录</view>
+      <view class="desc">点击上方日期，查看其他日子的训练或照片快评。</view>
+    </view>
+    <block wx:else>
+      <view class="row summary"><text>共 {{total}} 条记录</text><text>北京时间</text></view>
+      <view class="card" wx:for="{{records}}" wx:key="id">
+        <view class="row">
+          <view class="type {{item.photo ? 'photo' : ''}}">{{item.kind}}</view>
+          <text class="time">{{item.time}}</text>
+        </view>
+        <view class="name">{{item.names}}</view>
+        <view class="row">
+          <view class="detail">{{item.size}} 条记录<text wx:if="{{item.duration}}"> · {{item.duration}}</text></view>
+          <button class="remove" data-id="{{item.id}}" disabled="{{!!busyId}}" loading="{{busyId === item.id}}" bindtap="deleteRecord" hover-class="pressed">
+            {{item.photo ? '删除快评' : '删除整场'}}
+          </button>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

@@ -34,6 +34,10 @@ function buildInfoItems(user = {}) {
   return items
 }
 
+function formatScore(score) {
+  return score == null ? '未评分' : `${Number(score)} 分`
+}
+
 function buildSummaryCards(history = {}) {
   const source = [
     { key: 'today', title: '今日' },
@@ -47,7 +51,7 @@ function buildSummaryCards(history = {}) {
       title: item.title,
       countText: `${Number(summary.count || 0)} 次`,
       durationText: `${Number(summary.duration_minutes || 0)} 分钟`,
-      scoreText: `${Number(summary.avg_score || 0)} 分`
+      scoreText: formatScore(summary.avg_score)
     }
   })
 }
@@ -58,7 +62,7 @@ function decorateExerciseStats(stats = []) {
     name: exerciseLabelMap[item.exercise_type] || item.exercise_type || '未知动作',
     sessionsText: `${Number(item.sessions || 0)} 次`,
     durationText: `${Number(item.duration_minutes || 0)} 分钟`,
-    scoreText: `${Number(item.avg_score || 0)} 分`
+    scoreText: formatScore(item.avg_score)
   }))
 }
 
@@ -66,8 +70,8 @@ function decorateRecentRecords(records = []) {
   return records.map((item) => ({
     ...item,
     name: exerciseLabelMap[item.exercise_type] || item.exercise_type || '未知动作',
-    scoreText: `${Number(item.score || 0)} 分`,
-    countText: `${Number(item.count || 0)} 次`,
+    scoreText: formatScore(item.score),
+    countText: `${Number(item.count || 0)} ${item.is_plan_entry ? '组' : item.exercise_type === 'plank' ? '秒' : '次'}`,
     durationText: `${Number(item.duration_minutes || 0)} 分钟`,
     feedbackText: String(item.feedback || '').trim()
   }))

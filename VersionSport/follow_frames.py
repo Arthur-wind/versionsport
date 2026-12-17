@@ -1,0 +1,74 @@
+"""One follow-along websocket carries one uninterrupted segment of one set."""
+import secrets
+import struct
+
+import cv2
+import numpy as np
+
+from follow_scores import issue_receipt
+
+
+HEADER = struct.Struct("<4sHHIIIHBB")
+
+
+def decode_header(data):
+    if len(data) < HEADER.size:
+        raise ValueError("画面不完整")
+    tag, w, h, seq, ms, plan, group, work, reserved = HEADER.unpack_from(data)
+    if (tag != b"VSF1" or reserved or work not in (0, 1) or not plan or group >= 160
+            or not seq or ms > 86_400_000 or not 64 <= min(w, h) <= max(w, h) <= 480
+            or w % 2 or h % 2 or len(data) != HEADER.size + w * h * 3 // 2):
+        raise ValueError("相机帧格式错误，请重新开启跟练")
+    return w, h, seq, ms, plan, group, bool(work)
+
+
+class FollowStream:
+    def __init__(self, key, uid, exercise, analyzer, read_duration):
+        self.key, self.uid, self.exercise = key, uid, exercise
+        self.analyzer = analyzer
+        self.read_duration = read_duration
+        self.stream_id = secrets.token_hex(12)
+        self.binding = None
+        self.seq, self.ms = 0, -1
+        self.first_work_ms = None
+        self.ready_frames = 0
+        self.last_stable = None
+
+    def process(self, data):
+        w, h, seq, ms, plan, group, work = decode_header(data)
+        if self.binding is None:
+            self.limit_ms = self.read_duration(self.uid, plan, group, self.exercise) * 1000
+            self.binding = (plan, group)
+        if self.binding != (plan, group) or seq <= self.seq or ms <= self.ms:
+            raise ValueError("画面顺序或训练组次有误，请重新定位")
+        if work and self.first_work_ms is None:
+            if self.last_stable is None or ms - self.last_stable > 800:
+                raise ValueError("起始姿势已变化，请重新定位")
+            self.first_work_ms = ms
+            self.analyzer.begin_work(ms / 1000)
+        if self.first_work_ms is not None and (not work or ms - self.first_work_ms > self.limit_ms + 250):
+            raise ValueError("当前组已结束，请检查跟练进度")
+
+        yuv = np.frombuffer(data, np.uint8, offset=HEADER.size).reshape(h * 3 // 2, w)
+        image = cv2.cvtColor(yuv, cv2.COLOR_YUV2BGR_I420)
+        result = self.analyzer.analyze(image, draw=False, timestamp=ms / 1000)
+        if not work:
+            if ms - self.ms > 500 or not result.get("capture_ready"):
+                self.ready_frames = 0
+            if result.get("capture_ready"):
+                self.ready_frames += 1
+            if self.ready_frames >= 3:
+                self.last_stable = ms
+        self.seq, self.ms = seq, ms
+        # No images or landmarks in responses, score receipts or storage.
+        summary = result.get("summary") if work else None
+        receipt = issue_receipt(self.key, self.uid, plan, group, self.exercise, self.stream_id, summary)
+        return {
+            "type": "analysis_result", "seq": seq, "capture_ms": ms, "work": work,
+            "stage": result.get("stage", ""), "feedback": result.get("feedback", ""),
+            "capture_ready": bool(result.get("capture_ready")), "stable": not work and self.ready_frames >= 3,
+            "capture_status": result.get("capture_status", "missing"),
+            "capture_hint": result.get("capture_hint", ""), "pose_detected": bool(result.get("pose_detected")),
+            "summary": {k: summary[k] for k in ("final_count", "avg_score", "duration_seconds")} if receipt else None,
+            "receipt": receipt,
+        }

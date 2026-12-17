@@ -1,122 +1,68 @@
-<view class="page">
-  <view class="bg-orb orb-left"></view>
-  <view class="bg-orb orb-right"></view>
-
-  <view class="hero">
-    <view class="status-bar" style="height: {{statusBarHeight}}px;"></view>
-    <view class="hero-top">
-      <view class="back-btn" bindtap="goBack">{{text.back}}</view>
-      <view class="hero-badge">{{text.badge}}</view>
-    </view>
-    <view class="hero-title">{{text.title}}</view>
-    <view class="tab-row">
-      <view class="tab-item {{activeMode === 'wechat' ? 'tab-item-active' : ''}}" data-mode="wechat" bindtap="switchMode">{{text.wechatTab}}</view>
-      <view class="tab-item {{activeMode === 'account' ? 'tab-item-active' : ''}}" data-mode="account" bindtap="switchMode">{{text.accountTab}}</view>
+<import src="../../components/avatar.wxml" />
+<view class="login-page">
+  <view style="height: {{statusBarHeight}}px;"></view>
+  <view class="login-nav">
+    <button class="back-button" bindtap="goBack" disabled="{{submitting}}" hover-class="login-pressed">
+      <view class="back-chevron"></view>返回
+    </button>
+  </view>
+  <view class="login-hero">
+    <image class="login-hero-art" src="/images/ui/runner.jpg" mode="aspectFill" />
+    <view class="login-hero-copy">
+      <view class="login-title">创建运动账户</view>
+      <view class="login-desc">身体资料可以稍后填写</view>
     </view>
   </view>
 
-  <view class="sheet" wx:if="{{activeMode === 'wechat' && !wechatReady}}">
-    <view class="section-card">
-      <view class="tab-hint">{{checkingWechat ? '正在检查微信注册服务…' : wechatNotice}}</view>
-      <button class="submit-btn" bindtap="refreshWechat" disabled="{{checkingWechat}}" loading="{{checkingWechat}}">重新检测</button>
+  <view class="login-panel">
+    <view class="login-tabs">
+      <button class="login-tab {{activeMode === 'wechat' ? 'login-tab-active' : ''}}" data-mode="wechat" bindtap="switchMode" disabled="{{submitting}}" hover-class="login-pressed">微信注册</button>
+      <button class="login-tab {{activeMode === 'account' ? 'login-tab-active' : ''}}" data-mode="account" bindtap="switchMode" disabled="{{submitting}}" hover-class="login-pressed">账号密码注册</button>
+    </view>
+    <view class="login-form" wx:if="{{activeMode === 'wechat' && !wechatReady}}">
+      <view class="wechat-note">{{checkingWechat ? '正在检查微信注册服务…' : wechatNotice}}</view>
+      <button class="login-submit" bindtap="refreshWechat" disabled="{{checkingWechat}}" loading="{{checkingWechat}}">重新检测</button>
+    </view>
+    <form wx:else bindsubmit="onRegisterSubmit">
+      <view class="login-form">
+        <label class="login-field" for="register-name">
+          <view class="field-label">{{activeMode === 'wechat' ? '昵称（可修改）' : '用户名'}}</view>
+          <input id="register-name" class="field-input" name="nickname" type="{{activeMode === 'wechat' && supportsNicknameInput ? 'nickname' : 'text'}}" placeholder="请输入名称" placeholder-class="field-placeholder" maxlength="30" value="{{username}}" data-field="username" bindinput="onFieldInput" bindblur="onFieldInput" disabled="{{submitting}}"/>
+        </label>
+        <block wx:if="{{activeMode === 'account' || expanded}}">
+          <label class="login-field" for="register-password">
+            <view class="field-label">{{activeMode === 'account' ? '登录密码' : '登录密码（选填）'}}</view>
+            <input id="register-password" class="field-input" password="true" placeholder="至少 6 位" placeholder-class="field-placeholder" maxlength="32" value="{{password}}" data-field="password" bindinput="onFieldInput" disabled="{{submitting}}" />
+          </label>
+          <label class="login-field" for="register-confirm">
+            <view class="field-label">确认密码</view>
+            <input id="register-confirm" class="field-input" password="true" placeholder="再次输入密码" placeholder-class="field-placeholder" maxlength="32" value="{{confirmPassword}}" data-field="confirmPassword" bindinput="onFieldInput" disabled="{{submitting}}" />
+          </label>
+        </block>
+        <block wx:if="{{expanded}}">
+          <label class="login-field" for="register-phone">
+            <view class="field-label">手机号（选填）</view>
+            <input id="register-phone" class="field-input" type="number" placeholder="11 位手机号" placeholder-class="field-placeholder" maxlength="11" value="{{phone}}" data-field="phone" bindinput="onFieldInput" disabled="{{submitting}}" />
+          </label>
+          <view class="phone-note">注册后可在「编辑资料」验证手机号，用于找回密码。</view>
+          <button wx:if="{{supportsChooseAvatar}}" class="avatar" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{submitting}}">
+            <template is="userAvatar" data="{{src: localAvatarPath, avatarClass: 'avatar-image'}}" />选择头像（可选）
+          </button>
+          <button wx:else class="avatar" bindtap="chooseAvatar" disabled="{{submitting}}">
+            <template is="userAvatar" data="{{src: localAvatarPath, avatarClass: 'avatar-image'}}" />选择头像（可选）
+          </button>
+        </block>
+        <button class="option-toggle" bindtap="toggleOptions" disabled="{{submitting}}" hover-class="login-pressed">
+          {{expanded ? '清空并收起选填项' : (activeMode === 'wechat' ? '选填头像、手机号和密码' : '选填头像和手机号')}}
+          <text>{{expanded ? '−' : '＋'}}</text>
+        </button>
+        <button class="login-submit" form-type="submit" loading="{{submitting}}" disabled="{{submitting || (activeMode === 'wechat' && checkingWechat)}}" hover-class="login-pressed">{{activeMode === 'wechat' ? '确认昵称并注册' : '创建账户'}}</button>
+      </view>
+    </form>
+    <view class="register-row">
+      <text>已有账户？</text>
+      <button class="register-button" bindtap="goLogin" disabled="{{submitting}}" hover-class="login-pressed">去登录</button>
     </view>
   </view>
-  <form wx:else class="sheet" bindsubmit="onRegisterSubmit">
-    <view class="section-card profile-card">
-      <view class="section-tag">{{text.sectionAccount}}</view>
-
-      <button
-        wx:if="{{supportsChooseAvatar}}"
-        class="avatar-panel avatar-panel-btn"
-        open-type="chooseAvatar"
-        bindchooseavatar="onChooseAvatar"
-        hover-class="none"
-      >
-        <image class="avatar-image" src="{{avatarPreviewPath}}" mode="aspectFill"></image>
-        <view class="avatar-copy">
-          <view class="avatar-title">{{text.avatarTitle}}</view>
-          <view class="avatar-desc">{{text.avatarDesc}}</view>
-        </view>
-        <view class="avatar-action">{{text.avatarAction}}</view>
-      </button>
-
-      <view wx:else class="avatar-panel" bindtap="chooseAvatar">
-        <image class="avatar-image" src="{{avatarPreviewPath}}" mode="aspectFill"></image>
-        <view class="avatar-copy">
-          <view class="avatar-title">{{text.avatarTitle}}</view>
-          <view class="avatar-desc">{{text.avatarDesc}}</view>
-        </view>
-        <view class="avatar-action">{{text.avatarAction}}</view>
-      </view>
-
-      <view class="field-card">
-        <view class="field-label">{{text.usernameLabel}}</view>
-        <input
-          name="nickname"
-          class="field-input"
-          type="{{supportsNicknameInput ? 'nickname' : 'text'}}"
-          placeholder="{{text.usernamePlaceholder}}"
-          maxlength="30"
-          value="{{username}}"
-          bindinput="onUsernameInput"
-          bindblur="onUsernameBlur"
-        />
-      </view>
-
-      <view class="field-card">
-        <view class="field-label">{{text.phoneLabel}}</view>
-        <input
-          name="phone"
-          class="field-input"
-          type="number"
-          placeholder="{{text.phonePlaceholder}}"
-          maxlength="11"
-          value="{{phone}}"
-          bindinput="onPhoneInput"
-        />
-      </view>
-
-      <view class="password-grid">
-        <view class="field-card">
-          <view class="field-label">{{activeMode === 'account' ? text.accountPasswordLabel : text.wechatPasswordLabel}}</view>
-          <input class="field-input" password="true" placeholder="{{text.passwordPlaceholder}}" maxlength="32" value="{{password}}" bindinput="onPasswordInput" />
-        </view>
-        <view class="field-card">
-          <view class="field-label">{{text.confirmPasswordLabel}}</view>
-          <input class="field-input" password="true" placeholder="{{text.confirmPasswordPlaceholder}}" maxlength="32" value="{{confirmPassword}}" bindinput="onConfirmPasswordInput" />
-        </view>
-      </view>
-      <view class="password-tip">{{activeMode === 'account' ? text.passwordTipAccount : text.passwordTipWechat}}</view>
-    </view>
-
-    <view class="section-card stats-card">
-      <view class="section-tag">{{text.sectionProfile}}</view>
-      <view class="picker-grid picker-grid-four">
-        <picker class="picker-card" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGenderChange">
-          <view class="picker-label">{{text.genderLabel}}</view>
-          <view class="picker-value">{{gender}}</view>
-        </picker>
-        <picker class="picker-card" mode="selector" range="{{heightOptions}}" value="{{heightIndex}}" bindchange="onHeightChange">
-          <view class="picker-label">{{text.heightLabel}}</view>
-          <view class="picker-value">{{heightValue}} {{text.cmUnit}}</view>
-        </picker>
-        <picker class="picker-card" mode="selector" range="{{weightOptions}}" value="{{weightIndex}}" bindchange="onWeightChange">
-          <view class="picker-label">{{text.weightLabel}}</view>
-          <view class="picker-value">{{weightValue ? weightValue + ' ' + text.kgUnit : '选填'}}</view>
-        </picker>
-        <picker class="picker-card" mode="selector" range="{{ageOptions}}" value="{{ageIndex}}" bindchange="onAgeChange">
-          <view class="picker-label">{{text.ageLabel}}</view>
-          <view class="picker-value">{{ageValue}} {{text.ageUnit}}</view>
-        </picker>
-      </view>
-    </view>
-
-    <button class="submit-btn" form-type="submit" loading="{{submitting}}" disabled="{{submitting}}">{{activeMode === 'account' ? text.accountSubmit : text.wechatSubmit}}</button>
-
-    <view class="footer-note">{{text.footer}}</view>
-    <view class="link-row">
-      <text class="link-prefix">{{text.hasAccount}}</text>
-      <text class="link-btn" bindtap="goLogin">{{text.goLogin}}</text>
-    </view>
-  </form>
+  <navigator wx:if="{{!submitting}}" class="privacy-link" url="/pages/privacy/privacy" hover-class="login-pressed">查看隐私说明</navigator>
 </view>

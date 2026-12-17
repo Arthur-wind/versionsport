@@ -30,6 +30,9 @@ beforeEach(() => {
   saveStatus = 200
   config.enableUsageTracking = true
   app.applyUserSession({ id: 7 }, { token: 'test-token' })
+  const privacy = require('../utils/privacy.js')
+  privacy.setConsent('camera', true)
+  privacy.setConsent('tracking', true)
   wx.authorize = ({ success }) => success()
   wx.arrayBufferToBase64 = () => 'private-image'
   wx.createCameraContext = () => ({
@@ -103,6 +106,7 @@ test('交错重复点击按用户和页面去重，800ms 后可以再次上报',
   now++
   page.openPanel(interaction())
   app.applyUserSession({ id: 8 }, { token: 'other-user' })
+  require('../utils/privacy.js').setConsent('tracking', true)
   page.openPanel(interaction())
   assert.deepEqual(events().map(e => [e.user_id, e.event_name]), [
     [7, 'openPanel'], [7, 'retry'], [7, 'openPanel'], [8, 'openPanel']

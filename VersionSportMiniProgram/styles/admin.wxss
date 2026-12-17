@@ -1,0 +1,52 @@
+.page { padding: 16rpx 30rpx calc(44rpx + env(safe-area-inset-bottom)); }
+.hero-card { padding: 34rpx 32rpx; border-radius: 36rpx; background: var(--vs-hero); color: #fff; }
+.kicker { display: flex; align-items: center; color: #dcf4dc; font-size: 24rpx; }
+.accent { width: 30rpx; height: 5rpx; background: var(--vs-orange); margin-right: 12rpx; border-radius: 6rpx; }
+.hero-title { font-weight: 700; font-size: 44rpx; margin-top: 12rpx; }
+.hero-desc, .hero-meta { color: #d7f0e1; font-size: 25rpx; line-height: 1.55; margin-top: 10rpx; overflow-wrap: anywhere; }
+.panel-card, .state-card, .user-card, .search-shell { background: #fff; padding: 28rpx; border-radius: 32rpx; margin-top: 22rpx; box-shadow: var(--vs-shadow); }
+.panel-card { padding-top: 18rpx; }
+.panel-title { font-size: 34rpx; font-weight: 650; line-height: 65rpx; }
+.state-card, .empty-text { text-align: center; color: var(--vs-muted); font-size: 26rpx; }
+.empty-text { margin-top: 18rpx; }
+.page button { box-sizing: border-box; background: var(--vs-action); color: #fff; border-radius: 60rpx; font-size: 26rpx; font-weight: 600; line-height: 72rpx; padding: 0 26rpx; margin: 0; width: auto; }
+.page button::after { border: none; }
+.page button[disabled] { opacity: .6; }
+.filter-row { margin-top: 16rpx; display: flex; align-items: center; padding: 7rpx; border-radius: 50rpx; background: #edf2ed; }
+.filter-chip { flex: 1 0 auto; font-size: 25rpx; line-height: 68rpx; text-align: center; border-radius: 44rpx; color: #49675b; }
+.filter-chip-active { background: var(--vs-action); color: #fff; font-weight: 600; }
+
+/* 人员名片、身份和审核状态 */
+.person-card { display: flex; gap: 22rpx; }
+.hero-avatar, .user-avatar { flex-shrink: 0; width: 94rpx; height: 94rpx; border-radius: 50%; background: var(--vs-soft); }
+.hero-main { flex: 1; min-width: 0; }
+.hero-name-row, .name-row, .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12rpx; }
+.hero-name-row { margin-top: 10rpx; }
+.hero-name, .user-name { font-weight: 700; font-size: 36rpx; overflow-wrap: anywhere; }
+.badge-row { margin-top: 16rpx; }
+.role-pill, .badge, .app-status-tag { display: inline-flex; align-items: center; border-radius: 40rpx; padding: 7rpx 16rpx; color: #435f54; background: #edf3ed; font-size: 23rpx; line-height: 1.4; }
+.role-pill, .app-status-tag { font-weight: 600; flex-shrink: 0; }
+.role-vip, .badge-pending, .badge-warn, .app-status-pending { background: var(--vs-warm); color: var(--vs-warm-ink); }
+.role-coach, .badge-primary, .badge-success, .app-status-approved { background: #dff3e8; color: var(--vs-action); }
+.role-admin { background: var(--vs-action); color: #fff; }
+.app-status-rejected { color: var(--vs-danger); background: #ffede7; }
+.person-card .role-pill { background: var(--vs-accent); color: #103f31; }
+.person-card .badge-muted, .person-card .badge-primary { background: rgba(255,255,255,.13); color: #fff; }
+
+/* 详情页资料和材料预览 */
+.info-grid, .media-grid { margin-top: 14rpx; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14rpx; }
+.info-grid .info-item, .review-note-card { border-radius: 22rpx; padding: 20rpx; background: #f5f7f3; }
+.info-item-wide { grid-column: span 2; }
+.info-label, .material-note, .review-note-label { font-size: 24rpx; color: var(--vs-muted); line-height: 1.5; }
+.info-value, .review-note-text { margin-top: 6rpx; font-size: 27rpx; line-height: 1.55; overflow-wrap: anywhere; }
+.info-value-multiline, .review-note-text { white-space: pre-wrap; }
+.info-list .info-item { display: flex; align-items: baseline; padding: 14rpx 0; gap: 24rpx; }
+.info-list .info-item + .info-item { border-top: 1rpx solid var(--vs-line); }
+.info-list .info-item:last-child { padding-bottom: 0; }
+.info-list .info-label { flex-shrink: 0; font-size: 26rpx; }
+.info-list .info-value { flex: 1; min-width: 0; text-align: right; margin-top: 0; }
+.material-section { margin-top: 18rpx; }
+.material-title { font-size: 28rpx; font-weight: 600; margin-bottom: 8rpx; }
+.material-note { overflow-wrap: anywhere; }
+.media-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.media-image { width: 100%; height: 190rpx; border-radius: 20rpx; background: var(--vs-soft); }

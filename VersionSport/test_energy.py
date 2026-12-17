@@ -10,13 +10,14 @@ from pydantic import ValidationError
 from energy import CHINA_TIME, EXERCISE_MET, MealEntry, _exercise_summary, diary_date
 
 
-def record(exercise="squat", seconds=600, image=None):
-    return dict(exercise_type=exercise, duration=seconds, video_path=None, image_path=image)
+def record(exercise="squat", seconds=600, image=None, weight=Decimal("60"), plan=None):
+    return dict(exercise_type=exercise, duration=seconds, video_path=None, image_path=image,
+                weight_kg_snapshot=weight, plan_id=plan)
 
 
-def summarize(records, weight=Decimal("60")):
+def summarize(records):
     labels = {key: key for key in EXERCISE_MET}
-    return _exercise_summary(records, weight, labels, lambda duration, path: duration or 0)
+    return _exercise_summary(records, labels, lambda duration, path: duration or 0)
 
 
 class EnergyTest(unittest.TestCase):
@@ -38,7 +39,7 @@ class EnergyTest(unittest.TestCase):
 
     def test_only_timed_known_exercises(self):
         self.assertEqual(summarize([record(image="photo.jpg"), record(seconds=0), record("unknown")]), [])
-        activity, = summarize([record()], weight=None)
+        activity, = summarize([record(weight=None)])
         self.assertIsNone(activity["calories"])
         self.assertEqual(activity["duration_seconds"], 600)
 
@@ -53,6 +54,15 @@ class EnergyTest(unittest.TestCase):
         activity, = summarize([record(seconds=1) for _ in range(3)])
         self.assertEqual(activity["sessions"], 3)
         self.assertEqual(activity["calories"], Decimal("0.1"))
+
+    def test_weight_and_sessions_are_preserved_per_record(self):
+        activity, = summarize([record(weight=60, plan=3), record(weight=75, plan=3)])
+        self.assertEqual(activity["sessions"], 1)
+        self.assertEqual(activity["calories"], Decimal("45.0"))
+        for rows in [[record(weight=None), record()], [record(), record(weight=None)]]:
+            activity, = summarize(rows)
+            self.assertIsNone(activity["calories"])
+            self.assertEqual(activity["duration_seconds"], 1200)
 
 
 if __name__ == "__main__":

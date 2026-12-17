@@ -1,0 +1,4 @@
+<template name="userAvatar">
+  <image class="{{avatarClass}}" mode="aspectFill"
+    src="{{!src || src === '/images/icons/default.png' ? '/images/ui/avatar.svg' : src}}" />
+</template>

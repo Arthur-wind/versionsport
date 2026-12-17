@@ -10,6 +10,8 @@ from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse
 from mysql.connector import Error
 
+from workout_records import TRAINING_ROWS_SQL
+
 
 class AdminFeatureSet:
     LOGIN_TYPES = {"account", "wechat"}
@@ -513,7 +515,7 @@ class AdminFeatureSet:
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    """
+                    f"""
                     SELECT
                         u.id,
                         u.username,
@@ -531,8 +533,8 @@ class AdminFeatureSet:
                         stats.last_exercise_at
                     FROM users u
                     LEFT JOIN (
-                        SELECT user_id, COUNT(*) AS total_records, MAX(created_at) AS last_exercise_at
-                        FROM exercise_records
+                        SELECT user_id, COUNT(DISTINCT session_id) AS total_records, MAX(created_at) AS last_exercise_at
+                        FROM ({TRAINING_ROWS_SQL}) timed
                         GROUP BY user_id
                     ) stats ON stats.user_id = u.id
                     WHERE (%s = '' OR u.username LIKE %s OR u.email LIKE %s OR COALESCE(u.phone, '') LIKE %s)
@@ -646,7 +648,7 @@ class AdminFeatureSet:
                 return self.json_response(status_code=503, content={"success": False, "message": "Database service is unavailable."})
             cursor = connection.cursor(dictionary=True)
             try:
-                cursor.execute("SELECT id FROM users WHERE id = %s LIMIT 1", (user_id,))
+                cursor.execute("SELECT id, phone FROM users WHERE id = %s LIMIT 1 FOR UPDATE", (user_id,))
                 current = cursor.fetchone()
                 if not current:
                     return self.json_response(status_code=404, content={"success": False, "message": "Requested resource was not found."})
@@ -680,6 +682,8 @@ class AdminFeatureSet:
                         if cursor.fetchone():
                             return self.json_response(status_code=400, content={"success": False, "message": "Invalid request payload."})
                         updates["phone"] = phone
+                    if updates["phone"] != current.get("phone"):
+                        updates["phone_verified_at"] = None
                 if "avatar_url" in payload:
                     updates["avatar_url"] = str(payload.get("avatar_url") or "").strip() or None
                 if "gender" in payload:
@@ -955,19 +959,26 @@ class AdminFeatureSet:
                 cursor.execute("SELECT COUNT(*) AS total_templates FROM action_templates")
                 total_templates = int((cursor.fetchone() or {}).get("total_templates") or 0)
 
-                cursor.execute("SELECT COUNT(*) AS total_records, COALESCE(AVG(score), 0) AS avg_score FROM exercise_records")
+                cursor.execute("SET SESSION time_zone = '+08:00'")
+                cursor.execute(
+                    f"""SELECT COUNT(DISTINCT session_id) AS total_records, AVG(score) AS avg_score
+                        FROM ({TRAINING_ROWS_SQL}) timed"""
+                )
                 record_summary = cursor.fetchone() or {}
 
-                cursor.execute("SELECT COUNT(DISTINCT user_id) AS active_users_today FROM exercise_records WHERE DATE(created_at) = CURDATE()")
+                cursor.execute(
+                    f"""SELECT COUNT(DISTINCT user_id) AS active_users_today
+                        FROM ({TRAINING_ROWS_SQL}) timed WHERE DATE(created_at) = CURDATE()"""
+                )
                 active_users_today = int((cursor.fetchone() or {}).get("active_users_today") or 0)
 
                 cursor.execute("SELECT COUNT(*) AS new_users_7d FROM users WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)")
                 new_users_7d = int((cursor.fetchone() or {}).get("new_users_7d") or 0)
 
                 cursor.execute(
-                    """
-                    SELECT exercise_type, COUNT(*) AS total_records, ROUND(AVG(score), 1) AS avg_score
-                    FROM exercise_records
+                    f"""
+                    SELECT exercise_type, COUNT(DISTINCT session_id) AS total_records, ROUND(AVG(score), 1) AS avg_score
+                    FROM ({TRAINING_ROWS_SQL}) timed
                     GROUP BY exercise_type
                     ORDER BY total_records DESC, exercise_type ASC
                     LIMIT 8
@@ -986,9 +997,9 @@ class AdminFeatureSet:
                 login_distribution = cursor.fetchall()
 
                 cursor.execute(
-                    """
-                    SELECT DATE(created_at) AS record_date, COUNT(*) AS total_records, ROUND(AVG(score), 1) AS avg_score
-                    FROM exercise_records
+                    f"""
+                    SELECT DATE(created_at) AS record_date, COUNT(DISTINCT session_id) AS total_records, ROUND(AVG(score), 1) AS avg_score
+                    FROM ({TRAINING_ROWS_SQL}) timed
                     WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
                     GROUP BY DATE(created_at)
                     ORDER BY record_date ASC
@@ -1007,9 +1018,9 @@ class AdminFeatureSet:
                 recent_users = cursor.fetchall()
 
                 cursor.execute(
-                    """
+                    f"""
                     SELECT er.id, er.user_id, u.username, er.exercise_type, er.score, er.count, er.created_at
-                    FROM exercise_records er
+                    FROM ({TRAINING_ROWS_SQL}) er
                     LEFT JOIN users u ON u.id = er.user_id
                     ORDER BY er.created_at DESC, er.id DESC
                     LIMIT 8
@@ -1024,7 +1035,7 @@ class AdminFeatureSet:
                         "total_admins": total_admins,
                         "total_templates": total_templates,
                         "total_records": int(record_summary.get("total_records") or 0),
-                        "avg_score": round(float(record_summary.get("avg_score") or 0), 1),
+                        "avg_score": round(float(record_summary["avg_score"]), 1) if record_summary.get("avg_score") is not None else None,
                         "active_users_today": active_users_today,
                         "new_users_7d": new_users_7d,
                     },

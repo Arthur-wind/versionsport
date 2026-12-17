@@ -1,7 +1,7 @@
 <view class="login-page">
   <view style="height: {{statusBarHeight}}px;"></view>
   <view class="login-nav">
-    <button class="back-button" bindtap="goBack" hover-class="login-pressed">
+    <button class="back-button" bindtap="goBack" disabled="{{submitting || sending}}" hover-class="login-pressed">
       <view class="back-chevron"></view>{{text.back}}
     </button>
   </view>
@@ -9,12 +9,40 @@
   <view class="login-hero">
     <image class="login-hero-art" src="/images/ui/runner.jpg" mode="aspectFill" />
     <view class="login-hero-copy">
-      <view class="login-title">{{text.title}}</view>
-      <view class="login-desc">{{text.desc}}</view>
+      <view class="login-title">{{resetting ? '找回密码' : text.title}}</view>
+      <view class="login-desc">{{resetting ? '通过短信验证身份' : text.desc}}</view>
     </view>
   </view>
 
-  <view class="login-panel">
+  <view wx:if="{{resetting}}" class="login-panel">
+    <label class="login-field" for="reset-phone">
+      <view class="field-label">已验证的手机号</view>
+      <input id="reset-phone" class="field-input" type="number" placeholder="输入 11 位手机号" placeholder-class="field-placeholder" maxlength="11" value="{{resetPhone}}" data-field="resetPhone" bindinput="onResetInput" disabled="{{sending || submitting}}" />
+    </label>
+    <view class="login-field code-row">
+      <label class="code-field" for="reset-code">
+        <view class="field-label">短信验证码</view>
+        <input id="reset-code" class="field-input" type="number" placeholder="输入 6 位验证码" placeholder-class="field-placeholder" maxlength="6" value="{{resetCode}}" data-field="resetCode" bindinput="onResetInput" disabled="{{sending || submitting}}" />
+      </label>
+      <button class="register-button send-code" bindtap="sendResetCode" loading="{{sending}}" disabled="{{sending || submitting || remaining > 0}}" hover-class="login-pressed">{{remaining ? remaining + ' 秒后重发' : '获取验证码'}}</button>
+    </view>
+    <view class="wechat-note reset-feedback" wx:if="{{resetNotice && !resetError}}">{{resetNotice}}</view>
+    <label class="login-field" for="reset-password">
+      <view class="field-label">新密码</view>
+      <input id="reset-password" class="field-input" password="true" placeholder="设置 6 至 32 位密码" placeholder-class="field-placeholder" maxlength="32" value="{{newPassword}}" data-field="newPassword" bindinput="onResetInput" disabled="{{sending || submitting}}" />
+    </label>
+    <label class="login-field" for="repeat-password">
+      <view class="field-label">确认新密码</view>
+      <input id="repeat-password" class="field-input" password="true" placeholder="再次输入新密码" placeholder-class="field-placeholder" maxlength="32" value="{{repeatPassword}}" data-field="repeatPassword" bindinput="onResetInput" disabled="{{sending || submitting}}" />
+    </label>
+    <view class="login-notice" wx:if="{{resetError}}">{{resetError}}</view>
+    <button class="login-submit" bindtap="submitReset" loading="{{submitting}}" disabled="{{sending || submitting}}" hover-class="login-pressed">重置密码</button>
+    <view class="reset-help">未绑定或只填写过手机号？请先用其他方式登录，再到「编辑资料」验证手机号。</view>
+    <view class="register-row">
+      <button class="register-button" bindtap="goBack" disabled="{{sending || submitting}}" hover-class="login-pressed">返回登录</button>
+    </view>
+  </view>
+  <view wx:else class="login-panel">
     <view class="login-tabs">
       <button class="login-tab {{activeMode === 'wechat' ? 'login-tab-active' : ''}}" data-mode="wechat" bindtap="switchMode" disabled="{{submitting}}" hover-class="login-pressed">{{text.wechatTab}}</button>
       <button class="login-tab {{activeMode === 'account' ? 'login-tab-active' : ''}}" data-mode="account" bindtap="switchMode" disabled="{{submitting}}" hover-class="login-pressed">{{text.accountTab}}</button>
@@ -35,12 +63,16 @@
         <view class="field-label">{{text.passwordLabel}}</view>
         <input id="login-password" class="field-input" password="true" placeholder="{{text.passwordPlaceholder}}" placeholder-class="field-placeholder" maxlength="32" value="{{password}}" bindinput="onPasswordInput" />
       </label>
+      <view class="forgot-row">
+        <button class="register-button" bindtap="openReset" disabled="{{submitting}}" hover-class="login-pressed">忘记密码？</button>
+      </view>
       <button class="login-submit" bindtap="onAccountLogin" loading="{{submitting}}" disabled="{{submitting}}" hover-class="login-pressed">{{text.accountSubmit}}</button>
     </view>
 
     <view class="register-row">
       <text>{{text.noAccount}}</text>
-      <button class="register-button" bindtap="goRegister" hover-class="login-pressed">{{text.goRegister}}</button>
+      <button class="register-button" bindtap="goRegister" disabled="{{submitting || checkingWechat}}" hover-class="login-pressed">{{text.goRegister}}</button>
     </view>
   </view>
+  <navigator wx:if="{{!submitting && !sending}}" class="privacy-link" url="/pages/privacy/privacy" hover-class="login-pressed">查看隐私说明</navigator>
 </view>

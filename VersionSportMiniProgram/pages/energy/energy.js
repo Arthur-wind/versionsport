@@ -71,7 +71,7 @@ Page({
     wx.navigateTo({ url })
   },
 
-  login() { wx.navigateTo({ url: '/pages/login/login' }) },
+  login() { wx.navigateTo({ url: '/pages/login/login?returnTo=meal' }) },
   editWeight() { wx.navigateTo({ url: '/pages/profile-edit/profile-edit' }) },
   startTraining() { openRootPage(ROOT_ROUTES.exercise) },
   goToHistory() { wx.navigateTo({ url: '/pages/history/history' }) },
@@ -79,7 +79,7 @@ Page({
   explain() {
     wx.showModal({
       title: '热量怎么算？',
-      content: '饮食按每份总热量相加，常用食物按可食重量换算。\n\n运动估算使用《2024 成人体力活动汇编》的代谢当量，按（MET − 1）× 当前体重（公斤）× 训练小时数计算。修改体重会更新历史估算。\n\n只统计有时长的训练，不含静息代谢、日常活动和照片快评。记录按北京时间分日，仅供参考。',
+      content: '摄入只汇总已记录的饮食。未记录的餐次留空。\n\n运动额外消耗按（MET − 1）× 训练时的体重（公斤）× 训练小时数估算。MET 参考《2024 成人体力活动汇编》。修改体重只影响新训练，缺少当时体重的记录无法估算。\n\n按北京时间分日，不含静息代谢、日常活动和照片快评，不能用于判断全天能量缺口。',
       showCancel: false, confirmText: '知道了', confirmColor: '#175744'
     })
   }

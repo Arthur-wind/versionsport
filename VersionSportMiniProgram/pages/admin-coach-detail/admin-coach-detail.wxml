@@ -1,11 +1,13 @@
+<import src="../../components/avatar.wxml" />
 <view class="page">
-  <view wx:if="{{loading}}" class="state-card">正在加载申请详情...</view>
+  <view wx:if="{{loading}}" class="state-card">正在加载申请详情…</view>
 
   <view wx:else>
     <!-- 申请人信息头部 -->
-    <view class="hero-card">
-      <image class="hero-avatar" src="{{applicant.avatarUrl}}" mode="aspectFill"></image>
+    <view class="hero-card person-card">
+      <template is="userAvatar" data="{{src: applicant.avatarUrl, avatarClass: 'hero-avatar'}}" />
       <view class="hero-main">
+        <view class="kicker"><view class="accent"></view>教练申请</view>
         <view class="hero-name-row">
           <view class="hero-name">{{applicant.username || ('用户' + applicant.id)}}</view>
           <view class="role-pill">{{applicant.roleText}}</view>
@@ -29,13 +31,13 @@
         <view class="review-note-label">审核备注</view>
         <view class="review-note-text">{{application.review_note}}</view>
       </view>
-      <view wx:if="{{application.reviewed_at}}" class="review-meta">审核人 ID: {{application.reviewed_by}} / 审核时间: {{application.reviewed_at}}</view>
+      <view wx:if="{{application.reviewed_at}}" class="review-meta">审核人 ID {{application.reviewed_by}} · {{application.reviewed_at}}</view>
 
       <view wx:if="{{application.status === 'pending'}}" class="action-row">
-        <button class="action-btn action-btn-approve" bindtap="approveApplication">同意申请</button>
-        <button class="action-btn action-btn-reject" bindtap="rejectApplication">驳回申请</button>
+        <button class="action-btn action-btn-approve" disabled="{{submitting}}" bindtap="approveApplication">同意申请</button>
+        <button class="action-btn action-btn-reject" disabled="{{submitting}}" bindtap="rejectApplication">驳回申请</button>
       </view>
-      <view wx:elif="{{submitting}}" class="state-card">处理中...</view>
+      <view wx:if="{{submitting}}" class="empty-text">处理中…</view>
     </view>
 
     <!-- 基本信息 -->
@@ -89,7 +91,7 @@
     <!-- 用户基础信息 -->
     <view class="panel-card">
       <view class="panel-title">用户信息</view>
-      <view class="info-grid">
+      <view class="info-list">
         <view wx:for="{{userInfoItems}}" wx:key="label" class="info-item">
           <view class="info-label">{{item.label}}</view>
           <view class="info-value">{{item.value}}</view>

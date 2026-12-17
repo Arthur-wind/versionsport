@@ -6,8 +6,8 @@
 .exercise-types { width: 100%; white-space: nowrap; }
 .exercise-types-inner { display: inline-flex; padding-bottom: 18rpx; }
 .exercise-type-item { font-size: 27rpx; color: #506359; background: #fff; border-radius: 40rpx; padding: 18rpx 28rpx; margin-right: 14rpx; }
-.exercise-type-item.active { background: #175744; color: #fff; font-weight: 600; }
-.exercise-image-box, .mode-cards { background: white; padding: 30rpx; border-radius: 34rpx; box-shadow: 0 5rpx 20rpx rgba(20,53,42,.035); }
+.exercise-type-item.active { background: var(--vs-action); color: #fff; font-weight: 600; }
+.exercise-image-box, .mode-cards { background: white; padding: 30rpx; border-radius: 32rpx; box-shadow: var(--vs-shadow); }
 .guide-card-header { align-items: flex-start; }
 .guide-card-copy { flex: 1; }
 .guide-card-title, .mode-title, .plan-spotlight-title { font-weight: 650; font-size: 34rpx; }
@@ -17,14 +17,14 @@
 .exercise-image, .exercise-image-placeholder { display: block; width: 100%; height: 318rpx; text-align: center; }
 .placeholder-image { display: block; width: 105rpx; height: 105rpx; padding: 42rpx 0; margin: auto; }
 .guide-chip-row { display: flex; flex-wrap: wrap; justify-content: center; }
-.guide-chip { color: #175744; background: #e8f5ec; font-size: 24rpx; border-radius: 18rpx; padding: 11rpx 16rpx; margin: 5rpx; }
+.guide-chip { color: var(--vs-action); background: var(--vs-soft); font-size: 24rpx; border-radius: 18rpx; padding: 11rpx 16rpx; margin: 5rpx; }
 .guide-tip-title { font-size: 29rpx; margin: 22rpx 0 10rpx; font-weight: 600; }
 .guide-tip { display: flex; color: #485f55; font-size: 26rpx; line-height: 1.65; margin-top: 5rpx; }
 .guide-tip-dot { width: 10rpx; height: 10rpx; background: #ee642f; flex-shrink: 0; border-radius: 50%; margin: 17rpx 16rpx 0 0; }
-.plan-spotlight { margin: 24rpx 0 30rpx; padding: 28rpx; border-radius: 32rpx; background: #124c3d; color: white; }
+.plan-spotlight { margin: 24rpx 0 30rpx; padding: 28rpx; border-radius: 32rpx; background: var(--vs-hero); color: white; }
 .plan-spotlight-copy { flex: 1; margin-right: 20rpx; }
 .plan-spotlight-desc { color: #e1f1e8; }
-.plan-badge { padding: 12rpx 0; border-radius: 36rpx; color: #124c3d; background: #c8f4c5; text-align: center; font-size: 26rpx; font-weight: 600; }
+.plan-badge { padding: 12rpx 0; border-radius: 36rpx; color: var(--vs-hero); background: var(--vs-accent); text-align: center; font-size: 26rpx; font-weight: 600; }
 .plan-mini-stats { margin-top: 14rpx; }
 .plan-mini-stat { text-align: center; font-size: 23rpx; }
 .plan-mini-stat + .plan-mini-stat { margin-left: 24rpx; }
@@ -35,15 +35,15 @@
 .mode-card + .mode-card { border-top: 1rpx solid #e7eee8; }
 .mode-content { flex: 1; }
 .mode-name { font-weight: 600; font-size: 30rpx; }
-.mode-icon { width: 49rpx; height: 49rpx; padding: 14rpx; background: #e8f5ec; border-radius: 24rpx; margin-right: 22rpx; }
-.arrow-icon { width: 28rpx; height: 28rpx; opacity: .5; }
+.mode-icon { width: 49rpx; height: 49rpx; padding: 14rpx; background: var(--vs-soft); border-radius: 24rpx; margin-right: 22rpx; }
+.mode-arrow { width: 11rpx; height: 11rpx; transform: rotate(45deg); border-top: 3rpx solid #658277; border-right: 3rpx solid #658277; margin: 0 6rpx 0 12rpx; }
 .modal {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(13,37,29,.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -52,10 +52,10 @@
 
 .modal-content {
   background: #ffffff;
-  width: 80%;
-  max-width: 600rpx;
-  border-radius: 20rpx;
-  overflow: hidden;
+  width: 88%;
+  max-height: 90vh;
+  border-radius: 32rpx;
+  overflow-y: auto;
 }
 
 .modal-header {
@@ -63,30 +63,30 @@
   justify-content: space-between;
   align-items: center;
   padding: 30rpx;
-  border-bottom: 1rpx solid #f0f0f0;
+  border-bottom: 1rpx solid var(--vs-line);
 }
 
 .modal-title {
   font-size: 32rpx;
   font-weight: bold;
-  color: #333333;
+  color: var(--vs-ink);
 }
 
 .modal-close {
   font-size: 28rpx;
-  color: #999999;
-  line-height: 1;
+  color: var(--vs-action);
+  line-height: 1.5;
 }
 
 .modal-body {
-  padding: 40rpx;
+  padding: 28rpx;
 }
 
 .upload-area {
-  border: 3rpx dashed #175744;
+  border: 2rpx dashed #699684;
   border-radius: 20rpx;
   text-align: center;
-  background: #e8f5ec;
+  background: var(--vs-soft);
   overflow: hidden;
 }
 
@@ -102,27 +102,26 @@
   width: 100%;
   min-height: 360rpx;
   border-radius: 16rpx;
-  background: rgba(18, 27, 42, 0.18);
+  background: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.file-preview-video {
-  background: #0d1524;
 }
 
 .preview-image {
   width: 100%;
   height: 360rpx;
   border-radius: 16rpx;
-  background: #000000;
+}
+
+.file-preview-video,
+.preview-video {
+  background: #102921;
 }
 
 .preview-video {
   width: 100%;
   height: 420rpx;
-  background: #000000;
 }
 
 .replace-upload {
@@ -130,26 +129,21 @@
   min-width: 200rpx;
   padding: 14rpx 28rpx;
   border-radius: 999rpx;
-  background: #e8f5ec;
-  color: #175744;
+  background: var(--vs-soft);
+  color: var(--vs-action);
   font-size: 24rpx;
-}
-
-.video-preview-icon {
-  width: 64rpx;
-  height: 64rpx;
 }
 
 .upload-icon {
   font-size: 80rpx;
-  color: #175744;
+  color: var(--vs-action);
   font-weight: bold;
   margin-bottom: 20rpx;
 }
 
 .upload-text {
   font-size: 28rpx;
-  color: #175744;
+  color: var(--vs-action);
   margin-bottom: 10rpx;
 }
 
@@ -162,30 +156,20 @@
 
 .modal-footer {
   display: flex;
-  gap: 20rpx;
   padding: 30rpx;
-  border-top: 1rpx solid #f0f0f0;
+  border-top: 1rpx solid var(--vs-line);
 }
 
 .modal-btn {
   flex: 1;
-  padding: 25rpx;
-  border-radius: 40rpx;
-  font-size: 28rpx;
-  border: none;
+  padding: 0 16rpx;
+  margin: 0;
+  line-height: 88rpx;
+  border-radius: 48rpx;
+  font-size: 30rpx;
+  font-weight: 600;
 }
-
-.modal-btn.primary {
-  background: #175744;
-  color: #ffffff;
-}
-
-.modal-btn.primary[disabled] {
-  background: #cccccc;
-  color: #999999;
-}
-
-.modal-btn.secondary {
-  background: #f5f5f5;
-  color: #333333;
-}
+.modal-btn::after { border: 0; }
+.modal-btn.primary { margin-left: 18rpx; background: var(--vs-action); color: #fff; }
+.modal-btn.secondary { background: var(--vs-soft); color: var(--vs-action); }
+.modal-btn[disabled] { background: #edf1ed; color: #63766b; }

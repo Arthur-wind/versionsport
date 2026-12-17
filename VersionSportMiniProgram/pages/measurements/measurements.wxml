@@ -1,0 +1,99 @@
+<view class="measurements">
+  <view class="panel state" wx:if="{{!loggedIn}}">
+    <view class="heading">记录每一次测量</view>
+    <view class="note">登录后可记录体重、腰围和臀围，查看不同时间段的变化。</view>
+    <button class="primary" bindtap="login">登录并记录</button>
+  </view>
+  <block wx:else>
+    <view class="row tools">
+      <picker mode="date" value="{{date}}" start="{{first}}" end="{{today}}" disabled="{{busy}}" bindchange="selectDate">
+        <view class="date"><image src="/images/ui/calendar.svg" class="calendar"/>{{date}}<view class="down"></view></view>
+      </picker>
+      <view class="row windows">
+        <view wx:for="{{windows}}" wx:key="*this" role="button" class="period {{days === item ? 'active' : ''}}"
+          bindtap="changeView" data-days="{{item}}">{{item}} 天</view>
+      </view>
+    </view>
+    <view class="panel state" wx:if="{{error}}">
+      <view class="note">{{error}}</view>
+      <button class="primary" bindtap="retry">重新加载</button>
+    </view>
+    <view class="state note" wx:elif="{{loading || !trend}}">正在读取测量记录…</view>
+    <block wx:else>
+      <view class="panel graph">
+        <view class="row tabs">
+          <view wx:for="{{metrics}}" wx:key="key" role="button" class="tab {{item.key === metric ? 'chosen' : ''}}"
+            data-metric="{{item.key}}" bindtap="changeView">{{item.name}}</view>
+        </view>
+        <view wx:if="{{trend.count}}" class="row summary">
+          <view>
+            <view class="caption">{{trend.lastDate}} · 最近测量</view>
+            <view class="value">{{trend.latest}} <text class="unit">{{trend.unit}}</text></view>
+          </view>
+          <view class="compare" wx:if="{{trend.count > 1}}">
+            <view class="caption">较 {{trend.firstDate}} 首次记录</view>
+            <view class="difference">{{trend.change}} {{trend.unit}}</view>
+          </view>
+        </view>
+        <block wx:if="{{trend.count > 1}}">
+          <view class="plot">
+            <view class="guide high"><text>{{trend.high}}</text></view>
+            <view class="guide middle"></view>
+            <view class="guide low"><text>{{trend.low}}</text></view>
+            <view wx:for="{{trend.lines}}" wx:key="day" class="line {{item.gap ? 'gap' : ''}}" style="{{item.style}}"></view>
+            <view wx:for="{{trend.points}}" wx:key="day" class="point {{trend.count > 40 ? 'dense' : ''}}" style="{{item.pos}}"></view>
+          </view>
+          <view class="row axis"><text>{{trend.start}}</text><text>{{trend.hasGaps ? '虚线跨过未测日期' : ''}}</text><text>{{trend.end}}</text></view>
+        </block>
+        <view wx:elif="{{trend.count === 1}}" class="empty-graph">再记录一天{{trend.name}}，就能看到变化曲线</view>
+        <view wx:else class="empty-graph blank">
+          <view class="heading">这段时间还没记录{{trend.name}}</view>
+          <view class="caption">在下方填入测量值，也可以切换日期补记</view>
+        </view>
+      </view>
+
+      <view class="panel" id="editor">
+        <view class="row">
+          <view class="heading">{{date === today ? '今天的测量' : date + ' 的测量'}}</view>
+          <view wx:if="{{date !== today}}" class="link" role="button" bindtap="backToday">回到今天</view>
+          <picker wx:else mode="date" value="{{date}}" start="{{first}}" end="{{today}}" disabled="{{busy}}" bindchange="selectDate">
+            <view class="link">补记往日 ›</view>
+          </picker>
+        </view>
+        <view class="row fields">
+          <view wx:for="{{metrics}}" wx:key="key" class="field">
+            <view class="label">{{item.name}} · {{item.unit}}</view>
+            <input type="digit" maxlength="6" placeholder="选填" placeholder-class="placeholder" value="{{form[item.key]}}"
+              data-key="{{item.key}}" bindinput="input" disabled="{{busy}}" aria-label="{{item.name}} {{item.unit}}"/>
+          </view>
+        </view>
+        <view wx:if="{{hint}}" class="warning">{{hint}}</view>
+        <view wx:else class="note">至少填写一项，最多一位小数。每项每天保留一个值。</view>
+        <view class="row actions">
+          <button wx:if="{{revision}}" class="danger" disabled="{{busy}}" bindtap="remove">删除当天</button>
+          <button class="primary" disabled="{{busy || !dirty}}" bindtap="save">{{revision ? '保存修改' : '保存记录'}}</button>
+        </view>
+      </view>
+      <view class="note separate">测量记录单独保存，不会更改个人资料中的体重或已记录的运动消耗。</view>
+
+      <view class="panel history">
+        <view class="row">
+          <view class="heading">测量明细</view>
+          <view class="note">{{entries.length}} 天记录 · {{trend.start}} 至 {{trend.end}}</view>
+        </view>
+        <block wx:if="{{entries.length}}">
+          <view class="row table header">
+            <text class="day">日期</text><text>体重 kg</text><text>腰围 cm</text><text>臀围 cm</text><view class="arrow-space"></view>
+          </view>
+          <view class="row table entry" wx:for="{{entries}}" wx:key="day" data-day="{{item.day}}" bindtap="editDay" role="button">
+            <text class="day">{{item.day}}</text>
+            <text wx:for="{{item.values}}" wx:for-item="field" wx:key="key">{{field.value}}</text>
+            <view class="arrow-space"><view class="arrow"></view></view>
+          </view>
+          <view class="note footnote">点按日期行可修改或删除当天记录</view>
+        </block>
+        <view wx:else class="note footnote">暂无测量记录</view>
+      </view>
+    </block>
+  </block>
+</view>

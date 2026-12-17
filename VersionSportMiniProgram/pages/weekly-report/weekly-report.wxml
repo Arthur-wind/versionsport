@@ -1,0 +1,61 @@
+<view class="slim-page">
+  <include src="../../components/slim-access.wxml" />
+  <block wx:if="{{access === 'vip'}}">
+    <view class="slim-row week-picker">
+      <button class="slim-link arrow" aria-label="前一周" bindtap="previous" disabled="{{offset === -52}}"><view class="chevron previous"></view></button>
+      <view class="period">
+        <view class="range">{{report ? report.range : offset ? '前 ' + (-offset) + ' 周' : '本周'}}</view>
+        <button wx:if="{{offset}}" class="slim-link back" bindtap="thisWeek">回到本周</button>
+        <view wx:elif="{{report}}" class="quiet">本周 · 截至 {{report.through}}</view>
+      </view>
+      <button class="slim-link arrow" aria-label="后一周" bindtap="next" disabled="{{offset === 0}}"><view class="chevron"></view></button>
+    </view>
+    <view wx:if="{{loading}}" class="status">正在整理这一周的记录…</view>
+    <view wx:elif="{{error}}" class="slim-panel">
+      <view class="message">{{error}}</view>
+      <button class="slim-primary" bindtap="retryReport">重新加载</button>
+    </view>
+    <block wx:elif="{{report}}">
+      <view class="slim-hero activity">
+        <view class="slim-row"><text class="heading">运动时长</text><text class="vip-tag">VIP 周报</text></view>
+        <view class="duration">{{report.duration}}</view>
+        <view class="activity-caption">运动 {{report.active}} 天 · 共 {{report.sessions}} 场训练</view>
+        <view class="chart">
+          <view class="day {{item.future ? 'future' : ''}}" wx:for="{{report.days}}" wx:key="weekday" aria-label="{{item.label}}">
+            <view class="minutes">{{item.minutes}}</view>
+            <view class="track"><view class="bar" style="height: {{item.height}}%"></view></view>
+            <view>周{{item.weekday}}</view>
+            <view class="dot {{item.hasMeals ? 'marked' : ''}}"></view>
+          </view>
+        </view>
+        <view class="legend"><view class="sample"></view>运动分钟<view class="dot marked"></view>已记饮食</view>
+      </view>
+      <view class="slim-panel">
+        <view class="slim-row">
+          <view class="panel-title">计划完成情况</view>
+          <text class="count" wx:if="{{report.total}}">{{report.completed}} / {{report.total}} 个</text>
+        </view>
+        <view wx:if="{{report.total}}" class="meter"><view class="fill" style="width: {{report.progress}}%"></view></view>
+        <view class="quiet">{{report.total ? '按计划日期统计' : '统计期内没有安排训练计划'}}{{offset ? '' : '，截至今天'}}</view>
+        <view class="slim-row line"><text>运动额外消耗</text><text class="amount">{{report.burn}}</text></view>
+        <view class="slim-row line"><text>已记饮食 · {{report.mealDays}} 天</text><text class="amount">{{report.intake}}</text></view>
+        <view class="quiet note">摄入仅汇总已记录的食物，未记餐的日期不会按零摄入计算。</view>
+      </view>
+      <view class="slim-panel measurements">
+        <view class="slim-row">
+          <view class="panel-title">体重与腰围</view>
+          <button class="slim-link" bindtap="measure">记录与趋势 ›</button>
+        </view>
+        <view class="slim-row metric" wx:for="{{report.metrics}}" wx:key="name">
+          <text>{{item.name}}</text><text class="values">{{item.value}}</text><text class="delta">{{item.change}}</text>
+        </view>
+        <view class="quiet note">变化值取这一周末次与首次测量的差值。体重变化不能直接代表减脂量。</view>
+      </view>
+      <view class="slim-panel" wx:if="{{report.highlights.length}}">
+        <view class="panel-title">这一周的记录</view>
+        <view class="quiet intro-line" wx:for="{{report.highlights}}" wx:key="*this"><view class="intro-dot"></view>{{item}}</view>
+      </view>
+      <view class="quiet footer">按北京时间统计 · 周一至周日</view>
+    </block>
+  </block>
+</view>

@@ -1,10 +1,10 @@
 <view class="page">
   <view class="hero-card">
-    <view class="hero-title">申请成为教练</view>
-    <view class="hero-desc">请按要求提交教练认证资料，完善后即可提交审核。</view>
+    <view class="hero-title"><view class="accent"></view>申请成为教练</view>
+    <view class="hero-desc">填写个人介绍，上传证书与相关证明后提交审核。</view>
   </view>
 
-  <view wx:if="{{loading}}" class="loading-card">正在加载申请信息...</view>
+  <view wx:if="{{loading}}" class="loading-card">正在加载申请信息…</view>
 
   <view wx:else class="content-wrap">
     <view class="profile-card" wx:if="{{currentUser}}">
@@ -41,17 +41,17 @@
 
           <view class="field-block">
             <view class="field-label">擅长领域</view>
-            <textarea class="section-textarea" maxlength="200" placeholder="例如减脂塑形、体态纠正、力量训练" value="{{form.specialties}}" data-field="specialties" bindinput="onInput"></textarea>
+            <textarea class="section-textarea" maxlength="200" placeholder-class="field-placeholder" placeholder="例如减脂塑形、体态纠正、力量训练" value="{{form.specialties}}" data-field="specialties" bindinput="onInput"></textarea>
           </view>
 
           <view class="field-block">
             <view class="field-label">自我介绍</view>
-            <textarea class="section-textarea" maxlength="500" placeholder="可补充自我介绍、教学理念或职业经历" value="{{form.self_intro}}" data-field="self_intro" bindinput="onInput"></textarea>
+            <textarea class="section-textarea" maxlength="500" placeholder-class="field-placeholder" placeholder="可补充自我介绍、教学理念或职业经历" value="{{form.self_intro}}" data-field="self_intro" bindinput="onInput"></textarea>
           </view>
 
           <view class="field-block">
             <view class="field-label">申请备注</view>
-            <textarea class="section-textarea" maxlength="500" placeholder="可填写方便审核的补充说明" value="{{form.application_note}}" data-field="application_note" bindinput="onInput"></textarea>
+            <textarea class="section-textarea" maxlength="500" placeholder-class="field-placeholder" placeholder="可填写方便审核的补充说明" value="{{form.application_note}}" data-field="application_note" bindinput="onInput"></textarea>
           </view>
         </view>
 
@@ -66,7 +66,7 @@
 
           <view wx:if="{{item.noteField}}" class="field-block">
             <view class="field-label">{{item.noteLabel}}</view>
-            <textarea class="section-textarea" maxlength="{{item.noteMax}}" placeholder="{{item.notePlaceholder}}" value="{{item.noteValue}}" data-field="{{item.noteField}}" bindinput="onInput"></textarea>
+            <textarea class="section-textarea" maxlength="{{item.noteMax}}" placeholder-class="field-placeholder" placeholder="{{item.notePlaceholder}}" value="{{item.noteValue}}" data-field="{{item.noteField}}" bindinput="onInput"></textarea>
           </view>
 
           <view class="media-grid">

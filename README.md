@@ -49,8 +49,10 @@
 - **AI 教练**：接入大模型对话（默认 Qwen），提供训练建议与答疑。
 - **真人教练体系**：教练申请、学员绑定、教练会话（文字 / 图片 / 视频）。
 - **训练计划**：模板库、自建计划、教练下发计划、完成打卡。
+- **连续跟练和身体趋势**向所有登录用户开放。普通计划可选[AI 动作捕捉](VersionSportMiniProgram/docs/ai-follow.md)或仅计时。个人减脂排程和每周减脂报告仅限 VIP。[查看第二阶段功能与验收方法](VersionSportMiniProgram/docs/phase-two.md)
 - **运动记录与统计**：历史记录、按时间维度的汇总统计、签到日历。
-- **每日热量**支持按餐记录饮食，用当前体重和计时训练估算额外运动消耗。[查看计算方式](VersionSportMiniProgram/README.md#每日热量)
+- **每日热量**支持按餐记录饮食，用保存训练时的体重与时长估算额外运动消耗。[查看计算方式](VersionSportMiniProgram/README.md#每日热量)
+- **隐私与数据**可管理相机、照片和视频上传、云端 AI、使用统计、教练共享、训练记录删除和账号注销。[查看第一阶段的升级与验收说明](VersionSportMiniProgram/docs/phase-one.md)
 - **账号体系**：微信一键登录 / 账号密码登录与注册、资料编辑、头像上传、用训练金币兑换会员。
 
 ### 管理端
@@ -90,7 +92,7 @@
 ├── VersionSportMiniProgram/          # 微信小程序
 │   ├── app.js / app.json / app.wxss  # 组合根、页面注册、全局样式
 │   ├── components/root-nav/          # 自定义底部导航组件
-│   ├── pages/                        # 23 个页面
+│   ├── pages/                        # 29 个页面
 │   │   ├── index/                    # 首页
 │   │   ├── exercise/                 # 运动选择
 │   │   ├── realtime/                 # 实时纠正（相机 + WebSocket）
@@ -122,7 +124,9 @@
 │   └── images/                       # 图标与动作示意图
 │
 ├── VersionSport/                     # 后端服务
-│   ├── api_server.py                 # FastAPI 主服务（全部路由）
+│   ├── api_server.py                 # FastAPI 主服务与路由注册
+│   ├── workout_records.py            # 训练场次、评分与管理端统计规则
+│   ├── privacy.py                    # 用户数据管理、教练解绑、注销
 │   ├── vision_core.py                # 姿态检测 / 角度计算 / 评分
 │   ├── exercise_analyzers.py         # 各动作分析器
 │   ├── motion_scoring.py             # 完整动作、有效时长和分项汇总
@@ -145,7 +149,7 @@
 2. 启动后端后访问 `http://127.0.0.1:8001/health`，确认 `status` 为 `healthy`，`database_status` 为 `connected`。
 3. 用微信开发者工具导入 `VersionSportMiniProgram`。模拟器默认连接 `http://127.0.0.1:8001`，在本地设置中勾选「不校验合法域名」。
 4. 先用账号密码注册并登录。在「运动」选择动作，上传一张人体清晰入镜的照片或一条不超过 30 秒的视频。完成分析后，在「运动记录」确认成绩，然后到首页签到。
-5. 真机调试和体验版请按[小程序运行说明](VersionSportMiniProgram/README.md)配置。微信登录需要使用同一小程序的 AppID 和 AppSecret。
+5. 真机开发版可通过 `DEVICE_API_BASE` 连接同一局域网的电脑或 HTTPS 测试域名。体验版和正式版使用 `RELEASE_API_BASE`。详见[真机调试与服务器连接](VersionSportMiniProgram/docs/device-network.md)。微信登录需要在后端配置同一小程序的 AppID 和 AppSecret。
 
 ## 配置说明
 

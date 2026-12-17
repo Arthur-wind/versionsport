@@ -1,0 +1,29 @@
+.manage { padding: 14rpx 30rpx calc(50rpx + env(safe-area-inset-bottom)); font-size: 28rpx; }
+button { margin: 0 !important; padding: 0; border: 0; background: transparent; font-size: 26rpx; font-weight: 600; line-height: 1.5; }
+button::after { border: 0; }
+button[disabled] { opacity: .38; }
+.row, .date-label, .step { display: flex; align-items: center; justify-content: space-between; }
+.date-line { margin-bottom: 22rpx; }
+.date-label { font-size: 31rpx; font-weight: 600; padding: 14rpx 8rpx; }
+.calendar { width: 36rpx; height: 36rpx; margin-right: 14rpx; }
+.step { width: 80rpx !important; height: 80rpx; justify-content: center; flex-shrink: 0; border-radius: 50%; background: white; }
+.chevron { width: 15rpx; height: 15rpx; border-top: 4rpx solid var(--vs-action); border-right: 4rpx solid var(--vs-action); transform: rotate(45deg); margin-right: 6rpx; }
+.prev { transform: rotate(180deg); }
+.info, .card, .state { box-shadow: var(--vs-shadow); padding: 30rpx; border-radius: 32rpx; background: white; }
+.info { background: var(--vs-hero); color: white; }
+.headline { font-size: 34rpx; font-weight: 650; }
+.today, .remove { border-radius: 50rpx; width: auto !important; }
+.today { color: #e0f3e3; padding: 12rpx 18rpx; border: 1rpx solid #73a593; }
+.desc, .summary, .time, .detail { color: #526960; font-size: 26rpx; }
+.desc { margin-top: 12rpx; line-height: 1.68; }
+.info .desc { color: #e1f3eb; }
+.summary { padding: 32rpx 6rpx 16rpx; }
+.state { text-align: center; margin-top: 24rpx; padding: 64rpx 32rpx; }
+.primary { width: 100% !important; background: var(--vs-action); color: white; font-size: 30rpx; line-height: 84rpx; border-radius: 48rpx; margin-top: 32rpx !important; }
+.card { margin-bottom: 20rpx; padding-bottom: 22rpx; }
+.type { font-size: 24rpx; font-weight: 600; border-radius: 12rpx; padding: 7rpx 16rpx; color: var(--vs-action); background: #e5f5ec; }
+.photo { background: #fff1e5; color: #944112; }
+.time { font-variant-numeric: tabular-nums; }
+.name { margin: 20rpx 0 12rpx; font-size: 32rpx; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.remove { padding: 18rpx 22rpx; background: #fff0e8; color: var(--vs-danger); flex-shrink: 0; }
+.pressed { opacity: .8; }

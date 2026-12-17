@@ -1,4 +1,19 @@
-<view class="container">
+<view wx:if="{{!cameraEnabled}}" class="notice">
+  <view class="notice-heading">
+    <view class="vs-eyebrow">AI 动作捕捉</view>
+    <view class="notice-title">{{cameraUnavailable ? '相机暂时不可用' : '开始实时纠正前'}}</view>
+  </view>
+  <view class="vs-panel">
+    <view class="notice-copy" wx:if="{{cameraUnavailable}}">请检查微信相机权限，或在支持实时相机的手机上重试。</view>
+    <view class="notice-copy">{{cameraNotice}}</view>
+    <view class="notice-copy">请避开旁人和私密物品。你可以随时在「隐私与数据」中关闭实时纠正。</view>
+    <button wx:if="{{cameraUnavailable}}" class="notice-back" open-type="openSetting">检查微信权限</button>
+    <button class="notice-primary" bindtap="enableCamera">{{loggedIn ? '同意并开启相机' : '先登录'}}</button>
+    <button class="notice-back" bindtap="leaveRealtime">暂不开启，返回</button>
+  </view>
+  <button class="notice-back" bindtap="openPrivacy">查看隐私与数据 ›</button>
+</view>
+<view wx:else class="assessment live-page">
   <view class="camera-section">
     <camera wx:if="{{cameraEnabled}}" device-position="{{cameraPosition}}" flash="off" frame-size="small" binderror="onCameraError" class="camera">
       <cover-view class="camera-overlay">
@@ -12,13 +27,14 @@
 
   <view class="result-section">
     <view class="score-display">
-      <view class="score-value">{{currentScore}}</view>
-      <view class="score-label">{{hasResult ? '本次平均得分' : (showPoseScore || exerciseType === 'plank' ? '当前姿势得分' : '已完成动作均分')}}</view>
-    </view>
-
-    <view class="live-status {{liveConnected ? 'live-on' : ''}}">
-      <view class="live-dot"></view>
-      <view class="live-copy">{{liveStatus}}</view>
+      <view>
+        <view class="vs-eyebrow">{{hasResult ? '本次平均得分' : (showPoseScore || exerciseType === 'plank' ? '当前姿势得分' : '已完成动作均分')}}</view>
+        <view class="score-value">{{currentScore}}</view>
+      </view>
+      <view class="live-status {{liveConnected ? 'live-on' : ''}}">
+        <view class="live-dot"></view>
+        <view class="live-copy">{{liveStatus}}</view>
+      </view>
     </view>
 
     <view class="info-grid">
@@ -35,24 +51,21 @@
         <view class="info-value">{{duration}}秒</view>
       </view>
     </view>
+  </view>
 
-    <view class="feedback-box">
-      <view class="feedback-label">动作反馈</view>
-      <view class="feedback-text">{{feedback}}</view>
-    </view>
-
-    <view class="score-bars" wx:if="{{scoreItems.length}}">
-      <view class="score-item" wx:for="{{scoreItems}}" wx:key="name">
-        <view class="score-name">{{item.name}}</view>
-        <view class="score-bar"><view class="score-fill {{item.levelClass}}" style="width: {{item.score}}%"></view></view>
-        <view class="score-number">{{item.score}}分</view>
-      </view>
+  <view class="live-feedback" wx:if="{{feedback}}" aria-label="动作反馈">{{feedback}}</view>
+  <view class="vs-panel" wx:if="{{scoreItems.length}}">
+    <view class="detail-title">评分明细</view>
+    <view class="score-item" wx:for="{{scoreItems}}" wx:key="name">
+      <view class="score-heading"><text>{{item.name}}</text><text class="score-number">{{item.score}} 分</text></view>
+      <view class="score-bar"><view class="score-fill {{item.levelClass}}" style="width: {{item.score}}%"></view></view>
     </view>
   </view>
 
   <view class="control-section">
     <view class="camera-controls">
       <button class="control-btn camera-btn" bindtap="switchCamera" disabled="{{starting || training || saving}}">切换镜头</button>
+      <button class="control-btn camera-btn" bindtap="openPrivacy" disabled="{{starting || training || saving}}">隐私与数据</button>
     </view>
     <view class="action-controls">
       <button class="control-btn {{training ? 'stop' : 'start'}}" bindtap="toggleAnalysis" disabled="{{starting || finishing || saving}}">

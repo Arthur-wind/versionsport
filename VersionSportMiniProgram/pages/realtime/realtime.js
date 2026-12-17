@@ -4,6 +4,7 @@ const { exerciseLabelMap, scoreLabelMap, scoreOrder } = require('../../utils/exe
 const { getScoreLevelClass } = require('../../utils/analysis-result.js')
 const auth = require('../../core/session.js')
 const { trackUsage } = require('../../core/tracking.js')
+const { hasConsent, setConsent, options: privacyOptions } = require('../../utils/privacy.js')
 
 const RESPONSE_TIMEOUT_MS = 10000
 const LAST_FRAME_TIMEOUT_MS = 1200
@@ -79,12 +80,15 @@ function trackTraining(page, eventName, userId) {
 }
 
 Page({
-  manualUsageActions: ['toggleAnalysis', 'saveTraining'],
+  manualUsageActions: ['toggleAnalysis', 'saveTraining', 'enableCamera', 'leaveRealtime', 'openPrivacy'],
 
   data: {
     exerciseType: 'squat',
     cameraPosition: 'back',
     cameraEnabled: false,
+    cameraUnavailable: false,
+    cameraNotice: privacyOptions.find(item => item.key === 'camera').detail,
+    loggedIn: false,
     starting: false,
     training: false,
     saving: false,
@@ -101,15 +105,40 @@ Page({
 
   onShow() {
     if (this.owner) this.checkOwner()
-    this.setData({ cameraEnabled: true })
+    this.viewerToken = auth.getToken()
+    this.setData({
+      loggedIn: !!this.viewerToken,
+      cameraEnabled: hasConsent('camera'),
+      cameraUnavailable: false
+    })
+  },
+
+  enableCamera() {
+    if (this.viewerToken === null) return
+    if (!auth.isLoggedIn()) return wx.navigateTo({ url: '/pages/login/login' })
+    if (!auth.isTokenCurrent(this.viewerToken)) return this.onShow()
+    if (!setConsent('camera', true)) {
+      return wx.showToast({ title: '无法保存授权，请检查本机存储', icon: 'none' })
+    }
+    this.setData({ cameraEnabled: true, cameraUnavailable: false })
+  },
+
+  openPrivacy() {
+    wx.navigateTo({ url: '/pages/privacy/privacy' })
+  },
+
+  leaveRealtime() {
+    wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/index/index' }) })
   },
 
   onHide() {
+    this.viewerToken = null
     if (this.session) this.finishTraining('训练已暂停')
     this.setData({ cameraEnabled: false })
   },
 
   onUnload() {
+    this.viewerToken = null
     this.cleanup()
     this.owner = null
     this.savedSummary = null
@@ -122,8 +151,16 @@ Page({
     this.savedSummary = null
     this.setData({
       ...emptyResult(), starting: false, training: false, saving: false, liveConnected: false,
+      cameraEnabled: false, loggedIn: auth.isLoggedIn(),
       liveStatus: '登录状态已变更', feedback: '请确认当前账号后重新开始训练'
     })
+    return false
+  },
+
+  checkCameraConsent() {
+    if (hasConsent('camera') && !this.data.cameraUnavailable) return true
+    if (this.session) this.finishTraining('实时画面传输已停止')
+    this.setData({ cameraEnabled: false })
     return false
   },
 
@@ -155,6 +192,7 @@ Page({
       wx.navigateTo({ url: '/pages/login/login' })
       return
     }
+    if (!this.checkCameraConsent()) return
 
     this.owner = { userId: auth.getUserId(), token: auth.getToken() }
     const session = {
@@ -174,10 +212,14 @@ Page({
     try {
       await new Promise((resolve, reject) => wx.authorize({ scope: 'scope.camera', success: resolve, fail: reject }))
     } catch (error) {
-      if (this.session === session) this.finishTraining('需授权相机后才能开始训练')
+      if (this.session === session && this.checkOwner()) {
+        setConsent('camera', false)
+        this.finishTraining('需授权相机后才能开始训练')
+        this.setData({ cameraEnabled: false, cameraUnavailable: true })
+      }
       return
     }
-    if (this.session !== session || !this.checkOwner()) return
+    if (this.session !== session || !this.checkOwner() || !this.checkCameraConsent()) return
     try {
       session.timer = setTimeout(() => this.onSocketFailure(session), RESPONSE_TIMEOUT_MS)
       session.socket = openExerciseSocket(this.data.exerciseType, session.id, {
@@ -192,7 +234,7 @@ Page({
   },
 
   onSocketOpen(session) {
-    if (this.session !== session || !this.checkOwner() || !this.data.starting) return
+    if (this.session !== session || !this.checkOwner() || !this.data.starting || !this.checkCameraConsent()) return
     clearTimeout(session.timer)
     const camera = wx.createCameraContext()
     if (!camera || typeof camera.onCameraFrame !== 'function' || typeof wx.arrayBufferToBase64 !== 'function') {
@@ -214,6 +256,7 @@ Page({
     if (this.session !== session || !this.checkOwner() || this.data.finishing || session.awaitingFrame) return
     const now = Date.now()
     if (session.lastSentAt !== null && now - session.lastSentAt < session.frameInterval) return
+    if (!this.checkCameraConsent()) return
     session.lastSentAt = now
     const captureMs = Math.max(0, now - session.startedAt)
     const elapsed = Math.floor(captureMs / 1000)
@@ -330,10 +373,12 @@ Page({
   },
 
   onCameraError() {
-    if (this.data.finishing) return
+    if (this.data.finishing || !this.data.cameraEnabled || !auth.isTokenCurrent(this.viewerToken)) return
+    setConsent('camera', false)
     const message = '相机无法启动，请检查权限或在手机上使用'
     if (this.session) this.finishTraining(message)
     else this.setData({ liveStatus: message })
+    this.setData({ cameraEnabled: false, cameraUnavailable: true })
   },
 
   cleanup() {

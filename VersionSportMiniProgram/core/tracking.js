@@ -1,5 +1,6 @@
 const config = require('../utils/config.js')
 const session = require('./session.js')
+const { hasConsent } = require('../utils/privacy.js')
 const { trackAppUsage } = require('../services/usage.js')
 
 const USAGE_DEBOUNCE_MS = 800
@@ -42,11 +43,12 @@ function isDuplicate(key) {
 
 async function trackUsage(payload = {}) {
   try {
-    if (!config.enableUsageTracking || !session.isLoggedIn()) return false
+    if (!config.enableUsageTracking || !session.isLoggedIn() || !hasConsent('tracking')) return false
     const userId = session.getUserId()
     if (payload.expectedUserId !== undefined && payload.expectedUserId !== userId) return false
     const eventType = String(payload.eventType || payload.event_type || 'page_view').trim() || 'page_view'
     const pagePath = routePath(payload.pagePath || payload.page_path)
+    if (pagePath.replace(/^\//, '') === 'pages/privacy/privacy') return false
     const eventName = String(payload.eventName || payload.event_name || pagePath || eventType).trim() || 'unknown'
     if (payload.dedupe !== false && isDuplicate(`${userId}::${eventType}::${eventName}::${pagePath}`)) return false
 

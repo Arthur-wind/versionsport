@@ -12,7 +12,7 @@
       <button class="nav-back" aria-label="返回" bindtap="goBack"><view class="back-icon"></view></button>
       <view class="header-copy">
         <view class="header-name">AI 运动教练</view>
-        <view class="header-status">{{quotaText}}</view>
+        <view class="header-status" bindtap="openPrivacy">{{quotaText}}</view>
       </view>
       <button wx:if="{{messages.length}}" class="new-chat" aria-label="清空本次对话" bindtap="clearConversation" disabled="{{sending}}">
         <view class="refresh-icon"></view>

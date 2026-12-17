@@ -73,11 +73,11 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 - `request(url, options)`：调用 `wx.request`，自动附带 `Authorization: Bearer <token>`；`authenticated: false` 时不带 token。
 - `uploadFile(url, filePath, fieldName)`：上传图片、视频和头像，解析上传响应。
 - `buildQuery(params)`：过滤 `undefined`、`null`、空字符串后编码查询参数。
-- `createNetworkError(err, url)`：把微信 `errMsg` 归类为 `INVALID_DOMAIN`、`TLS_ERROR`、`NETWORK_TIMEOUT`、`NETWORK_UNREACHABLE`、`NETWORK_ERROR`。
+- `createNetworkError(err, url, channel)` 将微信 `errMsg` 归类为 `INVALID_DOMAIN`、`TLS_ERROR`、`NETWORK_TIMEOUT`、`NETWORK_UNREACHABLE`、`NETWORK_ERROR`。开发版区分本地调试提示和公网 `request`、`uploadFile` 合法域名提示。
 - `createResponseError(statusCode, data, token, invalidateSession)`：提取 `message` / `error` / `detail`，生成带 `code`、`statusCode`、`response` 的 Error；当状态码为 401 且允许失效时调用已注册的失效处理器。
 - `setUnauthorizedHandler(handler)`：由 `app.js` 在启动时注册，最终执行 `app.expireUserSession(token)`。
 
-基础地址来自 `utils/config.js`。开发环境使用 `http://127.0.0.1:8001`，体验版 / 正式版使用 `RELEASE_API_BASE` 配置的 HTTPS 域名；未配置时抛出 `SERVER_NOT_CONFIGURED`。
+基础地址来自 `utils/config.js`。模拟器使用 `LOCAL_DEV_HOST`，真机开发版优先使用 `DEVICE_API_BASE`，留空时复用 `RELEASE_API_BASE`。体验版和正式版只读取 `RELEASE_API_BASE` 的 HTTPS 域名。没有可用地址时，`getConfiguredBaseUrl` 在发送请求前抛出 `SERVER_NOT_CONFIGURED`。详见[真机调试与服务器连接](device-network.md)。
 
 错误处理约定：
 
@@ -85,7 +85,7 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 | --- | --- | --- |
 | 业务失败 | `statusCode`、`code`、`response` | 读取 `error.message` 提示或按业务码分支 |
 | 网络失败 | `code`、`rawErrMsg`、`requestUrl` | 提示检查网络 / 稍后重试 |
-| 域名或证书问题 | `INVALID_DOMAIN` / `TLS_ERROR` | 通过 `core/ui.js` 的 `showError` 弹窗提示 |
+| 未配置地址、域名或证书问题 | `SERVER_NOT_CONFIGURED` / `INVALID_DOMAIN` / `TLS_ERROR` | 通过 `core/ui.js` 的 `showError` 弹窗提示 |
 | 401 会话失效 | `statusCode: 401` | 由 `app.expireUserSession` 统一清理并回到登录页 |
 
 ### 3.3 `core/session.js`
@@ -103,14 +103,14 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 ### 3.4 `core/tracking.js`
 
 - `installPageTracking()` 在 `app.js` 顶层执行，必须在页面模块求值前完成。
-- 仅在已登录且 `config.enableUsageTracking` 开启时上报。开发环境默认关闭。上报异步执行，失败时不阻断原方法。
+- 仅在已登录、`config.enableUsageTracking` 开启且当前账号在本机主动允许使用统计时上报。隐私页不上报，开发环境默认关闭。上报异步执行，失败时不阻断原方法。
 - `onShow` 记录 `page_view`。自动交互埋点只接受带 `currentTarget` 的 `tap`、`longpress`、`confirm`、`submit`、`change` 和 `chooseavatar` 事件。相机帧、WebSocket 回调和普通内部调用不会记为点击。
 - 同一事件对象转交给多个方法时只记录入口。默认按用户、事件类型、方法名和页面路径在 800 毫秒内去重。自动上报移除路由参数和片段，不复制 `detail` 或 `dataset`。
 - 实时训练页将 `toggleAnalysis` 和 `saveTraining` 列入 `manualUsageActions`。准备发送首帧、结束已开始的训练、确认保存成功时分别记录 `training_start`、`training_end`、`training_saved`。这三项按每次训练的状态变化记录，不受 800 毫秒窗口限制。
 
 ### 3.5 `core/ui.js` 与 `core/auth-guard.js`
 
-- `core/ui.js`：`formatErrorMessage`、`showError`、`showToast`。域名 / 证书类错误使用弹窗，其余使用 Toast。
+- `core/ui.js` 提供 `formatErrorMessage`、`showError`、`showToast`。未配置地址、域名和证书类错误使用弹窗，其余使用 Toast。
 - `core/auth-guard.js`：`requireAdmin(deniedMessage)` 统一处理管理端页面的登录检查、管理员身份校验和失败后的导航；返回管理员用户或 `null`。
 
 ### 3.6 `services/`
@@ -121,10 +121,13 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 | --- | --- | --- |
 | `auth.js` | 健康检查、微信 / 账号注册登录、退出 | `/auth/*`、`/health` |
 | `user.js` | 资料查询、更新、头像上传 | `/user/*` |
+| `privacy.js` | 记录查看与删除、停止教练共享、注销 | `/user/privacy/*` |
 | `analysis.js` | 图片 / 视频动作分析上传 | `/analyze_image`、`/analyze_video` |
 | `records.js` | 运动记录汇总与保存 | `/exercise_records/*`、`/save_exercise_record` |
 | `checkins.js` | 今日签到、签到、日历 | `/checkins/*` |
 | `training.js` | 训练计划、模板、收藏、教练下发、完成 | `/training-plans/*` |
+| `measurements.js` | 按日查询、记录、修改、删除体重和围度 | `/body/measurements` |
+| `slim.js` | VIP 七天排程与周报 | `/vip/slim-plan/*`、`/vip/weekly-report` |
 | `coach.js` | 教练名片、绑定、会话、实时指导、申请、详情 | `/coach/*` |
 | `ai-coach.js` | AI 教练对话 | `/ai/coach/chat` |
 | `energy.js` | 每日热量与餐次记录 | `/energy/*` |
@@ -141,6 +144,9 @@ core/tracking.js ──> core/session.js, services/usage.js, utils/config.js
 | `config.js` | 运行环境判定、API / WS 地址、超时与调试开关 |
 | `media.js` | `resolveMediaUrl`、`resolveAvatarUrl` 解析媒体和头像地址，`withAvatarUrl` 为用户对象的副本添加展示用头像地址 |
 | `exercises.js` | 7 类动作定义、动作指南、评分维度顺序 |
+| `follow.js` | 展开训练组、控制计时和休息、生成进度展示数据 |
+| `measurements.js` | 测量值校验、时间窗口与趋势图 |
+| `slim.js` | 权益页面复核会员身份、账号隔离、周日期显示 |
 | `energy.js` | 北京时间日期、餐次分组、时长格式化 |
 | `foods.js` | 食物热量参考数据 |
 | `analysis-result.js` | 分析结果的时间格式化、Markdown 转 HTML、分维度评分、等级映射 |

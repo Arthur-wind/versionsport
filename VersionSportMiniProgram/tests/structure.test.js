@@ -111,6 +111,39 @@ test('导航路径均指向已注册页面', () => {
   }
 })
 
+test('页面导航和窗口底色与首页一致', () => {
+  const home = { ...appConfig.window, ...readJson(appConfig.pages[0] + '.json') }
+  for (const page of appConfig.pages) {
+    const config = { ...appConfig.window, ...readJson(page + '.json') }
+    for (const key of ['navigationBarBackgroundColor', 'navigationBarTextStyle', 'backgroundColor']) {
+      assert.equal(config[key].toLowerCase(), home[key].toLowerCase(), page + ' ' + key)
+    }
+  }
+})
+
+test('页面和共享样式引用的主题变量均在 app.wxss 中定义', () => {
+  const appStyle = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8')
+  const names = new Set([...appStyle.matchAll(/(--vs-[\w-]+)\s*:/g)].map(match => match[1]))
+  for (const file of sourceFiles.filter(item => item.endsWith('.wxss'))) {
+    const css = fs.readFileSync(file, 'utf8')
+    for (const [, name] of css.matchAll(/var\(\s*(--vs-[\w-]+)/g)) {
+      assert.ok(names.has(name), rel(file) + ' 引用了未定义的主题变量 ' + name)
+    }
+  }
+})
+
+test('WXML 引用的模板和本地界面图片存在', () => {
+  for (const file of sourceFiles.filter(item => item.endsWith('.wxml'))) {
+    const source = fs.readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '')
+    for (const [, src] of source.matchAll(/<(?:import|include)\s+src=["']([^"']+)["']/g)) {
+      assert.ok(fs.existsSync(resolveComponentPath(path.dirname(file), src)), rel(file) + ' 缺少模板 ' + src)
+    }
+    for (const [src] of source.matchAll(/\/images\/ui\/[\w.-]+\.(?:svg|png|jpg)\b/g)) {
+      assert.ok(fs.existsSync(path.join(ROOT, src)), rel(file) + ' 缺少图片 ' + src)
+    }
+  }
+})
+
 test('WXSS @import 路径有效', () => {
   for (const file of sourceFiles.filter((item) => item.endsWith('.wxss'))) {
     const source = fs.readFileSync(file, 'utf8')

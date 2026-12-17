@@ -1,44 +1,59 @@
-<view class="page">
-  <view class="hero-card">
-    <view class="hero-title">{{text.title}}</view>
-    <view wx:if="{{text.desc}}" class="hero-desc">{{text.desc}}</view>
-    <view class="hero-meta-row">
-      <view class="meta-chip">
-        <image class="meta-icon" src="/images/icons/coin.png" mode="aspectFit"></image>
-        <text>{{coinBalance}}</text>
+<view class="membership">
+  <view class="hero">
+    <image class="hero-art" src="/images/ui/runner.jpg" mode="aspectFill"/>
+    <view class="hero-copy">
+      <view class="kicker"><view class="line"></view>{{!user ? '会员中心' : alreadyVip ? '已开通' : '当前身份 · ' + roleText}}</view>
+      <view class="hero-title">VIP 会员</view>
+      <view class="hero-desc">个性化计划 · 每周报告</view>
+      <view class="balance" wx:if="{{user && !isCoach && !isAdmin}}">
+        <image class="coin" src="/images/ui/coin.svg" mode="aspectFit"/>
+        <text>余额 {{coinBalance}} 金币</text>
       </view>
-      <view class="meta-chip meta-chip-cost">{{text.costLabel}} {{vipOpenCost}}</view>
     </view>
   </view>
 
-  <view wx:if="{{loading}}" class="loading-card">{{text.loading}}</view>
-
-  <view wx:else class="content-wrap">
-    <view class="status-card">
-      <view class="status-row">
-        <view class="status-label">{{text.currentRole}}</view>
-        <view class="status-value">{{roleText}}</view>
-      </view>
-      <view class="status-row">
-        <view class="status-label">{{text.coinLabel}}</view>
-        <view class="status-value status-value-coin">
-          <image class="mini-coin" src="/images/icons/coin.png" mode="aspectFit"></image>
-          <text>{{coinBalance}}</text>
-        </view>
-      </view>
-      <view wx:if="{{statusText}}" class="status-tip">{{statusText}}</view>
-    </view>
-
-    <view class="benefit-card">
-      <view class="benefit-title">{{text.benefitTitle}}</view>
-      <view class="benefit-list">
-        <view class="benefit-item" wx:for="{{benefits}}" wx:key="title">
-          <view class="benefit-item-title">{{item.title}}</view>
-          <view class="benefit-item-desc">{{item.description}}</view>
-        </view>
-      </view>
-    </view>
-
-    <button class="action-btn {{canActivate ? 'action-btn-ready' : 'action-btn-muted'}}" disabled="{{activating || alreadyVip || isCoach || isAdmin || !canActivate}}" loading="{{activating}}" bindtap="handleActivate">{{actionText}}</button>
+  <view wx:if="{{loading}}" class="panel message">正在读取会员信息…</view>
+  <view wx:elif="{{error}}" class="panel message">
+    <view>{{error}}</view>
+    <button class="primary" bindtap="loadOverview">重新加载</button>
   </view>
+  <block wx:else>
+    <view wx:if="{{alreadyVip}}" class="shortcuts">
+      <navigator class="shortcut" url="/pages/slim-plan/slim-plan">
+        <image class="icon" src="/images/ui/calendar.svg"/>制定减脂计划<view class="chevron"></view>
+      </navigator>
+      <navigator class="shortcut" url="/pages/weekly-report/weekly-report">
+        <image class="icon" src="/images/ui/history.svg"/>查看本周报告<view class="chevron"></view>
+      </navigator>
+    </view>
+    <view wx:elif="{{isCoach || isAdmin}}" class="panel message">{{roleText}}身份不支持开通 VIP。</view>
+    <view wx:else class="panel">
+      <view class="row">
+        <view class="heading">开通会员</view>
+        <view class="cost">{{vipOpenCost}} 金币</view>
+      </view>
+      <button wx:if="{{canActivate}}" class="primary" disabled="{{activating}}" loading="{{activating}}" bindtap="handleActivate">{{activating ? '正在确认' : '立即开通 VIP'}}</button>
+      <block wx:else>
+        <view class="track"><view class="progress" style="width: {{progress}}%"></view></view>
+        <view class="row">
+          <text class="shortage">还差 {{missingCoins}} 金币</text>
+          <view class="link" role="button" bindtap="openHome">去首页签到<view class="chevron"></view></view>
+        </view>
+      </block>
+    </view>
+
+    <view wx:if="{{benefits.length}}" class="panel benefits">
+      <view class="row">
+        <view class="heading">会员权益</view>
+        <image class="icon" src="/images/ui/vip.svg"/>
+      </view>
+      <view class="benefit" wx:for="{{benefits}}" wx:key="title">
+        <view class="symbol"><image class="icon" src="/images/ui/{{item.icon}}.svg"/></view>
+        <view class="detail">
+          <view class="name">{{item.title}}</view>
+          <view class="description">{{item.description}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
 </view>

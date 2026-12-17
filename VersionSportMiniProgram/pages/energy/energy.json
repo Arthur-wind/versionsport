@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "热量记录",
+  "navigationBarTitleText": "饮食日记",
   "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
   "usingComponents": { "root-nav": "/components/root-nav/root-nav" }

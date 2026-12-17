@@ -50,17 +50,24 @@ class PoseDetector:
 MIN_VISIBILITY = 0.55
 
 
-def visible_chain(points, indices):
-    """检查一个动作所需的关节链。部分旧调用只传入 [id, x, y]。"""
+def chain_visibility(points, indices):
+    """关节链的可信度取最弱的一点。兼容仅提供 [id, x, y] 的旧调用。"""
+    quality = 1.
     for index in indices:
         if index >= len(points) or len(points[index]) < 3:
-            return False
+            return 0.
         point = points[index]
         if not all(math.isfinite(v) for v in point[1:3]):
-            return False
-        if len(point) > 3 and not MIN_VISIBILITY <= point[3] <= 1:
-            return False
-    return True
+            return 0.
+        if len(point) > 3:
+            if not 0 <= point[3] <= 1:
+                return 0.
+            quality = min(quality, point[3])
+    return quality
+
+
+def visible_chain(points, indices):
+    return chain_visibility(points, indices) >= MIN_VISIBILITY
 
 
 class AngleCalculator:

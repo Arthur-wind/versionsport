@@ -2,20 +2,28 @@
 
 AI 运动识别与纠正平台的用户端，配合 `../VersionSport` 的 FastAPI 后端使用。
 
-## 页面（23 个）
+第二阶段的权限、计时流程和升级顺序见[连续跟练与会员功能](docs/phase-two.md)。相机授权、动作识别、评分和真机验收见[AI 连续跟练](docs/ai-follow.md)。
+
+## 页面（29 个）
 
 ### 用户端
 
 | 页面 | 路径 | 说明 |
 | --- | --- | --- |
-| 首页 | `pages/index` | AI 教练、签到、今日热量与训练统计 |
-| 热量记录 | `pages/energy/energy` | 按日期查看饮食摄入和运动消耗 |
+| 首页 | `pages/index` | 今日计划与训练、签到、AI 教练、运动统计和饮食记录 |
+| 饮食日记 | `pages/energy/energy` | 按日期查看饮食摄入和运动消耗 |
+| 隐私与数据 | `pages/privacy` | 授权、资料管理、停止教练共享和注销 |
+| 运动记录管理 | `pages/record-manage` | 按日期查看和删除训练场次与照片快评 |
 | 记录饮食 | `pages/energy/meal` | 食物称重换算、手动填写、编辑和删除 |
 | 运动 | `pages/exercise` | 动作选择，进入拍摄 / 上传分析 |
 | 实时纠正 | `pages/realtime` | 相机采集、WebSocket 实时反馈、结束后手动保存训练 |
 | 分析结果 | `pages/analysis` | 照片与视频评分明细、改进建议、记录保存状态 |
 | 运动记录 | `pages/history` | 历史记录与维度统计 |
 | 训练计划 | `pages/training-plan` | 我的计划、模板库 |
+| 连续跟练 | `pages/follow` | AI 捕捉或仅计时，自动换组、暂停恢复、成绩核对与打卡 |
+| 体重与围度 | `pages/measurements` | 体重、腰围、臀围的测量明细与趋势 |
+| 个性化减脂计划 | `pages/slim-plan` | VIP 七天排程，预览后添加 |
+| 每周减脂报告 | `pages/weekly-report` | VIP 按周回顾运动、计划、记餐和测量变化 |
 | 创建训练 | `pages/training-plan-editor` | 自定义训练计划 |
 | AI 教练 | `pages/coach` | 快捷提问、参考要点、发送失败重试 |
 | 教练详情 | `pages/coach-detail` | 教练资料与绑定入口 |
@@ -25,8 +33,8 @@ AI 运动识别与纠正平台的用户端，配合 `../VersionSport` 的 FastAP
 | VIP | `pages/vip` | 会员权益与开通 |
 | 我的 | `pages/profile` | 个人中心 |
 | 资料编辑 | `pages/profile-edit` | 昵称、身高体重、头像 |
-| 登录 | `pages/login` | 微信一键登录 / 账号密码 |
-| 认证 | `pages/auth` | 补充认证信息 |
+| 登录 | `pages/login` | 微信登录、账号密码、[短信找回密码](docs/sms-recovery.md) |
+| 注册 | `pages/auth` | 确认微信昵称或创建账号，身体资料在个人资料页选填 |
 
 ### 管理端
 
@@ -54,6 +62,7 @@ VersionSportMiniProgram/
 │   ├── auth.js / user.js
 │   ├── analysis.js / records.js / checkins.js
 │   ├── training.js / coach.js / ai-coach.js
+│   ├── measurements.js / slim.js / privacy.js
 │   └── energy.js / vip.js / admin.js / usage.js
 ├── utils/                    # 工具、常量、展示模型与平台适配
 │   ├── config.js             # 环境判定与接口地址
@@ -68,8 +77,8 @@ VersionSportMiniProgram/
 │   ├── wechat-auth.js        # wx.login 与微信登录可用性
 │   └── root-nav.js           # 根页面导航栈管理
 ├── styles/chat.wxss          # 教练对话与会话页共用样式
-├── components/root-nav/      # 自定义底部导航（首页 / 运动 / 热量 / 我的）
-├── pages/                    # 23 个页面
+├── components/root-nav/      # 自定义底部导航（首页 / 运动 / 饮食 / 我的）
+├── pages/                    # 29 个页面
 ├── tests/                    # Node 单元测试与结构校验（不随小程序打包）
 ├── docs/architecture.md      # 分层架构、数据流与技术债说明
 ├── package.json              # 仅开发期测试脚本，无运行时依赖
@@ -89,9 +98,9 @@ VersionSportMiniProgram/
 ## 运行
 
 1. 按[后端启动指南](../VersionSport/SETUP_GUIDE.md)启动 API 和数据库。
-2. 在微信开发者工具中导入本目录。使用应用 AppID 或工具支持的测试模式。开发环境默认访问 `127.0.0.1:8001`，模拟器调试时在本地设置勾选「不校验合法域名」。
+2. 在微信开发者工具中导入本目录。使用应用 AppID 或工具支持的测试模式。模拟器默认访问 `LOCAL_DEV_HOST` 指定的 `127.0.0.1:8001`，仅在本地调试时勾选「不校验合法域名」。
 3. 用账号密码注册并登录，手机号可留空。查看「运动」「运动记录」和签到。真实微信登录需要在工具里使用自己的小程序 AppID，并在后端 `.env` 填写同一个应用的 AppID 与 AppSecret。
-4. 微信真机调试时，让手机和电脑使用同一局域网，修改 `utils/config.js` 的 `LOCAL_DEV_HOST`。后端要监听局域网地址，并在 `TRUSTED_HOSTS` 中允许该 IP。体验版或正式版使用 `RELEASE_API_BASE` 指定 HTTPS 域名，WebSocket 地址自动使用 WSS。后台需要配置 `request`、`uploadFile`、`downloadFile` 和 `socket` 合法域名。[小程序网络通信](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html)
+4. 真机开发版读取 [utils/config.js](utils/config.js) 的 `DEVICE_API_BASE`。局域网调试时填电脑的完整地址，如 `http://192.168.1.23:8001`，后端要监听该 IP 并在 `TRUSTED_HOSTS` 中允许它。也可填 HTTPS 测试域名，留空时复用 `RELEASE_API_BASE`。体验版和正式版仅使用 `RELEASE_API_BASE` 指定的 HTTPS 域名。详见[真机调试与服务器连接](docs/device-network.md)。
 
 ## 训练评分与保存
 
@@ -126,11 +135,11 @@ node --test tests/session.test.js tests/avatar.test.js tests/tracking.test.js te
 
 ## 每日热量
 
-首页点「记饮食」可直接添加今天的记录。进入「热量」后，点顶部日期查看或补记往日饮食，点餐次可添加食物，点已有食物可编辑或删除。记录按北京时间分日。
+首页点「记饮食」可直接添加今天的记录。进入「饮食」后，点顶部日期查看或补记往日饮食，点餐次可添加食物，点已有食物可编辑或删除。记录按北京时间分日。
 
 - **饮食摄入**按早餐、午餐、晚餐、加餐合计。常用食物以可食部分的克数换算，饮品也按重量记录。品种、烹调方式和额外用油会影响结果。手动填写时输入实际吃掉这一份的总千卡数，重量仅作备注。[食物数据及出处](utils/foods.js)
-- **运动消耗**按（MET − 1）× 当前体重（公斤）× 训练时长（小时）估算。同一动作当天的时长合并后保留一位小数，再合计各动作的千卡。结果只代表运动带来的额外消耗，不包含静息代谢或其他日常活动。调整体重会更新历史日期的估算。缺少体重时可从「热量」进入资料页补充。
-- **统计范围**包括已保存的计时训练、视频训练和完成计划时写入的训练时长。照片快评、无时长记录及未设置 MET 的动作不参与估算。完成计划时使用计划中登记的时长。如果同一场训练既另存为运动记录又完成计划，两条独立记录都会计入。
+- **运动消耗**逐条按（MET − 1）× 保存训练时的体重（公斤）× 时长（小时）估算。按动作汇总并保留一位小数，再合计各动作的千卡。结果只代表运动带来的额外消耗，不包含静息代谢或其他日常活动。缺少训练时体重时保留时长、显示无法估算。修改体重仅影响之后保存的训练。
+- **统计范围**包括已保存的计时训练、视频训练和计划打卡中手动确认的部分。照片快评、无时长记录及未设置 MET 的动作不参与估算。打卡时可勾选属于计划的实练，已覆盖的动作不重复补记。详情见[第一阶段的升级与验收说明](docs/phase-one.md)。
 
 运动强度取自 [2024 Adult Compendium](https://pacompendium.com/conditioning-exercise/)。深蹲、弓步蹲和俯卧撑按一般自重训练估算，平板支撑按轻强度核心训练，开合跳按较高强度徒手操，肩上推举和二头弯举按一般阻力训练。具体参数见 [energy.py](../VersionSport/energy.py)。[扣除静息能耗的计算口径](https://link.springer.com/article/10.1186/1479-5868-8-110)
 

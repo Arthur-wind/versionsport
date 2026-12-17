@@ -52,14 +52,14 @@ class ChineseCoachTests(unittest.TestCase):
         with patch.object(api.urllib.request, "urlopen") as request:
             for value in ({}, {"choices": []}, {"choices": [None]}, {"choices": [{"message": {"content": "Good form."}}]}):
                 request.return_value.__enter__.return_value.read.return_value = json.dumps(value).encode()
-                reply = api.generate_ai_coach_answer("如何正确做深蹲？")
+                reply = api.generate_ai_coach_answer("如何正确做深蹲？", allow_cloud=True)
                 self.assertEqual(reply["reply_source"], "guide")
                 self.assertIn("屈膝", reply["answer"])
-                feedback = api.generate_ai_feedback("squat", {"score": 83, "detailed_scores": {"angle": 60}})
+                feedback = api.generate_ai_feedback("squat", {"score": 83, "detailed_scores": {"angle": 60}}, allow_cloud=True)
                 self.assertIn("关节角度", feedback)
                 self.assertNotIn("Good", feedback)
             request.side_effect = TimeoutError
-            self.assertIn("靠墙", api.generate_ai_coach_answer("俯卧撑塌腰")["answer"])
+            self.assertIn("靠墙", api.generate_ai_coach_answer("俯卧撑塌腰", allow_cloud=True)["answer"])
 
     def test_cloud_quota_preserved_when_falling_back(self):
         api.AI_API_KEY = "test"
@@ -69,10 +69,10 @@ class ChineseCoachTests(unittest.TestCase):
         quota.side_effect = [(api._build_ai_quota("normal", 3), True),
                              (api._build_ai_quota("normal", 2), False),
                              (api._build_ai_quota("normal", 3), False)]
-        result = json.loads(api._run_ai_coach_chat(1, {"question": "如何正确做深蹲？"}).body)
+        result = json.loads(api._run_ai_coach_chat(1, {"question": "如何正确做深蹲？", "allow_cloud": True}).body)
         self.assertEqual(result["quota"]["remaining"], 1)
         quota.assert_called_with(1, reserve=False)
-        exhausted = json.loads(api._run_ai_coach_chat(1, {"question": "平板支撑怎么做？"}).body)
+        exhausted = json.loads(api._run_ai_coach_chat(1, {"question": "平板支撑怎么做？", "allow_cloud": True}).body)
         self.assertEqual(exhausted["reply_source"], "guide")
         self.assertEqual(exhausted["quota"]["remaining"], 0)
         cloud.assert_called_once()
@@ -87,7 +87,7 @@ class ChineseCoachTests(unittest.TestCase):
             "choices": [{"message": {"content": [{"text": "保持重心稳定。"}]}}]
         }).encode()
         with patch.object(api.urllib.request, "urlopen", return_value=response):
-            reply = json.loads(api._run_ai_coach_chat(1, {"question": "深蹲怎么练？"}).body)
+            reply = json.loads(api._run_ai_coach_chat(1, {"question": "深蹲怎么练？", "allow_cloud": True}).body)
         self.assertEqual(reply["reply_source"], "cloud")
         self.assertEqual(reply["answer"], "保持重心稳定。")
         self.assertEqual(reply["quota"]["remaining"], 0)

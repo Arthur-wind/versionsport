@@ -1,0 +1,130 @@
+<view class="follow">
+  <view wx:if="{{loading}}" class="empty">正在读取训练计划…</view>
+  <view wx:elif="{{error}}" class="empty">
+    <view>{{error}}</view>
+    <button class="primary" bindtap="loadPlan">重新加载</button>
+    <button class="text-btn" bindtap="back">返回</button>
+  </view>
+
+  <block wx:elif="{{phase === 'ready' || phase === 'review'}}">
+    <view class="board">
+      <view class="eyebrow"><view class="dash"></view>{{saved ? '打卡成功' : phase === 'review' ? '全部练完 · 待打卡' : '连续跟练'}}</view>
+      <view class="plan-title">{{title}}</view>
+      <view class="metrics">
+        <view><view class="num">{{plannedTime}}</view>{{phase === 'ready' ? '训练时长' : '有效训练'}}</view>
+        <view><view class="num">{{movements.length}}</view>动作</view>
+        <view><view class="num">{{count}}</view>{{phase === 'review' ? '完成组数' : '总组数'}}</view>
+      </view>
+    </view>
+    <block wx:if="{{phase === 'ready'}}">
+      <view class="description">
+        <view class="strong">预计用时 {{totalTime}}</view>
+        <view>准备 5 秒，组间休息 20 秒，换动作休息 30 秒。AI 定位时额外等待，未就位不扣训练时间。</view>
+      </view>
+      <view wx:if="{{hasMatches}}" class="notice">今天已有相同动作的记录。跟练会另计一场，若已练完请回计划关联打卡。</view>
+      <view class="sheet camera-intro">
+        <view class="row">
+          <view class="heading">AI 动作捕捉</view>
+          <button class="lens" bindtap="chooseLens">{{position === 'front' ? '前置' : '后置'}}镜头 ⇄</button>
+        </view>
+        <view class="timing">画面发往服务器实时识别，完整动作才计次，平板支撑记录有效秒数。请只让自己入镜。</view>
+        <button class="primary" bindtap="enableAI" loading="{{authorizing}}" disabled="{{authorizing}}">开始 AI 跟练<view class="play"></view></button>
+        <button class="text-btn" bindtap="start" disabled="{{authorizing}}">仅计时跟练 · 不开相机</button>
+        <block wx:if="{{captureProblem}}">
+          <view class="notice">{{captureProblem}}</view>
+          <button class="text-btn" open-type="openSetting">检查微信相机权限</button>
+        </block>
+      </view>
+    </block>
+    <block wx:elif="{{!saved}}">
+      <view class="description">打卡后记为一场训练，定位、准备、休息和暂停不计入运动时长。{{aiUsed ? '训练时长按计时统计，次数和评分按识别结果统计。' : '本次跟练没有动作评分。'}}</view>
+      <view wx:if="{{hasMatches}}" class="notice">本次跟练将单独记录，保留之前的实练。</view>
+      <view wx:if="{{saveError}}" class="notice">{{saveError}}</view>
+      <button class="primary" bindtap="submit" loading="{{saving || draining}}" disabled="{{saving || draining}}">{{draining ? '正在核对最后一组' : saving ? '正在打卡' : saveError ? '重新提交' : '确认完成并打卡'}}</button>
+      <button class="text-btn" wx:if="{{receiptError}}" bindtap="submitTimeOnly">放弃识别成绩，仅保存计时</button>
+      <view class="footnote">未打卡的进度临时保留，退出账号或小程序关闭后会丢失。</view>
+    </block>
+    <block wx:else>
+      <view class="description">
+        <view class="strong">{{replayed ? '已打卡，未重复计入训练' : '已保存 1 场训练'}}</view>
+        <view wx:if="{{earned}}">本次获得 {{earned}} 金币</view>
+        <view>可在「运动记录」查看本次跟练。</view>
+      </view>
+      <button class="primary" bindtap="back">完成</button>
+    </block>
+    <view class="sheet" wx:if="{{phase === 'review' && aiUsed && !draining}}">
+      <view class="row"><view class="strong">AI 动作均分</view><text class="course-score">{{courseScore}}</text></view>
+      <view class="timing">{{scoredGroups}} / {{count}} 组有有效成绩，未识别的组不参与平均。</view>
+    </view>
+    <view class="sheet">
+      <view class="heading">{{phase === 'ready' ? '动作顺序' : '训练明细'}}</view>
+      <view class="movement" wx:for="{{movements}}" wx:key="order">
+        <image class="thumbnail" src="{{item.image}}" mode="aspectFit"/>
+        <view class="movement-info">
+          <view class="strong">{{item.order}} · {{item.name}}</view>
+          <view class="timing">{{item.timing}}</view>
+          <view class="result" wx:if="{{aiUsed && phase === 'review' && results[index]}}">{{results[index]}}</view>
+        </view>
+        <view class="pill">{{item.count}} 组</view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="row context">
+      <text class="truncate">{{title}}</text>
+      <text>已练 {{activeTime}}</text>
+    </view>
+    <view class="board timer-board {{phase === 'rest' ? 'rest' : ''}} {{cameraOn ? 'compact' : ''}}">
+      <view class="row">
+        <view class="eyebrow"><view class="dash"></view>{{paused ? '已暂停 · ' : ''}}{{waiting && phase === 'work' ? '定位中 · 计时未开始' : label}}</view>
+        <view>已完成 {{completed}} / {{count}} 组</view>
+      </view>
+      <view class="clock {{timer.length > 5 ? 'long' : ''}}">{{timer}}</view>
+      <view class="preview">{{cameraOn ? current.name + ' · 第 ' + current.number + ' / ' + current.count + ' 组' : preview}}</view>
+      <view class="track"><view class="fill" style="width:{{progress}}%"></view></view>
+    </view>
+    <view wx:if="{{cameraOn}}" class="live">
+      <view class="row viewfinder">
+        <camera class="camera" device-position="{{position}}" flash="off" frame-size="medium"
+          bindinitdone="cameraReady" binderror="cameraError" bindstop="cameraError"></camera>
+        <view class="live-stats">
+          <view class="signal {{stable ? 'locked' : ''}}"><view></view>{{captureLabel}}</view>
+          <view class="timing">{{current.id === 'plank' ? '有效支撑（秒）' : '本组完成（次）'}}</view>
+          <view class="value">{{groupCount}}</view>
+          <view class="timing">本组均分</view>
+          <view class="value small">{{groupScore}}</view>
+          <view wx:if="{{sampleRate !== null}}" class="timing">采样约 {{sampleRate}} 帧/秒</view>
+        </view>
+      </view>
+      <view class="cue {{stable ? 'good' : ''}}">{{captureHint}}</view>
+      <view class="timing {{slowSampling ? 'warn' : ''}}">{{slowSampling ? '画面回传偏慢，快速动作可能漏计，请检查网络。' : waiting ? framing : preview}}</view>
+    </view>
+    <view class="demonstration" wx:else>
+      <image class="example" src="{{current.image}}" mode="aspectFit"/>
+      <view class="caption">
+        <view class="stage">{{phase === 'rest' ? '下一组' : '动作 ' + current.movement + ' / ' + movements.length}} · 第 {{current.number}} / {{current.count}} 组</view>
+        <view class="name">{{current.name}}</view>
+        <view class="focus">{{current.focus}}</view>
+      </view>
+    </view>
+    <view class="notice" wx:if="{{paused && captureProblem}}">{{captureProblem}}</view>
+    <view class="controls">
+      <button class="secondary" wx:if="{{phase === 'rest' && !paused}}" bindtap="skipRest" disabled="{{draining}}">跳过休息</button>
+      <button class="primary" wx:if="{{paused}}" bindtap="resume">继续跟练<view class="play"></view></button>
+      <button class="primary" wx:else bindtap="pause"><view class="pause-icon"></view>暂停</button>
+    </view>
+    <block wx:if="{{paused}}">
+      <view class="row" wx:if="{{ai}}">
+        <button class="text-btn" bindtap="chooseLens">切换镜头 · 当前{{position === 'front' ? '前置' : '后置'}}</button>
+        <button class="text-btn" bindtap="useTimer">余下仅计时</button>
+      </view>
+      <view class="row">
+        <button class="text-btn" bindtap="reset">重新开始</button>
+        <button class="text-btn" bindtap="back">稍后继续</button>
+      </view>
+      <view class="footnote">返回后，可在同一计划继续。退出账号或小程序关闭后进度会丢失。</view>
+    </block>
+    <view wx:else class="footnote">切到后台会自动暂停，休息时间不计入训练。</view>
+  </block>
+</view>

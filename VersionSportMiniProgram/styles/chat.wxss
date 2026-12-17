@@ -1,8 +1,8 @@
 /* 教练对话与会话页共用的聊天布局样式 */
 page {
   height: 100%;
-  background: #F7F7F2;
-  color: #182E29;
+  background: var(--vs-paper);
+  color: var(--vs-ink);
 }
 
 .chat-page {
@@ -30,8 +30,8 @@ page {
 
 .chat-header {
   flex: none;
-  background: #FFFFFF;
-  border-bottom: 1rpx solid #E6EBE7;
+  background: var(--vs-paper);
+  border-bottom: 1rpx solid var(--vs-line);
 }
 
 .chat-nav {
@@ -54,8 +54,8 @@ page {
   width: 18rpx;
   height: 18rpx;
   margin-left: 8rpx;
-  border-left: 4rpx solid #182E29;
-  border-bottom: 4rpx solid #182E29;
+  border-left: 4rpx solid var(--vs-action);
+  border-bottom: 4rpx solid var(--vs-action);
   transform: rotate(45deg);
 }
 
@@ -78,8 +78,8 @@ page {
 }
 
 .header-status {
-  color: #587068;
-  font-size: 21rpx;
+  color: var(--vs-muted);
+  font-size: 23rpx;
   line-height: 1.45;
 }
 
@@ -90,7 +90,7 @@ page {
 }
 
 .chat-list {
-  padding: 0 26rpx;
+  padding: 0 30rpx;
 }
 
 .chat-end {
@@ -99,7 +99,7 @@ page {
 
 .message-time {
   margin: 32rpx 0 24rpx;
-  color: #697B74;
+  color: var(--vs-muted);
   font-size: 23rpx;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -128,7 +128,7 @@ page {
 }
 
 .avatar-initial {
-  color: #175744;
+  color: var(--vs-action);
   font-size: 28rpx;
   font-weight: 650;
 }
@@ -151,7 +151,7 @@ page {
 .media-bubble {
   max-width: 100%;
   box-sizing: border-box;
-  box-shadow: 0 3rpx 14rpx rgba(23, 59, 48, .045);
+  box-shadow: var(--vs-shadow);
 }
 
 .message-bubble {
@@ -160,13 +160,13 @@ page {
 
 .bubble-other {
   background: #FFFFFF;
-  border-radius: 8rpx 30rpx 30rpx 30rpx;
-  color: #182E29;
+  border-radius: 8rpx 32rpx 32rpx 32rpx;
+  color: var(--vs-ink);
 }
 
 .bubble-self {
-  background: #175744;
-  border-radius: 30rpx 8rpx 30rpx 30rpx;
+  background: var(--vs-hero);
+  border-radius: 32rpx 8rpx 32rpx 32rpx;
   color: #FFFFFF;
 }
 
@@ -187,7 +187,7 @@ page {
 
 .composer {
   flex: none;
-  padding: 18rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  padding: 18rpx 30rpx calc(20rpx + env(safe-area-inset-bottom));
   background: #FFFFFF;
   border-top: 1rpx solid #E6EBE7;
 }
@@ -208,7 +208,7 @@ page {
   min-height: 86rpx;
   border-radius: 34rpx;
   box-sizing: border-box;
-  background: #F3F5F1;
+  background: #f5f7f3;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -220,13 +220,13 @@ page {
   width: 100%;
   max-height: 216rpx;
   min-height: 46rpx;
-  color: #182E29;
+  color: var(--vs-ink);
   font-size: 30rpx;
   line-height: 1.5;
 }
 
 .input-placeholder {
-  color: #74817C;
+  color: var(--vs-muted);
 }
 
 .composer .send-btn {
@@ -238,12 +238,12 @@ page {
   justify-content: center;
   border-radius: 50%;
   color: white;
-  background: #EE642F;
+  background: var(--vs-action);
 }
 
 .composer .send-btn[disabled] {
-  color: #7F958B;
-  background: #E9EFE9;
+  color: var(--vs-muted);
+  background: var(--vs-soft);
 }
 
 .send-arrow {

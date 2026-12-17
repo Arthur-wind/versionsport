@@ -776,10 +776,10 @@
       const overview = stats.overview || {};
       const cards = [
         ['Total Users', overview.total_users || 0, 'Registered app users'],
-        ['Total Records', overview.total_records || 0, 'Exercise records stored'],
-        ['Avg Score', overview.avg_score || 0, 'Average exercise quality'],
+        ['Training Sessions', overview.total_records || 0, 'Each completed plan counts once'],
+        ['Avg Score', overview.avg_score ?? '—', 'Scored exercises only'],
         ['Templates', overview.total_templates || 0, 'Standard action templates'],
-        ['Active Today', overview.active_users_today || 0, 'Distinct users with records today'],
+        ['Active Today', overview.active_users_today || 0, 'Users with timed training today'],
         ['New Users (7d)', overview.new_users_7d || 0, 'Recent registrations'],
       ];
       refs.overviewCards.innerHTML = cards.map(([label, value, note]) => `
@@ -812,11 +812,11 @@
       const exerciseMax = Math.max(...(stats.exercise_distribution || []).map((item) => Number(item.total_records || 0)), 1);
       refs.exerciseDistributionList.innerHTML = (stats.exercise_distribution || []).map((item) => {
         const total = Number(item.total_records || 0);
-        const score = Number(item.avg_score || 0);
+        const score = item.avg_score ?? '—';
         return `
           <div class="list-item">
             <strong>${escapeHtml(item.exercise_type || 'unknown')}</strong>
-            <span>${escapeHtml(total)} records ·avg score ${escapeHtml(score)}</span>
+            <span>${escapeHtml(total)} sessions · avg score ${escapeHtml(score)}</span>
             <div class="metric-bar"><div class="metric-fill" style="width:${Math.max(8, (total / exerciseMax) * 100)}%"></div></div>
           </div>
         `;
@@ -825,7 +825,7 @@
       refs.dailyRecordsList.innerHTML = (stats.daily_records || []).map((item) => `
         <div class="list-item">
           <strong>${escapeHtml(item.record_date || '--')}</strong>
-          <span>${escapeHtml(item.total_records || 0)} records ·avg score ${escapeHtml(item.avg_score || 0)}</span>
+          <span>${escapeHtml(item.total_records || 0)} sessions · avg score ${escapeHtml(item.avg_score ?? '—')}</span>
         </div>
       `).join('') || '<div class="list-item">No recent daily activity.</div>';
 
@@ -841,7 +841,7 @@
         <tr>
           <td>${escapeHtml(item.username || `User #${item.user_id || 0}`)}</td>
           <td>${escapeHtml(item.exercise_type || '--')}</td>
-          <td>${escapeHtml(item.score || 0)}</td>
+          <td>${escapeHtml(item.score ?? '—')}</td>
           <td>${escapeHtml(formatDate(item.created_at))}</td>
         </tr>
       `).join('') || '<tr><td colspan="4">No recent records.</td></tr>';
@@ -870,7 +870,7 @@
           </td>
           <td>
             <div class="mini-stack">
-              <span>${escapeHtml(user.total_records || 0)} records</span>
+              <span>${escapeHtml(user.total_records || 0)} sessions</span>
               <span class="mini-note">Last active: ${escapeHtml(formatDate(user.last_exercise_at))}</span>
             </div>
           </td>

@@ -1,4 +1,5 @@
 const { coachChat } = require('../../services/ai-coach.js')
+const { hasConsent } = require('../../utils/privacy.js')
 const { coachStatus } = require('../../utils/coach-status.js')
 const layout = require('../../utils/chat-layout.js')
 const { getToken: getSessionToken } = require('../../core/session.js')
@@ -49,7 +50,7 @@ function profileFields(user) {
     ...layout.avatarFor(user),
     profileName: user.username || user.nickname || '运动伙伴',
     canAsk: true,
-    quotaText: coachStatus(user)
+    quotaText: hasConsent('cloud') ? coachStatus(user) : '基础指导 · 隐私设置 ›'
   }
 }
 
@@ -72,6 +73,7 @@ Page({
   },
 
   goBack: layout.goBack,
+  openPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }) },
   keyboardChanged: layout.keyboardChanged,
   keyboardClosed: layout.keyboardClosed,
   scrollToBottom: layout.scrollToBottom,
@@ -173,17 +175,6 @@ Page({
     this.setData({ ['messages[' + index + '].expanded']: item.expanded })
   },
 
-  buildUserProfilePayload(user = this.data.userProfile) {
-    const payload = {}
-    for (const key of ['username', 'gender', 'login_type', 'role']) {
-      if (user[key]) payload[key] = String(user[key]).trim()
-    }
-    for (const key of ['age', 'height_cm', 'weight_kg']) {
-      if (Number(user[key]) > 0) payload[key] = Number(user[key])
-    }
-    return payload
-  },
-
   updateQuota(quota) {
     const app = getApp()
     const user = app.globalData.userInfo
@@ -230,8 +221,7 @@ Page({
     this.renderConversation()
     try {
       const response = await coachChat({
-        question, history, user_id: Number(conversation.userId),
-        user_profile: this.buildUserProfilePayload(), source
+        question, history, allow_cloud: hasConsent('cloud'), source
       })
       if (app.coachConversation !== conversation) return
       this.updateQuota(response && response.quota)

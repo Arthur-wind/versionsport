@@ -1,8 +1,11 @@
 <view class="plan-page">
   <view class="overview-card">
     <view class="overview-main">
-      <view class="overview-title">我的计划</view>
-      <view class="overview-desc">安排每天的训练节奏，也可以接收教练下发的专属计划。</view>
+      <view class="overview-line">
+        <view class="overview-title"><view class="dash"></view>我的计划</view>
+        <navigator class="slim-link" url="/pages/slim-plan/slim-plan">VIP · 减脂计划 ›</navigator>
+      </view>
+      <view class="overview-desc">跟练后一次保存，已练过的动作可关联打卡。</view>
     </view>
     <view class="overview-stats">
       <view class="overview-stat">
@@ -54,7 +57,7 @@
         </view>
       </block>
       <view wx:else class="empty-state">
-        <view class="empty-art"></view>
+        <view class="empty-art"><image src="/images/ui/sport.svg"/></view>
         <view class="empty-title">暂无模板</view>
         <view class="empty-desc">{{text.emptyTemplates}}</view>
       </view>
@@ -79,15 +82,16 @@
           </view>
           <view class="plan-note" wx:if="{{item.note}}">{{item.note}}</view>
           <view class="reward-text" wx:if="{{item.rewardHint}}">{{item.rewardHint}}</view>
-          <view class="plan-action-row">
+          <view class="plan-action-row {{item.canComplete ? 'three-actions' : ''}}">
             <button class="ghost-btn" data-plan-id="{{item.id}}" bindtap="copyPlan">复制计划</button>
-            <button wx:if="{{item.canComplete}}" class="primary-btn" data-plan-id="{{item.id}}" bindtap="completePlan">完成打卡</button>
+            <button wx:if="{{item.canComplete}}" class="ghost-btn" data-plan-id="{{item.id}}" bindtap="completePlan">完成打卡</button>
             <button wx:else class="primary-btn primary-btn-disabled" disabled>已完成</button>
+            <button wx:if="{{item.canComplete}}" class="primary-btn follow-btn" data-plan-id="{{item.id}}" bindtap="startFollow">连续跟练</button>
           </view>
         </view>
       </block>
       <view wx:else class="empty-state">
-        <view class="empty-art"></view>
+        <view class="empty-art"><image src="/images/ui/calendar.svg"/></view>
         <view class="empty-title">暂无计划</view>
         <view class="empty-desc">{{text.emptyPlans}}</view>
       </view>
@@ -116,7 +120,7 @@
         </view>
       </block>
       <view wx:else class="empty-state">
-        <view class="empty-art"></view>
+        <view class="empty-art"><image src="/images/ui/badge.svg"/></view>
         <view class="empty-title">暂无收藏</view>
         <view class="empty-desc">{{text.emptyFavorites}}</view>
       </view>
@@ -148,7 +152,7 @@
         </view>
       </block>
       <view wx:else class="empty-state">
-        <view class="empty-art"></view>
+        <view class="empty-art"><image src="/images/ui/chat.svg"/></view>
         <view class="empty-title">暂无分享计划</view>
         <view class="empty-desc">{{text.emptyShared}}</view>
       </view>
@@ -158,5 +162,27 @@
   <view class="footer-bar">
     <button class="footer-btn" bindtap="handleBottomAction">{{bottomActionText}}</button>
   </view>
+  <view class="completion-mask" wx:if="{{completion}}">
+    <view class="completion-sheet">
+      <view class="completion-title">确认已完成训练</view>
+      <view class="completion-note">{{completion.plan.title}} · {{completion.plan.totalDurationLabel}}</view>
+      <block wx:if="{{completion.records.length}}">
+        <view class="completion-caption">选择属于本次计划的实练记录</view>
+        <view class="completion-note">已选动作只算实练时长。未关联的动作按计划时长补记，不打分。</view>
+        <scroll-view class="match-records" scroll-y="true">
+          <view wx:for="{{completion.records}}" wx:key="id" class="match-row" bindtap="chooseRecord" data-id="{{item.id}}" role="checkbox" aria-checked="{{item.selected}}">
+            <view class="tick {{item.selected ? 'tick-on' : ''}}">{{item.selected ? '✓' : ''}}</view>
+            <text>{{item.time}}　{{item.exercise_name}}</text>
+            <text class="match-duration">{{item.durationText}}</text>
+          </view>
+        </scroll-view>
+      </block>
+      <view wx:else class="completion-note">按计划时长记为一场手动训练，不计入动作均分。</view>
+      <view class="completion-result">{{completion.extra}}</view>
+      <view class="completion-actions">
+        <button bindtap="cancelCompletion" disabled="{{completing}}">取消</button>
+        <button class="confirm-completion" bindtap="confirmCompletion" loading="{{completing}}" disabled="{{completing}}">{{completion.selected.length ? '关联并打卡' : completion.records.length ? '另记一场' : '确认打卡'}}</button>
+      </view>
+    </view>
+  </view>
 </view>
-

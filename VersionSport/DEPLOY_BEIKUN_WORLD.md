@@ -27,6 +27,7 @@ Edit `.env` and set at least:
 - `AI_API_KEY` to enable external AI answers
 - `ADMIN_PASSWORD` to provision an administrator
 - `MEDIA_SIGNING_KEY` to keep private attachment links valid across API restarts and workers
+- [SMS settings](../VersionSportMiniProgram/docs/sms-recovery.md) to enable phone verification and password recovery
 
 Recommended production values:
 
@@ -72,12 +73,12 @@ In the WeChat Mini Program admin console, add these legal domains:
 
 Important:
 
-- `project.config.json` uses `urlCheck=false` only for local DevTools debugging. Real-device preview, trial, and release builds still require the legal domains above.
+- Local DevTools settings only affect development. Configure the HTTPS and WSS domains for public access.
 - After changing the legal domain list in the WeChat admin console, upload a new preview or trial build before testing again on a phone.
 
 ## 6. Mini Program code status
 
-Set `RELEASE_API_BASE` in `VersionSportMiniProgram/utils/config.js` to your HTTPS host. The socket address is derived from it. For local LAN debugging in a development build, set `LOCAL_DEV_HOST` to your computer's address and port.
+Set `RELEASE_API_BASE` in `VersionSportMiniProgram/utils/config.js` to your verified HTTPS origin. The socket address is derived from it. For device development use `DEVICE_API_BASE` as described in the [device guide](../VersionSportMiniProgram/docs/device-network.md). The simulator uses `LOCAL_DEV_HOST`.
 
 The committed Nginx configuration assumes that a certificate for its host already exists on disk. For a new host, configure the HTTP virtual host and obtain the certificate before enabling the TLS virtual host.
 

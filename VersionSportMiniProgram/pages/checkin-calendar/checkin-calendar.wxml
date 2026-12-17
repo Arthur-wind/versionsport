@@ -1,19 +1,21 @@
 <view class="page">
   <view class="hero-card">
-    <view class="hero-month">{{monthLabel}}</view>
-    <view class="hero-main">
-      <text class="hero-value">{{monthCheckinDays}}</text>
-      <text class="hero-unit">{{text.heroUnit}}</text>
+    <image class="hero-art" src="/images/ui/runner.jpg" mode="aspectFill" />
+    <view class="hero-copy">
+      <view class="hero-month"><view class="dash"></view>{{monthLabel}}</view>
+      <view class="hero-main">
+        <text class="hero-value">{{monthCheckinDays}}</text>
+        <text class="hero-unit">{{text.heroUnit}}</text>
+      </view>
+      <view class="hero-title">{{text.heroTitle}}</view>
     </view>
-    <view class="hero-title">{{text.heroTitle}}</view>
-
   </view>
 
   <view class="calendar-card">
     <view class="calendar-toolbar">
-      <view class="toolbar-button" bindtap="goPrevMonth">‹</view>
+      <view class="toolbar-button" role="button" aria-label="上个月" bindtap="goPrevMonth">‹</view>
       <view class="toolbar-label">{{monthLabel}}</view>
-      <view class="toolbar-button" bindtap="goNextMonth">›</view>
+      <view class="toolbar-button" role="button" aria-label="下个月" bindtap="goNextMonth">›</view>
     </view>
 
     <view class="weekday-row">
@@ -34,6 +36,10 @@
 
     <view class="calendar-loading" wx:if="{{loading}}">{{text.loading}}</view>
     <view class="calendar-empty" wx:elif="{{isLoggedIn && monthCheckinDays === 0}}">{{text.emptyHint}}</view>
+    <view class="calendar-legend" wx:elif="{{isLoggedIn}}">
+      <view class="legend-dot day-badge-checked"></view>已签到
+      <view class="legend-dot day-badge-today"></view>今天
+    </view>
   </view>
 
   <view class="login-card" wx:if="{{!isLoggedIn}}">

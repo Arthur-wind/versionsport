@@ -6,12 +6,14 @@ config.debugNetwork = false
 
 const { test, beforeEach } = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
 const session = require('../core/session.js')
 
 const API_BASE = 'http://127.0.0.1:8001'
 const SERVICE_EXPORTS = {
-  auth: ['getHealth', 'wechatRegister', 'wechatLogin', 'accountRegister', 'accountLogin', 'logout'],
-  user: ['getUserProfile', 'updateUserProfile', 'uploadUserAvatar'],
+  auth: ['getHealth', 'wechatRegister', 'wechatLogin', 'accountRegister', 'accountLogin', 'logout', 'sendPasswordResetCode', 'confirmPasswordReset'],
+  user: ['getUserProfile', 'updateUserProfile', 'uploadUserAvatar', 'sendPhoneCode', 'verifyPhone'],
   analysis: ['analyzeImage', 'analyzeVideo'],
   records: ['getExerciseHistorySummary', 'saveExerciseRecord'],
   checkins: ['getTodayCheckin', 'submitTodayCheckin', 'getCheckinCalendar'],
@@ -21,7 +23,8 @@ const SERVICE_EXPORTS = {
     'toggleTrainingPlanFavorite',
     'createTrainingPlan',
     'shareCoachTrainingPlan',
-    'completeTrainingPlan'
+    'completeTrainingPlan',
+    'finishFollow'
   ],
   coach: [
     'getCoachCards',
@@ -41,6 +44,9 @@ const SERVICE_EXPORTS = {
   'ai-coach': ['coachChat'],
   energy: ['getEnergyDay', 'addMeal', 'updateMeal', 'deleteMeal'],
   vip: ['getVipOverview', 'activateVipMembership'],
+  slim: ['previewSlimPlan', 'saveSlimPlan', 'getWeeklyReport'],
+  measurements: ['getMeasurements', 'saveMeasurement', 'deleteMeasurement'],
+  privacy: ['closeAccount', 'revokeCoach', 'listRecords', 'removeRecord'],
   usage: ['trackAppUsage'],
   admin: [
     'getAdminOverview',
@@ -65,6 +71,13 @@ beforeEach(() => {
     env.calls.uploads.push(opts)
     opts.success({ statusCode: 200, data: JSON.stringify({ success: true }) })
   }
+})
+
+test('所有服务模块都登记了导出清单', () => {
+  const modules = fs.readdirSync(path.join(__dirname, '../services'))
+    .filter(file => file.endsWith('.js'))
+    .map(file => path.basename(file, '.js'))
+  assert.deepEqual(Object.keys(SERVICE_EXPORTS).sort(), modules.sort())
 })
 
 test('服务层按业务域导出约定接口', () => {

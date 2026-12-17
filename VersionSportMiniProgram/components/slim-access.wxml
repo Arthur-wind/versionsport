@@ -1,0 +1,21 @@
+<view wx:if="{{access === 'checking'}}" class="status">正在确认会员身份…</view>
+<view wx:elif="{{access === 'error'}}" class="slim-panel">
+  <view class="message">{{accessError}}</view>
+  <button class="slim-primary" bindtap="retryAccess">重新加载</button>
+</view>
+<block wx:elif="{{access !== 'vip'}}">
+  <view class="slim-hero">
+    <image class="cover-art" src="/images/ui/runner.jpg" mode="aspectFill" />
+    <view class="cover-copy">
+      <text class="vip-tag">VIP 专属</text>
+      <view class="cover-title">{{benefit}}</view>
+    </view>
+  </view>
+  <view class="slim-panel">
+    <view class="panel-title">{{intro}}</view>
+    <view class="quiet intro-line" wx:for="{{features}}" wx:key="*this"><view class="intro-dot"></view>{{item}}</view>
+    <button wx:if="{{access === 'guest'}}" class="slim-primary" bindtap="openLogin">登录查看权益</button>
+    <button wx:elif="{{access === 'locked'}}" class="slim-primary" bindtap="openVip">查看并开通 VIP</button>
+    <view wx:else class="message">此功能仅向 VIP 用户开放，当前账号无法开通。</view>
+  </view>
+</block>

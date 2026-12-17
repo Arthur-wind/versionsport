@@ -44,7 +44,11 @@ App({
     const user = session.getUser()
     const token = session.getToken()
     if (this.globalData.sessionToken !== token) {
+      removeLegacyKey('trainingPlanEditorDraft')
+      removeLegacyKey('trainingPlanActiveTab')
+      this.globalData.currentExercise = 'squat'
       this.coachConversation = null
+      this.followDrafts = null
       this.profileRequest = null
       this.globalData.analysisResult = null
       this.globalData.pendingCoachApplication = null

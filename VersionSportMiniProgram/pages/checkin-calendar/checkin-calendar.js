@@ -10,7 +10,7 @@ Page({
       totalLabel: '累计签到',
       loginHint: '登录后即可查看你的累计签到日历',
       loginButton: '去登录',
-      // emptyHint: '这个月还没有签到记录，去首页打卡后再来看看吧',
+      emptyHint: '本月还没有签到记录。',
       loading: '正在加载签到日历...'
     },
     weekdays: WEEKDAY_LABELS,

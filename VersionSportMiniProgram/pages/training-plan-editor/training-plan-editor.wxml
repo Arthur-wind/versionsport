@@ -2,17 +2,17 @@
   <view class="editor-topbar">
     <view class="tip-row">
       <view class="tip-copy">
-        <text class="tip-icon">i</text>
+        <view class="dash"></view>
         <text>{{headerTip}}</text>
       </view>
       <view class="batch-link" bindtap="openBatchTemplate">{{ui.batchLink}}</view>
     </view>
 
     <view class="meta-card">
-      <input class="title-input" placeholder="{{ui.titlePlaceholder}}" value="{{title}}" bindinput="onTitleInput" />
-      <textarea class="note-input" maxlength="120" auto-height placeholder="{{ui.notePlaceholder}}" value="{{note}}" bindinput="onNoteInput"></textarea>
+      <input class="title-input" placeholder-class="title-placeholder" placeholder="{{ui.titlePlaceholder}}" value="{{title}}" bindinput="onTitleInput" />
+      <textarea class="note-input" maxlength="120" auto-height placeholder-class="note-placeholder" placeholder="{{ui.notePlaceholder}}" value="{{note}}" bindinput="onNoteInput"></textarea>
       <picker mode="date" value="{{planDate}}" bindchange="onPlanDateChange">
-        <view class="date-pill">{{ui.planDatePrefix}} {{planDate}}</view>
+        <view class="date-pill"><image class="calendar" src="/images/ui/calendar.svg"/>{{ui.planDatePrefix}} {{planDate}}</view>
       </picker>
     </view>
   </view>
@@ -33,11 +33,8 @@
             </view>
           </view>
 
-          <view class="more-btn" data-index="{{itemIndex}}" bindtap="openItemMenu">...</view>
-        </view>
-
-        <view class="selected-toolbar">
-          <button class="select-btn select-btn-wide" data-index="{{itemIndex}}" bindtap="openExerciseSheet">{{ui.replaceAction}}</button>
+          <button class="select-btn" data-index="{{itemIndex}}" bindtap="openExerciseSheet">{{ui.replaceAction}}</button>
+          <view class="more-btn" role="button" aria-label="更多选项" data-index="{{itemIndex}}" bindtap="openItemMenu">•••</view>
         </view>
       </view>
 
@@ -45,13 +42,14 @@
         <view class="empty-search-row">
           <input
             class="action-search"
+            placeholder-class="search-placeholder"
             placeholder="{{ui.searchPlaceholder}}"
             value="{{item.keyword}}"
             data-index="{{itemIndex}}"
             bindinput="onKeywordInput"
           />
           <button class="select-btn" data-index="{{itemIndex}}" bindtap="openExerciseSheet">{{ui.chooseAction}}</button>
-          <view class="more-btn" data-index="{{itemIndex}}" bindtap="openItemMenu">...</view>
+          <view class="more-btn" role="button" aria-label="更多选项" data-index="{{itemIndex}}" bindtap="openItemMenu">•••</view>
         </view>
         <view class="action-empty-hint">{{ui.emptyHint}}</view>
       </view>
@@ -64,7 +62,7 @@
           </view>
           <view class="time-box" data-item-index="{{itemIndex}}" data-set-index="{{setIndex}}" bindtap="openDurationPicker">{{planSet.durationText}}</view>
           <view class="set-unit">{{ui.timeUnit}}</view>
-          <view class="remove-set" data-item-index="{{itemIndex}}" data-set-index="{{setIndex}}" bindtap="removeSet">-</view>
+          <view class="remove-set" role="button" aria-label="删除本组" data-item-index="{{itemIndex}}" data-set-index="{{setIndex}}" bindtap="removeSet">−</view>
         </view>
 
         <view class="add-set" data-index="{{itemIndex}}" bindtap="addSet">{{ui.addSet}}</view>

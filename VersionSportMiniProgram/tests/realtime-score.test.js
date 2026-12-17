@@ -25,6 +25,7 @@ beforeEach(() => {
   calls.requests.length = calls.toasts.length = calls.navigations.length = 0
   saveResponse = { success: true }
   app.applyUserSession({ id: 7 }, { token: 'initial' })
+  require('../utils/privacy.js').setConsent('camera', true)
   wx.authorize = ({ success }) => success()
   wx.arrayBufferToBase64 = () => 'AAAAAA=='
   wx.createCameraContext = () => ({
@@ -252,6 +253,8 @@ test('等待末帧期间隐藏、离开或检测到换号应立即断开，忽�
   assert.equal(page.savedSummary, null)
   assert.equal(page.data.hasResult, false)
 
+  require('../utils/privacy.js').setConsent('camera', true)
+  page.onShow()
   await page.startTraining()
   socket.open()
   frame()
@@ -286,6 +289,8 @@ test('正在训练的会话被服务端撤销时清除成绩和登录，迟到�
   assert.equal(page.data.hasResult, false)
   assert.equal(calls.navigations.length, 1)
   app.applyUserSession({ id: 8 }, { token: 'other' })
+  require('../utils/privacy.js').setConsent('camera', true)
+  page.onShow()
   await page.startTraining()
   socket.open()
   old.close({ code: 4401 })

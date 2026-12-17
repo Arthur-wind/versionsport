@@ -1,0 +1,240 @@
+.login-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 0 30rpx 40rpx;
+  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+  background: var(--vs-paper);
+  color: var(--vs-ink);
+}
+
+.login-nav {
+  display: flex;
+  align-items: center;
+  height: 88rpx;
+  margin-bottom: 14rpx;
+}
+
+.back-button,
+.login-tab,
+.login-submit,
+.register-button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  line-height: normal;
+}
+
+.back-button::after,
+.login-tab::after,
+.login-submit::after,
+.register-button::after {
+  border: 0;
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  margin: 0 !important;
+  min-height: 66rpx;
+  padding: 0 24rpx;
+  border-radius: 60rpx;
+  background: #fff;
+  color: var(--vs-action);
+  font-size: 26rpx;
+  font-weight: 600;
+  box-shadow: 0 3rpx 14rpx rgba(20, 53, 42, .045);
+}
+
+.back-chevron {
+  width: 12rpx;
+  height: 12rpx;
+  margin: 0 12rpx 0 3rpx;
+  border-bottom: 3rpx solid currentColor;
+  border-left: 3rpx solid currentColor;
+  transform: rotate(45deg);
+}
+
+.login-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 294rpx;
+  overflow: hidden;
+  border-radius: 36rpx;
+  background: var(--vs-hero);
+  color: #fff;
+}
+
+.login-hero-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.login-hero-copy {
+  position: relative;
+  padding-left: 36rpx;
+  padding-bottom: 8rpx;
+}
+
+.login-title {
+  font-size: 46rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.login-desc {
+  margin-top: 14rpx;
+  color: #e0f3e3;
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.login-panel {
+  margin-top: 24rpx;
+  padding: 24rpx 26rpx 10rpx;
+  border-radius: 32rpx;
+  background: #fff;
+  box-shadow: var(--vs-shadow);
+}
+
+.login-tabs {
+  display: flex;
+  padding: 6rpx;
+  border-radius: 46rpx;
+  background: #f0f4f0;
+}
+
+.login-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 72rpx;
+  padding: 10rpx;
+  border-radius: 40rpx;
+  background: transparent;
+  color: #4b6357;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.login-tab-active {
+  background: #dff3e8;
+  color: var(--vs-action);
+}
+
+.login-notice,
+.wechat-note {
+  padding: 20rpx 24rpx;
+  border-radius: 24rpx;
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.login-notice {
+  margin-top: 20rpx;
+  background: #fff0e6;
+  color: #ad4318;
+}
+
+.login-form {
+  margin-top: 24rpx;
+}
+
+.wechat-note {
+  background: #e8f5ec;
+  color: var(--vs-action);
+}
+
+.login-field {
+  display: block;
+  padding: 18rpx 24rpx;
+  border: 1rpx solid var(--vs-line);
+  border-radius: 24rpx;
+  background: var(--vs-paper);
+}
+
+.login-field + .login-field {
+  margin-top: 16rpx;
+}
+
+.field-label {
+  color: var(--vs-action);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.field-input {
+  height: 48rpx;
+  margin-top: 6rpx;
+  color: var(--vs-ink);
+  font-size: 30rpx;
+}
+
+.field-placeholder {
+  color: #64766e;
+  font-size: 28rpx;
+}
+
+.login-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100% !important;
+  min-height: 86rpx;
+  margin-top: 24rpx;
+  padding: 12rpx 24rpx;
+  border-radius: 48rpx;
+  background: var(--vs-action);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.login-submit[disabled] {
+  background: #587a6a;
+  color: #fff;
+}
+
+.register-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24rpx;
+  border-top: 1rpx solid #ecf0ec;
+  color: #64766e;
+  font-size: 26rpx;
+}
+
+.register-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  margin: 0 !important;
+  min-height: 76rpx;
+  padding: 0 12rpx;
+  background: transparent;
+  color: var(--vs-action);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.login-pressed {
+  opacity: .86;
+}
+
+.privacy-link {
+  text-align: center;
+  padding: 24rpx 0;
+  font-size: 26rpx;
+  color: var(--vs-action);
+  text-decoration: underline;
+}

@@ -1,0 +1,63 @@
+<view class="slim-page">
+  <include src="../../components/slim-access.wxml" />
+  <block wx:if="{{access === 'vip'}}">
+    <view wx:if="{{saved}}" class="slim-panel">
+      <view class="panel-title">已添加 {{saved}} 个训练计划</view>
+      <button class="slim-primary" bindtap="openPlans">查看我的计划</button>
+    </view>
+    <block wx:elif="{{!preview}}">
+      <view class="slim-hero plan-hero">
+        <view class="slim-row"><view class="headline">接下来 7 天，怎么练？</view><text class="vip-tag">VIP</text></view>
+        <view class="hero-hint">按你的偏好安排短练，预览后再添加到「我的计划」。</view>
+      </view>
+      <view class="slim-panel">
+        <view class="field" wx:for="{{fields}}" wx:key="key" wx:for-item="field">
+          <view class="slim-row">
+            <view class="label">{{field.title}}</view>
+            <text class="quiet" wx:if="{{field.hint}}">{{field.hint}}</text>
+          </view>
+          <view class="options">
+            <button wx:for="{{field.options}}" wx:for-item="option" wx:for-index="i" wx:key="value"
+              class="option {{choices[field.key] === option.value ? 'chosen' : ''}}"
+              aria-label="{{option.label}}{{choices[field.key] === option.value ? '，已选' : ''}}"
+              data-key="{{field.key}}" data-index="{{i}}" bindtap="selectOption" disabled="{{busy}}">{{option.label}}</button>
+          </view>
+        </view>
+        <view class="slim-row impact">
+          <view class="label">避开跳跃动作</view>
+          <switch aria-label="避开跳跃动作" checked="{{choices.low_impact}}" disabled="{{busy}}" color="#175744" bindchange="setImpact" />
+        </view>
+      </view>
+      <view class="message" wx:if="{{error}}">{{error}}</view>
+      <button wx:if="{{checkPlans}}" class="slim-link center" bindtap="openPlans">查看我的计划 ›</button>
+      <button class="slim-primary" loading="{{busy}}" disabled="{{busy}}" bindtap="generate">{{busy ? '正在安排' : '预览 7 天安排'}}</button>
+    </block>
+    <block wx:else>
+      <view class="slim-hero plan-hero">
+        <view class="slim-row">
+          <view class="date-range">{{preview.range}}</view>
+          <button class="slim-link edit" disabled="{{busy}}" bindtap="edit">调整偏好 ›</button>
+        </view>
+        <view class="headline">新增 {{preview.added}} 天 · 已安排 {{preview.occupied}} 天</view>
+        <view class="hero-hint">{{preview.summary}}{{choices.low_impact ? ' · 无跳跃' : ''}}</view>
+      </view>
+      <view wx:if="{{!preview.added}}" class="message">已有计划达到训练天数目标。可调整频次，或过几天再来。</view>
+      <view class="slim-panel schedule">
+        <view class="day {{item.kind}}" wx:for="{{preview.days}}" wx:key="date">
+          <view class="stamp">{{item.weekday}}<view class="stamp-date">{{item.label}}</view></view>
+          <view class="course">
+            <view class="course-title">{{item.title}}</view>
+            <block wx:if="{{item.kind === 'training'}}">
+              <view class="course-time">全程 {{item.elapsed}} · 运动 {{item.active}}</view>
+              <view class="move" wx:for="{{item.moves}}" wx:for-item="move" wx:key="*this">{{move}}</view>
+            </block>
+          </view>
+        </view>
+      </view>
+      <view class="quiet advice" wx:if="{{preview.added}}">短练适合一般成年人。开始前请热身，量力而行，身体不适时停止运动。有特殊健康情况请先咨询专业人士。</view>
+      <button wx:if="{{preview.added}}" class="slim-primary" disabled="{{busy}}" loading="{{busy}}" bindtap="save">{{busy ? '等待确认' : '添加 ' + preview.added + ' 个训练计划'}}</button>
+      <button wx:else class="slim-primary" bindtap="openPlans">查看我的计划</button>
+      <button class="slim-link center" disabled="{{busy}}" bindtap="edit">返回调整偏好</button>
+    </block>
+  </block>
+</view>

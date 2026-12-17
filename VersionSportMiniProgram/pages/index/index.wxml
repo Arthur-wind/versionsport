@@ -4,59 +4,90 @@
       <view class="date">{{date}}</view>
       <view class="hello">{{greeting}}</view>
     </view>
-    <view class="check-in {{checkedIn ? 'done' : ''}}" bindtap="handleCheckin">
+    <view class="check-in" bindtap="handleCheckin" role="button">
       <image class="tiny" src="/images/ui/calendar.svg"/>
-      {{submitting ? '签到中' : checkedIn ? '已签到' : '签到'}}
+      {{!loggedIn ? '登录' : submitting ? '签到中' : statsError ? '重试' : checkedIn ? '已签到' : '签到'}}
     </view>
   </view>
 
-  <view class="hero" bindtap="openCoach" hover-class="pressed">
+  <view class="hero" bindtap="startToday" role="button" hover-class="pressed">
     <image class="hero-art" src="/images/ui/runner.jpg" mode="aspectFill"/>
     <view class="hero-copy">
-      <view class="hero-title">AI 运动教练</view>
-      <view class="hero-desc">{{quota}}</view>
-      <view class="talk">去聊聊<image class="tiny" src="/images/ui/arrow.svg"/></view>
+      <view class="kicker"><view class="line"></view>{{plan ? '今日计划' : '今日训练'}}</view>
+      <view class="hero-title">{{plan ? plan.title : plansDone ? '今日计划已完成' : loggedIn ? '自由训练' : '从一个动作开始'}}</view>
+      <view class="hero-desc">{{plan ? plan.detail : loggedIn ? '动作示范 · AI 实时纠正' : '免登录看示范 · 自选动作'}}</view>
+      <view class="start">{{plan ? '连续跟练' : loggedIn ? '开始训练' : '查看动作'}}<view class="play"></view></view>
     </view>
   </view>
 
-  <view class="panel" bindtap="goToEnergy" hover-class="pressed">
+  <view class="shortcuts">
+    <view class="shortcut" bindtap="openPlans" role="button">
+      <image src="/images/ui/calendar.svg" class="ico"/>我的计划
+      <text class="badge" wx:if="{{remaining}}">{{remaining}}</text>
+    </view>
+    <view class="shortcut" bindtap="openCoach" role="button">
+      <image src="/images/ui/chat.svg" class="ico"/>AI 教练
+    </view>
+    <view class="shortcut" bindtap="addMeal" role="button">
+      <image src="/images/ui/meal.svg" class="ico"/>记饮食
+    </view>
+  </view>
+  <view class="notice" wx:if="{{planError}}" bindtap="reload">今日计划未加载，点此重试 ›</view>
+  <view class="row single" wx:if="{{plan && plan.firstName}}">
+    <text>想单独练一个动作？</text>
+    <view class="link" bindtap="goToExercise" role="button">练{{plan.firstName}} <view class="chevron"></view></view>
+  </view>
+
+  <view class="panel" wx:if="{{loggedIn}}">
     <view class="row">
-      <view class="heading">今日热量<view class="chevron"></view></view>
-      <view class="add" catchtap="addMeal">＋ 记饮食</view>
+      <view class="heading">今日运动</view>
+      <view class="link" bindtap="goToHistory">运动记录 <view class="chevron"></view></view>
     </view>
-    <view class="metrics">
-      <view class="metric intake">
-        <view class="label"><image class="ico" src="/images/ui/meal.svg"/>饮食摄入</view>
-        <view class="metric-value">{{energy ? energy.intake : '—'}}<text class="unit">千卡</text></view>
-      </view>
-      <view class="metric burn">
-        <view class="label"><image class="ico" src="/images/ui/fire.svg"/>运动消耗估算</view>
-        <view class="metric-value">{{energy && energy.burn !== null ? energy.burn : '—'}}<text class="unit">千卡</text></view>
-      </view>
+    <view class="notice" wx:if="{{statsError}}" bindtap="reload">运动统计暂不可用，点此重试 ›</view>
+    <view class="stats" wx:else>
+      <view class="stat"><view class="number">{{stats ? stats.count : '—'}}</view>训练场次</view>
+      <view class="stat"><view class="number">{{stats ? stats.duration : '—'}}</view>运动分钟</view>
+      <view class="stat"><view class="number">{{stats ? stats.score : '—'}}</view>动作均分</view>
     </view>
-    <view class="hint" wx:if="{{!loggedIn}}">登录后可同步饮食和训练记录 ›</view>
-    <view class="hint" wx:elif="{{energyError}}">热量数据暂未加载，点此重试 ›</view>
-    <view class="hint" wx:elif="{{energy && energy.burn === null}}">补充体重后即可估算运动消耗 ›</view>
+    <view class="burn" wx:if="{{energy}}" bindtap="goToEnergy">
+      <image class="tiny" src="/images/ui/fire.svg"/>运动额外消耗
+      <text>{{energy.burn === null ? '缺少训练时体重' : '约 ' + energy.burn + ' 千卡'}}</text>
+    </view>
+  </view>
+
+  <view class="panel" wx:else>
+    <view class="heading">第一次来？</view>
+    <view class="intro-text">先看动作要点和拍摄示范。登录后可以分析动作、创建计划，保存每一次训练。</view>
+    <view class="row">
+      <view class="link" bindtap="login">登录或注册 <view class="chevron"></view></view>
+      <navigator class="link quiet" url="/pages/privacy/privacy">隐私与数据 <view class="chevron"></view></navigator>
+    </view>
   </view>
 
   <view class="panel">
     <view class="row">
-      <view class="heading">今日运动</view>
-      <view class="history" bindtap="goToHistory">运动记录 <view class="chevron"></view></view>
+      <view class="heading">今日饮食</view>
+      <view class="link" bindtap="goToEnergy">饮食日记 <view class="chevron"></view></view>
     </view>
-    <view class="row stats">
-      <view class="stat"><view class="num">{{stats ? stats.count : '—'}}</view>训练次数</view>
-      <view class="stat"><view class="num">{{stats ? stats.duration : '—'}}</view>时长（分钟）</view>
-      <view class="stat"><view class="num">{{stats ? stats.score : '—'}}</view>平均得分</view>
-    </view>
-    <view wx:for="{{exercises}}" wx:key="exercise_type" class="row exercise">
-      <text>{{item.name}}</text><text>{{item.sessions}} 次 · {{item.minutes}} 分钟</text>
-    </view>
-    <view class="start" bindtap="goToExercise" hover-class="pressed">开始训练</view>
+    <view class="notice" wx:if="{{energyError}}" bindtap="reload">饮食记录暂不可用，点此重试 ›</view>
+    <block wx:else>
+      <view class="meal-total" wx:if="{{energy && energy.count}}">
+        已记 {{energy.count}} 餐，共 <text>{{energy.intake}}</text> 千卡
+      </view>
+      <view class="meal-total" wx:else>{{loggedIn ? energy ? '暂未记录，选择餐次开始吧' : '正在读取…' : '登录后可按餐记录饮食'}}</view>
+      <view class="meals">
+        <view wx:for="{{mealList}}" wx:key="key" class="meal {{item.recorded ? 'saved' : ''}}" role="button" data-type="{{item.key}}" bindtap="addMeal">
+          <image class="meal-icon" src="/images/ui/{{item.key}}.svg"/>
+          <view>{{item.label}}<text>{{item.recorded ? '✓' : '＋'}}</text></view>
+        </view>
+      </view>
+    </block>
   </view>
-  <view class="bottom">
-    <text wx:if="{{checkedIn && checkinTime}}" bindtap="handleCheckin">{{checkinTime}} 已签到 · 查看日历</text>
-    <view class="guide" bindtap="goToGuide"><image class="tiny" src="/images/ui/guide.svg"/>使用指南</view>
+  <view class="tools" wx:if="{{loggedIn}}">
+    <navigator url="/pages/measurements/measurements"><text>记录与趋势</text>体重围度</navigator>
+    <navigator url="/pages/slim-plan/slim-plan"><text class="vip">VIP</text>减脂计划</navigator>
+    <navigator url="/pages/weekly-report/weekly-report"><text class="vip">VIP</text>每周报告</navigator>
   </view>
+  <view class="footer" bindtap="goToGuide"><image class="tiny" src="/images/ui/guide.svg"/>使用指南</view>
   <root-nav current="index"></root-nav>
 </view>

@@ -1,46 +1,36 @@
 <view class="page">
-  <view class="hero-card">
-    <view class="hero-title">管理后台</view>
-    <view class="hero-desc">查看小程序整体数据、审批教练申请，并从独立页面进入用户管理。</view>
-  </view>
-
-  <view wx:if="{{loading}}" class="loading-card">正在加载管理数据...</view>
+  <view wx:if="{{loading}}" class="state-card">正在加载管理数据…</view>
 
   <view wx:else>
-    <view class="overview-grid">
-      <view class="overview-card">
-        <view class="overview-value">{{overview.user_total}}</view>
-        <view class="overview-label">用户总数</view>
-      </view>
-      <view class="overview-card">
-        <view class="overview-value">{{overview.active_user_total}}</view>
-        <view class="overview-label">近 30 天活跃</view>
-      </view>
-      <view class="overview-card">
-        <view class="overview-value">{{overview.usage_total}}</view>
-        <view class="overview-label">总点击次数</view>
-      </view>
-      <view class="overview-card">
-        <view class="overview-value">{{overview.role_counts.coach}}</view>
-        <view class="overview-label">教练人数</view>
+    <view class="hero-card">
+      <view class="kicker"><view class="accent"></view>用户总数</view>
+      <view class="hero-total">{{overview.user_total}}</view>
+      <view class="overview-grid">
+        <view class="overview-card">
+          <view class="overview-value">{{overview.active_user_total}}</view>
+          <view>近 30 天活跃</view>
+        </view>
+        <view class="overview-card">
+          <view class="overview-value">{{overview.usage_total}}</view>
+          <view>总点击次数</view>
+        </view>
+        <view class="overview-card">
+          <view class="overview-value">{{overview.role_counts.coach}}</view>
+          <view>教练人数</view>
+        </view>
       </view>
     </view>
 
     <view class="panel-card">
-      <view class="panel-title">角色分布</view>
+      <view class="role-heading">
+        <view class="panel-title">角色分布</view>
+        <button class="entry-btn" bindtap="openUserManagement">用户管理<view class="chevron"></view></button>
+      </view>
       <view class="role-chip-row">
-        <view class="role-chip">普通用户 {{overview.role_counts.normal}}</view>
-        <view class="role-chip">VIP用户 {{overview.role_counts.vip}}</view>
-        <view class="role-chip">教练 {{overview.role_counts.coach}}</view>
+        <view class="role-chip"><view class="role-count">{{overview.role_counts.normal}}</view>普通用户</view>
+        <view class="role-chip"><view class="role-count">{{overview.role_counts.vip}}</view>VIP 用户</view>
+        <view class="role-chip"><view class="role-count">{{overview.role_counts.coach}}</view>教练</view>
       </view>
-    </view>
-
-    <view class="panel-card quick-panel">
-      <view>
-        <view class="panel-title">用户管理</view>
-        <view class="panel-desc">进入独立页面搜索用户、查看详情、修改身份和查看运动记录。</view>
-      </view>
-      <button class="entry-btn" bindtap="openUserManagement">进入管理</button>
     </view>
 
     <view class="panel-card chart-card">
@@ -54,11 +44,12 @@
     </view>
 
     <view class="panel-card">
-      <view class="panel-title">教练申请审批</view>
+      <view class="panel-title">教练申请</view>
       <view class="filter-row">
         <view wx:for="{{applicationStatusOptions}}" wx:key="value" class="filter-chip {{applicationStatus === item.value ? 'filter-chip-active' : ''}}" data-status="{{item.value}}" bindtap="onApplicationStatusTap">{{item.label}}</view>
       </view>
-      <view wx:if="{{!applications.length && !loadingApplications}}" class="empty-text">暂无教练申请。</view>
+      <view wx:if="{{loadingApplications}}" class="empty-text">正在读取申请…</view>
+      <view wx:elif="{{!applications.length}}" class="empty-text">暂无教练申请</view>
       <view wx:for="{{applications}}" wx:key="id" wx:for-index="appIndex" class="app-summary-card">
         <view class="app-summary-left">
           <view class="app-summary-name-line">
@@ -66,7 +57,7 @@
             <text class="app-status-tag app-status-{{item.status}}">{{item.status_text}}</text>
           </view>
           <view class="app-summary-meta">{{item.applicantRoleLabel}} / {{item.applicant.gender || '保密'}} / {{item.applicant.age || '--'}}岁</view>
-          <view wx:if="{{item.specialties}}" class="app-summary-spec">擅长：{{item.specialties}}</view>
+          <view wx:if="{{item.specialties}}" class="app-summary-spec">擅长 {{item.specialties}}</view>
           <view class="app-summary-time">{{item.submitted_at}}</view>
         </view>
         <view class="app-summary-right">

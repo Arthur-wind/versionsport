@@ -15,7 +15,7 @@ const tabs = [
   },
   {
     key: 'energy',
-    label: '热量',
+    label: '饮食',
     route: ROOT_ROUTES.energy,
     icon: '/images/ui/meal.svg'
   },

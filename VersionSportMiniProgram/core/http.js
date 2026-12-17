@@ -14,7 +14,9 @@ function getBaseUrl() {
 function getConfiguredBaseUrl() {
   const baseUrl = getBaseUrl()
   if (!baseUrl) {
-    const error = new Error('当前版本尚未配置服务器地址')
+    const error = new Error(config.deviceConfigMissing
+      ? '真机尚未配置后端。请在 utils/config.js 设置 DEVICE_API_BASE，填写电脑的局域网地址或 HTTPS 测试域名。'
+      : '当前版本尚未配置服务器地址')
     error.code = 'SERVER_NOT_CONFIGURED'
     throw error
   }
@@ -60,7 +62,7 @@ function debugRequestFailure(method, requestUrl, timeout, error) {
   })
 }
 
-function createNetworkError(err, requestUrl) {
+function createNetworkError(err, requestUrl, channel = 'request') {
   const rawErrMsg = String((err && err.errMsg) || '').trim()
   const lowerErrMsg = rawErrMsg.toLowerCase()
   const error = new Error('网络请求失败，请检查网络后重试')
@@ -69,9 +71,16 @@ function createNetworkError(err, requestUrl) {
   error.rawErrMsg = rawErrMsg
   error.requestUrl = requestUrl
 
+  const localHttp = config.useLocalDev && /^http:\/\//i.test(requestUrl)
   if (lowerErrMsg.includes('url not in domain')) {
     error.code = 'INVALID_DOMAIN'
-    error.message = '当前服务器域名未获微信授权，请联系应用维护人员。'
+    if (localHttp) {
+      error.message = '微信拦截了本地请求。真机请用同一局域网内电脑的 IP，模拟器请检查本地调试设置。'
+    } else if (config.useLocalDev) {
+      error.message = '微信拦截了请求。请核对当前 AppID 的 ' + channel + ' 合法域名和端口。'
+    } else {
+      error.message = '当前服务器域名未获微信授权，请联系应用维护人员。'
+    }
     return error
   }
 
@@ -81,15 +90,15 @@ function createNetworkError(err, requestUrl) {
     return error
   }
 
-  if (lowerErrMsg.includes('timeout')) {
+  if (/timed?[_ -]?out/.test(lowerErrMsg)) {
     error.code = 'NETWORK_TIMEOUT'
-    error.message = '请求超时，请稍后重试。'
+    error.message = localHttp ? '本地请求超时，请检查后端服务和网络。' : '请求超时，请稍后重试。'
     return error
   }
 
-  if (lowerErrMsg.includes('connect') || lowerErrMsg.includes('refused')) {
+  if (/connect|refused|unreachable|ehostunreach|enetunreach/.test(lowerErrMsg)) {
     error.code = 'NETWORK_UNREACHABLE'
-    error.message = '暂时无法连接服务器，请检查网络后重试。'
+    error.message = localHttp ? '无法连接电脑，请检查后端监听地址和端口。' : '暂时无法连接服务器，请检查网络后重试。'
     return error
   }
 
@@ -167,7 +176,7 @@ function uploadFile(url, filePath, fieldName = 'file') {
         else reject(createResponseError(res.statusCode, data, token, true))
       },
       fail: (err) => {
-        const error = createNetworkError(err, requestUrl)
+        const error = createNetworkError(err, requestUrl, 'uploadFile')
         debugRequestFailure('UPLOAD', requestUrl, config.uploadTimeout, error)
         reject(error)
       }

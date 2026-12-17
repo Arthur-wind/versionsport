@@ -1,23 +1,25 @@
+<import src="../../components/avatar.wxml" />
 <view wx:if="{{pageMode === 'coach'}}" class="coach-page">
   <view class="coach-hero">
-    <view>
+    <view class="coach-hero-copy">
+      <view class="vs-eyebrow">一对一指导</view>
       <view class="coach-title">{{coachTitle}}</view>
       <view wx:if="{{coachSubtitle}}" class="coach-subtitle">{{coachSubtitle}}</view>
     </view>
-    <view wx:if="{{coachRole === 'vip' && !chatTarget}}" class="coach-plus" bindtap="toggleCoachCards">+</view>
+    <view wx:if="{{coachRole === 'vip' && !chatTarget}}" class="coach-plus" role="button" aria-label="{{showCoachCards ? '收起教练名片' : '查看教练名片'}}" bindtap="toggleCoachCards">{{showCoachCards ? '−' : '+'}}</view>
   </view>
 
   <view wx:if="{{loadingCoachArea}}" class="coach-empty">正在加载中...</view>
 
-  <view wx:elif="{{coachRole === 'normal'}}" class="coach-empty-card">
+  <view wx:elif="{{coachRole === 'normal'}}" class="coach-empty-card vs-panel">
     <view class="coach-empty-title">升级后可用</view>
     <view class="coach-empty-text">{{blockedMessage}}</view>
   </view>
 
-  <view wx:elif="{{chatTarget}}" class="coach-panel-card">
+  <view wx:elif="{{chatTarget}}" class="coach-panel-card vs-panel">
     <view class="panel-title">{{coachRole === 'coach' ? '当前学员对话' : '当前教练对话'}}</view>
     <view class="coach-card coach-card-active">
-      <image class="coach-card-avatar" src="{{chatTarget.avatarUrl}}" mode="aspectFill"></image>
+      <template is="userAvatar" data="{{src: chatTarget.avatarUrl, avatarClass: 'coach-card-avatar'}}" />
       <view class="coach-card-main">
         <view class="coach-card-top">
           <view class="coach-card-name">{{chatTarget.username}}</view>
@@ -41,28 +43,28 @@
           <view class="student-summary-label">训练分钟</view>
         </view>
         <view class="student-summary-item">
-          <view class="student-summary-value">{{studentSummary.avg_score}}</view>
+          <view class="student-summary-value">{{studentSummary.avg_score == null ? '—' : studentSummary.avg_score}}</view>
           <view class="student-summary-label">平均得分</view>
         </view>
       </view>
       <view wx:if="{{recentRecords.length}}" class="record-list">
         <view class="record-item" wx:for="{{recentRecords}}" wx:key="id">
           <view class="record-title">{{item.exercise_name}}</view>
-          <view class="record-meta">{{item.record_meta_prefix}}{{item.score}} 分 · {{item.duration_minutes}} 分钟</view>
+          <view class="record-meta">{{item.record_meta_prefix}}{{item.score == null ? '未评分' : item.score + ' 分'}} · {{item.duration_minutes}} 分钟</view>
         </view>
       </view>
     </view>
   </view>
   <view wx:elif="{{coachRole === 'vip'}}">
-    <view class="coach-status-card">
+    <view class="coach-status-card vs-panel">
       <view class="coach-status-title">专属教练状态</view>
       <view wx:if="{{pendingRequest}}" class="coach-status-text">已向 {{pendingRequest.target_user.username}} 提交绑定申请，等待教练处理。</view>
       <view wx:else class="coach-status-text">你还没有绑定私人教练，点击右上角加号可以查看现有教练名片。</view>
     </view>
 
     <view wx:if="{{showCoachCards}}" class="coach-card-list">
-      <view class="coach-card" wx:for="{{coachCards}}" wx:key="id" bindtap="viewCoachDetail" data-coach-id="{{item.id}}">
-        <image class="coach-card-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+      <view class="coach-card vs-panel" wx:for="{{coachCards}}" wx:key="id" bindtap="viewCoachDetail" data-coach-id="{{item.id}}">
+        <template is="userAvatar" data="{{src: item.avatarUrl, avatarClass: 'coach-card-avatar'}}" />
         <view class="coach-card-main">
           <view class="coach-card-top">
             <view class="coach-card-name">{{item.username}}</view>
@@ -77,7 +79,7 @@
   </view>
 
   <view wx:elif="{{coachRole === 'coach'}}">
-    <view class="coach-panel-card">
+    <view class="coach-panel-card vs-panel">
       <view class="panel-title">待处理申请</view>
       <view wx:if="{{pendingRequests.length}}">
         <view class="student-card" wx:for="{{pendingRequests}}" wx:key="id">
@@ -86,7 +88,7 @@
             <view class="student-card-time">{{item.display_created_at || item.created_at}}</view>
           </view>
           <view class="student-card-meta">{{item.student.gender || '保密'}} / {{item.student.age || '--'}}岁 / {{item.student.height_cm || '--'}}cm / {{item.student.weight_kg || '--'}}kg</view>
-          <view class="student-card-summary">近 7 天：{{item.student_summary.count}} 次训练，{{item.student_summary.duration_minutes}} 分钟，均分 {{item.student_summary.avg_score}}</view>
+          <view class="student-card-summary">近 7 天：{{item.student_summary.count}} 次训练，{{item.student_summary.duration_minutes}} 分钟，均分 {{item.student_summary.avg_score == null ? '—' : item.student_summary.avg_score}}</view>
           <view class="student-card-actions">
             <button class="student-btn accept" data-request-id="{{item.id}}" data-action="accept" bindtap="respondBindRequest">接受</button>
             <button class="student-btn reject" data-request-id="{{item.id}}" data-action="reject" bindtap="respondBindRequest">拒绝</button>
@@ -96,7 +98,7 @@
       <view wx:else class="coach-empty">当前没有待处理申请</view>
     </view>
 
-    <view class="coach-panel-card">
+    <view class="coach-panel-card vs-panel">
       <view class="panel-title">已绑定学员</view>
       <view wx:if="{{activeStudents.length}}">
         <view class="student-card" wx:for="{{activeStudents}}" wx:key="id">
@@ -104,11 +106,11 @@
             <view class="student-card-name">{{item.student.username}}</view>
             <view class="student-card-time">{{item.display_accepted_at || item.accepted_at}}</view>
           </view>
-          <view class="student-card-summary">近 7 天：{{item.student_summary.count}} 次训练，{{item.student_summary.duration_minutes}} 分钟，均分 {{item.student_summary.avg_score}}</view>
+          <view class="student-card-summary">近 7 天：{{item.student_summary.count}} 次训练，{{item.student_summary.duration_minutes}} 分钟，均分 {{item.student_summary.avg_score == null ? '—' : item.student_summary.avg_score}}</view>
           <view class="record-list" wx:if="{{item.recent_records.length}}">
             <view class="record-item" wx:for="{{item.recent_records}}" wx:key="id" wx:for-item="record">
               <view class="record-title">{{record.exercise_name}}</view>
-              <view class="record-meta">{{record.record_meta_prefix}}{{record.score}} 分 · {{record.duration_minutes}} 分钟</view>
+              <view class="record-meta">{{record.record_meta_prefix}}{{record.score == null ? '未评分' : record.score + ' 分'}} · {{record.duration_minutes}} 分钟</view>
             </view>
           </view>
           <button class="coach-card-btn" data-student-id="{{item.student.id}}" bindtap="openStudentChat">进入聊天</button>
@@ -119,11 +121,11 @@
   </view>
 </view>
 
-<view wx:elif="{{pageMode === 'result'}}" class="container">
+<view wx:elif="{{pageMode === 'result'}}" class="assessment">
   <view class="result-section">
     <view class="score-display">
-      <view class="score-value">{{mainScore}}</view>
-      <view class="score-label">{{scoreLabel}}</view>
+      <view class="vs-eyebrow">{{scoreLabel}}</view>
+      <view class="score-value">{{mainScore}}<text class="score-unit">分</text></view>
     </view>
 
     <view class="info-grid">
@@ -141,26 +143,27 @@
       </view>
     </view>
 
-    <view class="image-preview" wx:if="{{analyzedImagePath}}">
-      <image class="preview-img" src="{{analyzedImagePath}}" mode="widthFix" show-menu-by-longpress="true"></image>
-    </view>
-    <view class="frame-strip" wx:if="{{imageFramePaths.length > 1}}">
-      <image class="frame-thumb" wx:for="{{imageFramePaths}}" wx:key="*this" src="{{item}}" mode="aspectFill" bindtap="previewFrame" data-url="{{item}}"></image>
-    </view>
+  </view>
+  <view class="record-status {{recordSaved ? '' : 'unsaved'}}">{{recordSaved ? showCount ? '已同步到训练记录' : '已保存为照片快评，不计入训练场次和均分' : '本次结果未保存'}}</view>
 
-    <view class="feedback-box">
-      <view class="feedback-label">{{text.feedbackLabel}}</view>
-      <rich-text class="feedback-text" nodes="{{feedbackHtml}}"></rich-text>
-    </view>
-    <view class="record-status">{{recordSaved ? '已同步到训练记录' : '本次结果未保存'}}</view>
+  <view class="image-preview" wx:if="{{analyzedImagePath}}">
+    <image class="preview-img" src="{{analyzedImagePath}}" mode="widthFix" show-menu-by-longpress="true"></image>
+  </view>
+  <view class="frame-strip" wx:if="{{imageFramePaths.length > 1}}">
+    <image class="frame-thumb" wx:for="{{imageFramePaths}}" wx:key="*this" src="{{item}}" mode="aspectFill" bindtap="previewFrame" data-url="{{item}}"></image>
+  </view>
 
-    <view class="score-bars" wx:if="{{scoreItems.length > 0}}">
-      <view class="score-item" wx:for="{{scoreItems}}" wx:key="name">
-        <view class="score-name">{{item.name}}</view>
-        <view class="score-bar">
-          <view class="score-fill {{item.levelClass}}" style="width: {{item.score}}%"></view>
-        </view>
-        <view class="score-number">{{item.score}} {{text.pointUnit}}</view>
+  <view class="vs-panel feedback-box">
+    <view class="feedback-label">{{text.feedbackLabel}}</view>
+    <rich-text class="feedback-text" nodes="{{feedbackHtml}}"></rich-text>
+  </view>
+
+  <view class="vs-panel" wx:if="{{scoreItems.length > 0}}">
+    <view class="detail-title">评分明细</view>
+    <view class="score-item" wx:for="{{scoreItems}}" wx:key="name">
+      <view class="score-heading"><text>{{item.name}}</text><text class="score-number">{{item.score}} {{text.pointUnit}}</text></view>
+      <view class="score-bar">
+        <view class="score-fill {{item.levelClass}}" style="width: {{item.score}}%"></view>
       </view>
     </view>
   </view>
@@ -172,14 +175,7 @@
     </view>
   </view>
 </view>
-<view wx:else class="container">
-  <view class="coach-empty-card">{{text.resultMissing}}</view>
-  <button class="control-btn reset" bindtap="onBack">{{text.back}}</button>
+<view wx:else class="assessment">
+  <view class="coach-empty-card vs-panel">{{text.resultMissing}}</view>
+  <view class="action-controls"><button class="control-btn reset" bindtap="onBack">{{text.back}}</button></view>
 </view>
-
-
-
-
-
-
-

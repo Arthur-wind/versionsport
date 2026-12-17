@@ -1,0 +1,26 @@
+/* 上传分析与相机实时纠正的成绩、分项和操作。 */
+.assessment { padding: 16rpx 30rpx calc(44rpx + env(safe-area-inset-bottom)); }
+.result-section { background: var(--vs-hero); color: #fff; padding: 30rpx 32rpx; border-radius: 36rpx; }
+.score-display, .info-grid, .action-controls, .score-heading { display: flex; align-items: center; justify-content: space-between; }
+.score-value { color: var(--vs-accent); font-size: 72rpx; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.info-grid { align-items: flex-start; margin-top: 24rpx; border-top: 1rpx solid rgba(255,255,255,.18); padding-top: 24rpx; }
+.info-item { flex: 1; min-width: 0; text-align: center; }
+.info-item + .info-item { border-left: 1rpx solid rgba(255,255,255,.18); }
+.info-label { font-size: 24rpx; color: #d7f0e1; margin-bottom: 8rpx; }
+.info-value { font-size: 31rpx; font-weight: 650; overflow-wrap: anywhere; }
+.feedback-label, .detail-title { font-size: 32rpx; font-weight: 650; }
+.feedback-text { display: block; margin-top: 12rpx; font-size: 28rpx; color: #35584a; line-height: 1.65; overflow-wrap: anywhere; }
+.score-item { margin-top: 24rpx; }
+.score-heading { font-size: 26rpx; color: #35584a; }
+.score-number { font-weight: 650; color: var(--vs-action); font-variant-numeric: tabular-nums; }
+.score-bar { margin-top: 12rpx; height: 14rpx; background: var(--vs-soft); border-radius: 16rpx; overflow: hidden; }
+.score-fill { height: 100%; border-radius: 16rpx; background: var(--vs-action); transition: width .25s ease; }
+.score-good { background: #378569; }
+.score-fair { background: #d88032; }
+.score-poor { background: #ba502a; }
+.action-controls { margin-top: 24rpx; }
+.control-btn { display: flex; justify-content: center; align-items: center; margin: 0; padding: 12rpx; flex: 1; min-width: 0; min-height: 88rpx; border-radius: 48rpx; font-size: 30rpx; line-height: 1.4; font-weight: 600; color: #fff; background: var(--vs-action); }
+.control-btn + .control-btn { margin-left: 18rpx; }
+.control-btn::after { border: 0; }
+.control-btn.reset { background: var(--vs-soft); color: var(--vs-action); }
+.control-btn[disabled] { color: var(--vs-muted); background: #e6ede6; }

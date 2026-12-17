@@ -1,0 +1,21 @@
+.privacy { padding: 18rpx 30rpx calc(54rpx + env(safe-area-inset-bottom)); font-size: 28rpx; }
+.intro { padding: 34rpx; background: var(--vs-hero); color: #fff; border-radius: 36rpx; }
+.headline { font-size: 36rpx; font-weight: 650; }
+.intro .copy { color: #e1f3eb; }
+.login { display: inline-block; font-weight: 600; color: #144c3d; margin-top: 24rpx; background: #e3f6eb; border-radius: 48rpx; padding: 16rpx 28rpx; }
+.sheet { box-shadow: var(--vs-shadow); margin-top: 22rpx; padding: 0 30rpx; background: #fff; border-radius: 32rpx; }
+.heading { margin: 38rpx 4rpx 12rpx; font-size: 34rpx; font-weight: 650; }
+.line, .action { display: flex; align-items: center; justify-content: space-between; }
+.section { padding: 30rpx 0; }
+.sheet > view + view, .action + .action, .section + .action { border-top: 1rpx solid #e4ebe6; }
+.name { font-size: 30rpx; font-weight: 600; }
+.copy { font-size: 26rpx; line-height: 1.72; color: #51685e; margin-top: 12rpx; }
+.off { color: #63736c; font-size: 25rpx; }
+.action, .cancel, .danger { font-size: 28rpx; font-weight: 600; color: var(--vs-action); line-height: 1.5; padding: 26rpx 0; width: 100% !important; background: transparent; border-radius: 0; }
+.action::after, .cancel::after, .danger::after { border: 0; }
+.action text { font-size: 38rpx; font-weight: 400; }
+.cancel, .danger { background: #e7f4ed; border-radius: 60rpx; padding: 22rpx 0; margin-top: 24rpx; }
+.danger { color: var(--vs-danger); background: #fff0e8; }
+.line button { flex: 1; }
+.line .danger { margin-left: 18rpx; color: white; background: var(--vs-danger); }
+.password { font-size: 28rpx; line-height: 84rpx; height: 84rpx; background: #f5f7f4; border-radius: 18rpx; margin-top: 24rpx; padding: 0 24rpx; }

@@ -1,8 +1,9 @@
+<import src="../../components/avatar.wxml" />
 <view class="container">
   <view class="header-bar">
     <view class="exercise-heading">选择训练动作</view>
     <view class="user-avatar" bindtap="onAvatarClick">
-      <image class="avatar-img" src="{{avatarUrl}}" mode="aspectFill"></image>
+      <template is="userAvatar" data="{{src: avatarUrl, avatarClass: 'avatar-img'}}" />
     </view>
   </view>
 
@@ -30,7 +31,7 @@
     <view class="exercise-image-shell">
       <image class="exercise-image" src="{{exerciseImage}}" mode="aspectFit" wx:if="{{exerciseImage}}"></image>
       <view class="exercise-image-placeholder" wx:else>
-        <image class="placeholder-image" src="/images/icons/guide.png" mode="aspectFit"></image>
+        <image class="placeholder-image" src="/images/ui/guide.svg" mode="aspectFit"></image>
         <text class="placeholder-text">{{text.placeholder}}</text>
       </view>
     </view>
@@ -73,30 +74,30 @@
     <view class="mode-title">{{text.modeTitle}}</view>
     <view class="mode-cards">
       <view class="mode-card" bindtap="onRealtimeMode">
-        <image class="mode-icon" src="/images/icons/video.png" mode="aspectFit"></image>
+        <image class="mode-icon" src="/images/ui/live.svg" mode="aspectFit"></image>
         <view class="mode-content">
           <view class="mode-name">{{text.realtimeName}}</view>
           <view class="mode-desc">{{text.realtimeDesc}}</view>
         </view>
-        <view class="mode-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view>
+        <view class="mode-arrow"></view>
       </view>
 
       <view class="mode-card" bindtap="onVideoUploadMode">
-        <image class="mode-icon" src="/images/icons/video_up.png" mode="aspectFit"></image>
+        <image class="mode-icon" src="/images/ui/media.svg" mode="aspectFit"></image>
         <view class="mode-content">
           <view class="mode-name">{{text.videoName}}</view>
           <view class="mode-desc">{{text.videoDesc}}</view>
         </view>
-        <view class="mode-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view>
+        <view class="mode-arrow"></view>
       </view>
 
       <view class="mode-card" bindtap="onImageMode">
-        <image class="mode-icon" src="/images/icons/camera.png" mode="aspectFit"></image>
+        <image class="mode-icon" src="/images/ui/camera.svg" mode="aspectFit"></image>
         <view class="mode-content">
           <view class="mode-name">{{text.imageName}}</view>
           <view class="mode-desc">{{text.imageDesc}}</view>
         </view>
-        <view class="mode-arrow"><image class="arrow-icon" src="/images/icons/arrow_right.png" mode="aspectFit"></image></view>
+        <view class="mode-arrow"></view>
       </view>
     </view>
   </view>

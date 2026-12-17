@@ -1,15 +1,20 @@
+<import src="../../components/avatar.wxml" />
 <view class="page">
-  <view wx:if="{{loading}}" class="loading-card">正在加载教练信息...</view>
+  <view wx:if="{{loading}}" class="loading-card">正在加载教练信息…</view>
+  <view wx:elif="{{!coach}}" class="empty-card">暂时无法读取教练资料，请返回后重试。</view>
 
   <view wx:else>
     <view class="hero-card">
-      <image class="coach-avatar" src="{{coach.avatarUrl || '/images/icons/default.png'}}" mode="aspectFill"></image>
+      <template is="userAvatar" data="{{src: coach.avatarUrl, avatarClass: 'coach-avatar'}}" />
       <view class="hero-main">
         <view class="coach-name-row">
           <view class="coach-name">{{coach.username}}</view>
           <view class="coach-status {{coach.coach_status === 'busy' ? 'coach-status-busy' : 'coach-status-idle'}}">{{coach.coach_status_text}}</view>
         </view>
-        <view class="coach-meta">{{coach.gender || '保密'}} / {{coach.age || '--'}} 岁 / {{coach.height_cm || '--'}}cm / {{coach.weight_kg || '--'}}kg</view>
+        <view class="coach-meta">
+          <text>{{coach.gender || '保密'}}</text><text>{{coach.age || '--'}} 岁</text>
+          <text>{{coach.height_cm || '--'}} cm</text><text>{{coach.weight_kg || '--'}} kg</text>
+        </view>
         <view class="coach-skill">擅长领域：{{coach.expertise || '暂未填写'}}</view>
       </view>
     </view>

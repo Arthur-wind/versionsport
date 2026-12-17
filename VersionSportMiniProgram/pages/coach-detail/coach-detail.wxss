@@ -1,20 +1,22 @@
-page { background: #eef5ff; }
-.page { min-height: 100vh; padding: 28rpx 24rpx 40rpx; box-sizing: border-box; background: linear-gradient(180deg, #eef5ff 0%, #f8fbff 100%); }
-.loading-card, .hero-card, .detail-card, .empty-card { background: #ffffff; border-radius: 28rpx; box-shadow: 0 16rpx 34rpx rgba(61, 109, 187, 0.1); }
-.loading-card, .empty-card { padding: 30rpx; margin-top: 24rpx; text-align: center; font-size: 26rpx; color: #61708a; }
-.hero-card { padding: 28rpx; display: flex; gap: 22rpx; background: linear-gradient(135deg, #F7F3EB 0%, #E8590C 100%); color: #ffffff; }
-.coach-avatar { width: 132rpx; height: 132rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.18); flex-shrink: 0; }
-.hero-main { flex: 1; }
-.coach-name-row { display: flex; justify-content: space-between; gap: 16rpx; align-items: center; }
-.coach-name { font-size: 38rpx; font-weight: 700; }
-.coach-status { padding: 8rpx 16rpx; border-radius: 999rpx; font-size: 20rpx; font-weight: 700; }
-.coach-status-idle { background: rgba(237, 248, 239, 0.92); color: #2e9d55; }
-.coach-status-busy { background: rgba(255, 240, 240, 0.92); color: #dd4d4f; }
-.coach-meta, .coach-skill { margin-top: 12rpx; font-size: 24rpx; line-height: 1.7; color: rgba(255, 255, 255, 0.92); }
-.detail-card { margin-top: 24rpx; padding: 28rpx; }
-.card-title { font-size: 30rpx; font-weight: 700; color: #22324a; }
-.detail-text, .material-note { margin-top: 14rpx; font-size: 24rpx; line-height: 1.8; color: #5c6d85; }
-.material-section + .material-section { margin-top: 24rpx; }
-.material-title { margin-top: 18rpx; font-size: 27rpx; font-weight: 700; color: #2456a6; }
+.page { padding: 16rpx 30rpx calc(44rpx + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+.loading-card, .detail-card, .empty-card { background: #fff; border-radius: 32rpx; box-shadow: var(--vs-shadow); }
+.loading-card, .empty-card { padding: 32rpx; text-align: center; font-size: 26rpx; color: var(--vs-muted); line-height: 1.6; }
+.detail-card, .hero-card + .empty-card, .detail-card + .empty-card { margin-top: 22rpx; }
+.hero-card { padding: 34rpx 32rpx; display: flex; gap: 24rpx; border-radius: 36rpx; background: var(--vs-hero); color: #fff; }
+.coach-avatar { width: 116rpx; height: 116rpx; border-radius: 50%; background: var(--vs-soft); flex-shrink: 0; }
+.hero-main { flex: 1; min-width: 0; }
+.coach-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16rpx; }
+.coach-name { font-size: 40rpx; font-weight: 700; min-width: 0; }
+.coach-status { flex: none; padding: 8rpx 16rpx; border-radius: 48rpx; font-size: 23rpx; font-weight: 600; }
+.coach-status-idle { background: var(--vs-accent); color: #103f31; }
+.coach-status-busy { background: var(--vs-warm); color: var(--vs-warm-ink); }
+.coach-meta, .coach-skill { margin-top: 12rpx; font-size: 25rpx; line-height: 1.65; color: #d7f0e1; }
+.coach-meta { display: flex; flex-wrap: wrap; gap: 0 20rpx; }
+.coach-meta text { white-space: nowrap; }
+.detail-card { padding: 18rpx 28rpx 28rpx; }
+.card-title { font-size: 34rpx; font-weight: 650; line-height: 65rpx; }
+.detail-text, .material-note { margin-top: 10rpx; font-size: 27rpx; line-height: 1.7; color: var(--vs-muted); }
+.material-section + .material-section { padding-top: 8rpx; margin-top: 24rpx; border-top: 1rpx solid var(--vs-line); }
+.material-title { margin-top: 16rpx; font-size: 29rpx; font-weight: 600; color: var(--vs-action); }
 .media-grid { margin-top: 16rpx; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14rpx; }
-.media-image { width: 100%; height: 190rpx; border-radius: 22rpx; background: #dbe7f9; }
+.media-image { width: 100%; height: 190rpx; border-radius: 22rpx; background: var(--vs-soft); }

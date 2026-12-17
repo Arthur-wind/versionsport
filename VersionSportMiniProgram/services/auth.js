@@ -20,6 +20,16 @@ function accountLogin(payload) {
   return request('/auth/account_login', { method: 'POST', data: payload, authenticated: false })
 }
 
+function sendPasswordResetCode(phone) {
+  return request('/auth/password-reset/send', { method: 'POST', data: { phone }, authenticated: false })
+}
+
+function confirmPasswordReset(phone, code, newPassword) {
+  return request('/auth/password-reset/confirm', {
+    method: 'POST', data: { phone, code, new_password: newPassword }, authenticated: false
+  })
+}
+
 function logout() {
   return request('/auth/logout', { method: 'POST', timeout: 3000, invalidateSession: false })
 }
@@ -30,5 +40,7 @@ module.exports = {
   wechatLogin,
   accountRegister,
   accountLogin,
+  sendPasswordResetCode,
+  confirmPasswordReset,
   logout
 }

@@ -14,6 +14,7 @@ WEIGHTS = {
     "plank": dict(angle=.5, alignment=.3, symmetry=.2),
 }
 MAX_FRAME_GAP = 1.25  # 超过此间隔，不能假定中间姿势或动作连续。
+BRIEF_DROPOUT = .32   # 只允许一帧关节缺失，前后两个实测点还需通过同侧和角速度检查。
 
 
 def score(exercise, details):
@@ -106,6 +107,10 @@ class Repetitions:
         self.stage = "ready"
         self.start = self.peak = None
         self.last_time = self.previous = None
+        self.pending_peak = None
+        self.last_step = 0.
+        self.lost = False
+        self.rejected = ""
         self.integrals, self.intervals = {}, {}
         self.motion_samples = 0
         self.sides = frozenset()
@@ -117,15 +122,66 @@ class Repetitions:
         self.start_time = now
         self.sides = pose.sides
 
+    def begin_work(self, now):
+        # 只保留校准结束时实测的起势。计时从工作阶段首帧开始，不跨阶段积分。
+        ready = (self.start is not None and self.previous is self.start and not self.lost
+                 and not self.rejected and self.last_time is not None
+                 and 0 <= now - self.last_time <= MAX_FRAME_GAP)
+        start = self.start if ready else None
+        self.summary = Summary(self.exercise)
+        self.interrupt()
+        if start:
+            self._arm(start, now)
+
+    def miss(self, now):
+        if self.lost or self.last_time is None or not 0 < now - self.last_time <= BRIEF_DROPOUT:
+            self.interrupt()
+        else:
+            self.lost = True
+
+    def _progress(self, pose):
+        c = self.cycle
+        return (pose.primary - c.start) / (c.peak - c.start)
+
+    def _check_peak(self, pose, now, progress, before):
+        # 单帧进入目标区先暂存。相邻帧也接近目标，或进出峰值两侧均有
+        # 连贯的运动轨迹，才可确认。浅幅动作中静止时的一帧抖动不足以计次。
+        if self.pending_peak:
+            candidate, time, depth, approaching = self.pending_peak
+            self.pending_peak = None
+            if progress >= .70 or (approaching and progress >= .30 * depth):
+                if not self.peak or depth > self.peak_progress:
+                    self.peak, self.peak_time, self.peak_progress = candidate, time, depth
+        if progress >= 1 and pose.peak_ok:
+            approaching = before >= .30 * progress and self.last_step >= .1
+            # 快速开合跳的峰值可能仅有一帧。双臂和双脚须同时打开，
+            # 仍需本周期内至少两次实际移动观测，避免丢掉低帧率下的正常开合。
+            if before >= .70 or self.exercise == "jumping_jack":
+                if not self.peak or progress > self.peak_progress:
+                    self.peak, self.peak_time, self.peak_progress = pose, now, progress
+            else:
+                self.pending_peak = (pose, now, progress, approaching)
+        self.stage = self.cycle.peak_stage if self.peak or self.pending_peak else self.cycle.start_stage
+        self.last_step = progress - before
+
     def observe(self, pose, now):
         """必须经过起点、目标区、回位。反复等待时刷新起点，排除站立休息。"""
-        if not isfinite(now):
+        self.rejected = ""
+        if (not isfinite(now) or not 0 <= pose.primary <= 180 or not pose.sides
+                or not all(isfinite(x) for x in pose.angles.values())
+                or not all(0 <= x <= 100 for x in pose.details.values())):
             self.interrupt()
+            self.rejected = "关节位置不稳定，请调整机位"
             return None
-        if self.last_time is not None and not 0 < now - self.last_time <= MAX_FRAME_GAP:
+        if self.last_time is not None and now <= self.last_time:
+            self.interrupt()
+            self.rejected = "画面时间异常，请重新回到起始位置"
+            return None
+        limit = BRIEF_DROPOUT if self.lost else MAX_FRAME_GAP
+        if self.last_time is not None and now - self.last_time > limit:
             self.interrupt()
         c = self.cycle
-        progress = (pose.primary - c.start) / (c.peak - c.start)
+        progress = self._progress(pose)
         if self.start and (now - self.start_time > 15 or self.sides.isdisjoint(pose.sides)):
             self.interrupt()
         if self.previous:
@@ -133,15 +189,18 @@ class Repetitions:
             # 快速采样时排除瞬间跳变。保留上一可信点，下一帧仍按实际时间差计算。
             max_rate = 1000 if self.exercise == "jumping_jack" else 500
             if abs(pose.primary - self.previous.primary) > max(32, max_rate * dt):
+                self.miss(now)
+                self.rejected = "关节位置跳变，请保持相机稳定"
                 return None
             # 对齐和对称要看整个往返。肩推的肩角只在推到顶点时才应接近目标。
             for key in ("alignment", "symmetry"):
                 if key == "alignment" and self.exercise == "shoulder_press":
                     continue
-                if key in self.previous.details and key in pose.details:
+                if not self.lost and key in self.previous.details and key in pose.details:
                     avg = (self.previous.details[key] + pose.details[key]) / 2
                     self.integrals[key] = self.integrals.get(key, 0.) + avg * dt
                     self.intervals[key] = self.intervals.get(key, 0.) + dt
+        self.lost = False
         if progress <= 0 and pose.start_ok:
             completed = None
             if self.peak and self.motion_samples >= 2:
@@ -151,16 +210,11 @@ class Repetitions:
             return completed
         if self.start is None:
             return None
+        self._check_peak(pose, now, progress, self._progress(self.previous or self.start))
         self.previous, self.last_time = pose, now
         self.sides = self.sides.intersection(pose.sides)
-        if progress >= .45:
+        if progress >= .35:
             self.motion_samples += 1
-        if progress >= 1 and pose.peak_ok:
-            self.stage = c.peak_stage
-            if self.peak is None or progress > self.peak_progress:
-                self.peak = pose
-                self.peak_time = now
-                self.peak_progress = progress
         return None
 
     def _finish(self, end, now):

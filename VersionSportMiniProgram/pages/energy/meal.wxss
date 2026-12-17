@@ -3,23 +3,23 @@
 .choices, .tabs, .foods, .field, .result { display: flex; align-items: center; }
 .choices { margin: 26rpx -7rpx; }
 .type { flex: 1; background: white; line-height: 76rpx; border-radius: 28rpx; margin: 0 7rpx; font-weight: 600; text-align: center; }
-.type.on { color: white; background: #175744; }
-.sheet { background: white; border-radius: 34rpx; padding: 26rpx; }
+.type.on { color: white; background: var(--vs-action); }
+.sheet { background: white; border-radius: 32rpx; box-shadow: var(--vs-shadow); padding: 26rpx; }
 .tabs { background: #f0f4ef; padding: 7rpx; border-radius: 22rpx; margin-bottom: 22rpx; }
 .tab { flex: 1; text-align: center; line-height: 68rpx; color: #586d63; }
-.active { background: white; color: #175744; font-weight: 600; border-radius: 18rpx; box-shadow: 0 3rpx 10rpx rgba(20,60,45,.08); }
+.active { background: white; color: var(--vs-action); font-weight: 600; border-radius: 18rpx; box-shadow: 0 3rpx 10rpx rgba(20,60,45,.08); }
 .foods { flex-wrap: wrap; margin: 0 -6rpx; }
 .food { margin: 6rpx; font-size: 25rpx; color: #334b42; padding: 16rpx 22rpx; background: #f6f7f3; border-radius: 18rpx; border: 2rpx solid transparent; }
-.picked { background: #e2f5eb; border-color: #24775b; color: #175744; font-weight: 600; }
+.picked { background: #e2f5eb; border-color: #24775b; color: var(--vs-action); font-weight: 600; }
 .note { font-size: 25rpx; padding: 22rpx 0 6rpx; line-height: 1.55; color: #5f7169; }
 .source { color: #687a72; font-size: 24rpx; margin-top: 6rpx; }
-.strong { font-weight: 600; color: #175744; }
+.strong { font-weight: 600; color: var(--vs-action); }
 .field, .result { justify-content: space-between; font-weight: 500; }
 .field { border-bottom: 1rpx solid #ebefec; min-height: 104rpx; }
 .input { margin: 0 12rpx; flex: 1; height: 84rpx; text-align: right; font-size: 30rpx; color: #193c2c; min-width: 0; }
 .unit { color: #62736b; }
 .result { padding-top: 32rpx; }
 .amount { font-size: 46rpx; font-weight: 700; margin-right: 10rpx; }
-.save { width: 100% !important; padding: 0; margin: 32rpx 0 0; border-radius: 48rpx; line-height: 96rpx; font-size: 31rpx; color: white; background: #175744; font-weight: 600; }
+.save { width: 100% !important; padding: 0; margin: 32rpx 0 0; border-radius: 48rpx; line-height: 96rpx; font-size: 31rpx; color: white; background: var(--vs-action); font-weight: 600; }
 .save::after { border: 0; }
 .delete, .state { padding: 30rpx 0; text-align: center; color: #b84520; }

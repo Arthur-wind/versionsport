@@ -9,6 +9,8 @@ from fastapi import Depends, HTTPException, Query
 from mysql.connector import Error
 from pydantic import BaseModel, ConfigDict, Field
 
+from workout_records import RECORD_FIELDS, is_timed_training, session_key
+
 
 CHINA_TIME = timezone(timedelta(hours=8))
 
@@ -95,11 +97,11 @@ def ensure_meal_table(get_db_connection) -> bool:
         return False
 
 
-def _exercise_summary(rows, weight, exercise_labels, normalize_duration):
+def _exercise_summary(rows, exercise_labels, normalize_duration):
     totals = {}
     for row in rows:
         exercise_type = row["exercise_type"]
-        if exercise_type not in EXERCISE_MET or (row["image_path"] and not row["video_path"]):
+        if exercise_type not in EXERCISE_MET or not is_timed_training(row):
             continue
         seconds = normalize_duration(row["duration"], row["video_path"])
         if seconds <= 0:
@@ -107,24 +109,30 @@ def _exercise_summary(rows, weight, exercise_labels, normalize_duration):
         group = totals.setdefault(exercise_type, {
             "exercise_type": exercise_type,
             "name": exercise_labels[exercise_type],
-            "sessions": 0,
+            "sessions": set(),
             "duration_seconds": 0,
             "met": EXERCISE_MET[exercise_type],
-            "calories": None,
+            "calories": Decimal(0),
         })
-        group["sessions"] += 1
+        group["sessions"].add(session_key(row))
         group["duration_seconds"] += seconds
-
-    for group in totals.values():
-        group["duration_seconds"] = round(group["duration_seconds"], 2)
-        if weight is not None:
+        # Weight can change between sessions. Never fill unknown historical
+        # weights with today's profile or present a partial sum as a total.
+        weight = row.get("weight_kg_snapshot")
+        if weight is None or weight <= 0:
+            group["calories"] = None
+        elif group["calories"] is not None:
             # Active kcal = (MET - 1 resting MET) × kg × hours, with
             # 1 MET ≈ 1 kcal/kg/hour. https://pmc.ncbi.nlm.nih.gov/articles/PMC11336313/
             # Net energy expenditure: https://doi.org/10.1186/1479-5868-8-110
-            seconds = Decimal(str(group["duration_seconds"]))
             active_met = Decimal(str(group["met"])) - 1
-            kcal = weight * active_met * seconds / 3600
-            group["calories"] = kcal.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+            group["calories"] += Decimal(str(weight)) * active_met * Decimal(str(seconds)) / 3600
+
+    for group in totals.values():
+        group["sessions"] = len(group["sessions"])
+        group["duration_seconds"] = round(group["duration_seconds"], 2)
+        if group["calories"] is not None:
+            group["calories"] = group["calories"].quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
     return list(totals.values())
 
 
@@ -149,23 +157,26 @@ def read_energy_day(day, user_id, get_db_connection, exercise_labels, normalize_
         )
         meals = cursor.fetchall()
         cursor.execute(
-            """SELECT exercise_type, duration, video_path, image_path
+            f"""SELECT {RECORD_FIELDS}
                FROM exercise_records
                WHERE user_id = %s AND created_at >= %s AND created_at < %s AND duration > 0
                ORDER BY created_at, id""",
             (user_id, selected, selected + timedelta(days=1)),
         )
-        exercises = _exercise_summary(cursor.fetchall(), weight, exercise_labels, normalize_duration)
-    intake = sum(meal["calories"] for meal in meals)
-    burn = None if exercises and weight is None else sum(item["calories"] for item in exercises)
+        exercises = _exercise_summary(cursor.fetchall(), exercise_labels, normalize_duration)
+    intake = sum(meal["calories"] for meal in meals) if meals else None
+    missing_record_weight = any(item["calories"] is None for item in exercises)
+    burn = None if missing_record_weight else sum(item["calories"] for item in exercises)
     return {
         "success": True,
         "date": selected,
         "weight_kg": weight,
         "missing_weight": weight is None,
+        "missing_record_weight": missing_record_weight,
+        "has_meals": bool(meals),
         "intake_kcal": intake,
         "exercise_kcal": burn,
-        "net_kcal": intake - burn if burn is not None else None,
+        "net_kcal": intake - burn if intake is not None and burn is not None else None,
         "meals": meals,
         "exercises": exercises,
     }

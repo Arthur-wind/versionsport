@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     phone VARCHAR(20) DEFAULT NULL,
+    phone_verified_at DATETIME(6) DEFAULT NULL,
     gender VARCHAR(10) DEFAULT NULL,
     height_cm INT DEFAULT NULL,
     weight_kg DECIMAL(5,1) DEFAULT NULL,
@@ -26,7 +27,10 @@ CREATE TABLE IF NOT EXISTS exercise_records (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     exercise_type VARCHAR(20) NOT NULL,
-    score DECIMAL(5,2) NOT NULL,
+    score DECIMAL(5,2) DEFAULT NULL,
+    record_source VARCHAR(16) DEFAULT NULL,
+    plan_id INT DEFAULT NULL,
+    weight_kg_snapshot DECIMAL(5,1) DEFAULT NULL,
     count INT NOT NULL,
     duration INT DEFAULT NULL,
     video_path VARCHAR(255) DEFAULT NULL,
@@ -64,3 +68,14 @@ WHERE NOT EXISTS (
     SELECT 1 FROM exercise_images AS image
     WHERE image.exercise_type = seed.exercise_type AND image.image_path = seed.image_path
 );
+
+CREATE TABLE IF NOT EXISTS body_measurements (
+    user_id INT NOT NULL,
+    measured_on DATE NOT NULL,
+    weight_kg DECIMAL(5,1) DEFAULT NULL,
+    waist_cm DECIMAL(5,1) DEFAULT NULL,
+    hip_cm DECIMAL(5,1) DEFAULT NULL,
+    revision BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (user_id, measured_on),
+    CONSTRAINT fk_body_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

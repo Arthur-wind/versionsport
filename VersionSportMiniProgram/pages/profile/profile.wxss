@@ -1,6 +1,6 @@
 .container { padding: 24rpx 30rpx calc(138rpx + env(safe-area-inset-bottom)); }
 .user-info, .identity-row, .coin-badge, .stats-grid, .menu-item { display: flex; align-items: center; }
-.header { background: #124c3d; border-radius: 36rpx; padding: 38rpx 30rpx 66rpx; color: #fff; }
+.header { background: var(--vs-hero); border-radius: 36rpx; padding: 38rpx 30rpx 66rpx; color: #fff; }
 .avatar { display: flex; background: #dff3e8; border-radius: 50%; border: 5rpx solid rgba(255,255,255,.9); }
 .avatar-img { width: 112rpx; height: 112rpx; border-radius: 50%; }
 .user-details { flex: 1; overflow: hidden; margin: 0 20rpx 0 26rpx; }
@@ -10,15 +10,15 @@
 .identity-badge-vip { color: #ffe7ab; }
 .coin-badge { margin-left: 12rpx; }
 .coin-icon { width: 26rpx; height: 26rpx; margin-right: 8rpx; }
-.edit-btn { background: #dff3e8; color: #175744; padding: 13rpx 25rpx; border-radius: 40rpx; font-size: 26rpx; font-weight: 600; }
-.stats-section, .menu-section { background: #fff; padding: 0 30rpx; border-radius: 32rpx; margin-top: 22rpx; box-shadow: 0 6rpx 18rpx rgba(20,53,42,.035); }
+.edit-btn { background: #dff3e8; color: var(--vs-action); padding: 13rpx 25rpx; border-radius: 40rpx; font-size: 26rpx; font-weight: 600; }
+.stats-section, .menu-section { background: #fff; padding: 0 30rpx; border-radius: 32rpx; margin-top: 22rpx; box-shadow: var(--vs-shadow); }
 .stats-section { margin-top: -34rpx; position: relative; padding: 27rpx 22rpx 32rpx; }
 .stats-title { font-size: 30rpx; font-weight: 650; margin: 0 0 24rpx 10rpx; }
 .stat-card { flex: 1; text-align: center; }
 .stat-card + .stat-card { border-left: 1rpx solid #e7ede8; }
 .stat-value { font-size: 42rpx; font-weight: 650; }
 .stat-label { margin-top: 8rpx; color: #65766f; font-size: 24rpx; }
-.menu-item { width: 100% !important; background: #fff; padding: 0; margin: 0; border-radius: 0; min-height: 101rpx; line-height: 1.35; font-size: 29rpx; color: #182e29; font-weight: 500; text-align: left; }
+.menu-item { width: 100% !important; background: #fff; padding: 0; margin: 0; border-radius: 0; min-height: 101rpx; line-height: 1.35; font-size: 29rpx; color: var(--vs-ink); font-weight: 500; text-align: left; }
 .menu-item::after { border: 0; }
 .menu-item + .menu-item { border-top: 1rpx solid #edf0ed; }
 .menu-icon { width: 39rpx; height: 39rpx; margin-right: 24rpx; }

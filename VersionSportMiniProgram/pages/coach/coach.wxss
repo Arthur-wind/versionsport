@@ -1,9 +1,5 @@
 @import "../../styles/chat.wxss";
 
-.chat-page {
-  background: linear-gradient(175deg, #E9F5EB 0%, #F7F7F2 38%);
-}
-
 .chat-nav .new-chat {
   display: flex;
   width: 72rpx;
@@ -16,7 +12,7 @@
   width: 26rpx;
   height: 26rpx;
   border-radius: 50%;
-  border: 3rpx solid #175744;
+  border: 3rpx solid var(--vs-action);
   border-left-color: transparent;
   position: relative;
   transform: rotate(-36deg);
@@ -29,13 +25,13 @@
   top: -4rpx;
   width: 11rpx;
   height: 11rpx;
-  border-left: 3rpx solid #175744;
-  border-bottom: 3rpx solid #175744;
+  border-left: 3rpx solid var(--vs-action);
+  border-bottom: 3rpx solid var(--vs-action);
   transform: rotate(9deg);
 }
 
 .welcome {
-  padding: 0 36rpx 32rpx;
+  padding: 16rpx 30rpx 32rpx;
 }
 
 .welcome-greeting {
@@ -43,7 +39,11 @@
   align-items: center;
   gap: 14rpx;
   min-height: 276rpx;
-  padding: 28rpx 10rpx 0;
+  padding: 34rpx 32rpx;
+  border-radius: 36rpx;
+  box-sizing: border-box;
+  background: var(--vs-hero);
+  color: #fff;
 }
 
 .welcome-copy {
@@ -52,16 +52,27 @@
 }
 
 .greeting-name {
-  font-size: 30rpx;
-  color: #44675A;
+  font-size: 26rpx;
+  color: #dcf4dc;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.greeting-name::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 30rpx;
+  height: 5rpx;
+  border-radius: 6rpx;
+  margin-right: 12rpx;
+  background: var(--vs-orange);
+}
+
 .welcome-title {
-  margin-top: 10rpx;
-  font-size: 48rpx;
+  margin-top: 12rpx;
+  font-size: 44rpx;
   font-weight: 700;
   line-height: 1.32;
 }
@@ -82,7 +93,7 @@
   width: 182rpx;
   height: 182rpx;
   border-radius: 50%;
-  background: #D5ECDB;
+  background: var(--vs-accent);
 }
 
 .coach-face {
@@ -90,7 +101,7 @@
   height: .82em;
   position: relative;
   border-radius: 48% 48% 44% 44%;
-  background: #175744;
+  background: var(--vs-action);
   transform: rotate(-9deg);
 }
 
@@ -100,7 +111,7 @@
   height: 17%;
   left: -1%;
   top: 15%;
-  background: #FF854C;
+  background: var(--vs-orange);
   border-radius: .13em;
   box-shadow: inset 0 -.035em #F76A2C;
 }
@@ -151,7 +162,7 @@
   width: 8rpx;
   height: 32rpx;
   border-radius: 50%;
-  background: #EE642F;
+  background: var(--vs-orange);
 }
 
 .spark::after {
@@ -175,10 +186,10 @@
 }
 
 .starter-caption {
-  margin: 12rpx 4rpx 22rpx;
-  font-size: 26rpx;
-  color: #526C62;
-  font-weight: 600;
+  margin: 22rpx 4rpx 12rpx;
+  font-size: 34rpx;
+  font-weight: 650;
+  line-height: 65rpx;
 }
 
 .starter-list .starter {
@@ -187,13 +198,12 @@
   align-items: center;
   gap: 22rpx;
   padding: 20rpx 26rpx 20rpx 22rpx;
-  border-radius: 28rpx;
+  border-radius: 32rpx;
   margin-bottom: 18rpx;
   box-sizing: border-box;
   text-align: left;
   background: white;
-  border: 1rpx solid #E9EDE8;
-  box-shadow: 0 6rpx 18rpx rgba(35, 68, 57, .035);
+  box-shadow: var(--vs-shadow);
 }
 
 .starter-list .starter-pressed {
@@ -208,12 +218,14 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  background: #DFF3E8;
-  color: #175744;
+  background: var(--vs-soft);
+  color: var(--vs-action);
 }
 
 .starter-text {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 500;
   font-size: 29rpx;
   line-height: 1.45;
@@ -278,8 +290,8 @@
 }
 
 .symbol-1 {
-  background: #FFE8D9;
-  color: #CD5326;
+  background: var(--vs-warm);
+  color: var(--vs-warm-ink);
 }
 
 .symbol-1 .starter-icon {
@@ -308,8 +320,7 @@
 }
 
 .symbol-2 {
-  background: #E2EFF6;
-  color: #316F8B;
+  background: #dff3e8;
 }
 
 .symbol-2 .starter-icon {
@@ -334,11 +345,6 @@
   transform: scaleY(-1);
   top: 9rpx;
   left: 1rpx;
-}
-
-.symbol-3 {
-  background: #F3EBD5;
-  color: #936722;
 }
 
 .symbol-3 .starter-icon {
@@ -376,7 +382,7 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  color: #175744;
+  color: var(--vs-action);
   margin-top: 18rpx;
   border-top: 1rpx solid #E0E8E0;
   padding-top: 16rpx;
@@ -467,6 +473,6 @@
   background: #EDF6EF;
   border-radius: 40rpx;
   font-size: 25rpx;
-  color: #175744;
+  color: var(--vs-action);
   font-weight: 500;
 }

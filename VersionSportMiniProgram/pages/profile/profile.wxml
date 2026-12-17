@@ -1,15 +1,16 @@
+<import src="../../components/avatar.wxml" />
 <view class="container">
   <view class="header">
     <view class="user-info">
       <view class="avatar" bindtap="onAvatarTap">
-        <image class="avatar-img" src="{{avatarUrl}}" mode="aspectFill"></image>
+        <template is="userAvatar" data="{{src: avatarUrl, avatarClass: 'avatar-img'}}" />
       </view>
       <view class="user-details" bindtap="openUserEntry">
         <view class="username">{{userName}}</view>
         <view wx:if="{{identityBadgeText || showCoinBadge}}" class="identity-row">
           <view wx:if="{{identityBadgeText}}" class="identity-badge {{identityBadgeClass}}">{{identityBadgeText}}</view>
           <view wx:if="{{showCoinBadge}}" class="coin-badge">
-            <image class="coin-icon" src="/images/icons/coin.png" mode="aspectFit"></image>
+            <image class="coin-icon" src="/images/ui/coin.svg" mode="aspectFit"></image>
             <text class="coin-text">{{coinBalance}}</text>
           </view>
         </view>
@@ -39,11 +40,20 @@
   </view>
 
   <view class="menu-section">
+    <navigator class="menu-item" wx:if="{{isLoggedIn}}" url="/pages/measurements/measurements">
+      <image class="menu-icon" src="/images/ui/person.svg"/><text class="menu-text">体重与围度</text><view class="arrow"></view>
+    </navigator>
+    <navigator class="menu-item" wx:if="{{isLoggedIn}}" url="/pages/slim-plan/slim-plan">
+      <image class="menu-icon" src="/images/ui/sport.svg"/><text class="menu-text">个性化减脂计划 · VIP</text><view class="arrow"></view>
+    </navigator>
+    <navigator class="menu-item" wx:if="{{isLoggedIn}}" url="/pages/weekly-report/weekly-report">
+      <image class="menu-icon" src="/images/ui/vip.svg"/><text class="menu-text">每周减脂报告 · VIP</text><view class="arrow"></view>
+    </navigator>
     <view class="menu-item" bindtap="onHistory">
       <image class="menu-icon" src="/images/ui/history.svg"/><text class="menu-text">{{text.history}}</text><view class="arrow"></view>
     </view>
     <view class="menu-item" bindtap="onEnergy">
-      <image class="menu-icon" src="/images/ui/meal.svg"/><text class="menu-text">热量记录</text><view class="arrow"></view>
+      <image class="menu-icon" src="/images/ui/meal.svg"/><text class="menu-text">饮食日记</text><view class="arrow"></view>
     </view>
     <view class="menu-item" bindtap="onGoals">
       <image class="menu-icon" src="/images/ui/calendar.svg"/><text class="menu-text">{{text.goals}}</text><view class="arrow"></view>
@@ -59,6 +69,9 @@
     <view class="menu-item" wx:if="{{showVipEntry}}" bindtap="onVipEntry">
       <image class="menu-icon" src="/images/ui/vip.svg"/><text class="menu-text">VIP 会员</text><view class="arrow"></view>
     </view>
+    <view class="menu-item" bindtap="onPrivacy">
+      <image class="menu-icon" src="/images/ui/badge.svg"/><text class="menu-text">隐私与数据</text><view class="arrow"></view>
+    </view>
     <button class="menu-item" open-type="feedback">
       <image class="menu-icon" src="/images/ui/guide.svg"/><text class="menu-text">{{text.feedback}}</text><view class="arrow"></view>
     </button>
@@ -66,4 +79,3 @@
   <view class="version">{{text.version}}</view>
   <root-nav current="profile"></root-nav>
 </view>
-

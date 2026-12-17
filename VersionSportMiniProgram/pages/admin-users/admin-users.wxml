@@ -1,7 +1,9 @@
+<import src="../../components/avatar.wxml" />
 <view class="page">
   <view class="hero-card">
+    <view class="kicker"><view class="accent"></view>管理后台</view>
     <view class="hero-title">用户管理</view>
-    <view class="hero-desc">搜索用户、查看完整资料与运动记录，并在这里快速调整用户身份。</view>
+    <view class="hero-desc">查看个人资料、运动记录或修改用户身份</view>
   </view>
 
   <view class="search-shell">
@@ -12,6 +14,7 @@
     <input
       class="search-input"
       placeholder="搜索用户名、手机号或邮箱"
+      placeholder-class="search-placeholder"
       confirm-type="search"
       value="{{keyword}}"
       bindinput="onKeywordInput"
@@ -31,7 +34,7 @@
     >{{item.label}}</view>
   </view>
 
-  <view wx:if="{{loading}}" class="state-card">正在加载用户列表...</view>
+  <view wx:if="{{loading}}" class="state-card">正在加载用户列表…</view>
   <view wx:elif="{{!users.length}}" class="state-card">没有找到符合条件的用户。</view>
 
   <view wx:else class="user-list">
@@ -42,24 +45,23 @@
       data-user-id="{{item.id}}"
       bindtap="openUserDetail"
     >
-      <button
-        wx:if="{{item.canEditRole}}"
-        class="card-role-btn"
-        data-user-id="{{item.id}}"
-        catchtap="onChangeRoleTap"
-      >修改身份</button>
-
-      <image class="user-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-
-      <view class="user-main">
+      <view class="card-header">
+        <template is="userAvatar" data="{{src: item.avatarUrl, avatarClass: 'user-avatar'}}" />
         <view class="name-row">
           <view class="user-name">{{item.username || ('用户' + item.id)}}</view>
           <view class="role-pill role-{{item.role}}">{{item.roleText}}</view>
         </view>
-
+        <button
+          wx:if="{{item.canEditRole}}"
+          class="card-role-btn"
+          data-user-id="{{item.id}}"
+          catchtap="onChangeRoleTap"
+        >修改身份</button>
+      </view>
+      <view class="user-main">
         <view class="user-meta">{{item.metaLine}}</view>
         <view class="user-meta">{{item.contactLine}}</view>
-        <view wx:if="{{item.updatedText}}" class="user-meta">最近更新：{{item.updatedText}}</view>
+        <view wx:if="{{item.updatedText}}" class="user-meta">最近更新 {{item.updatedText}}</view>
 
         <view class="badge-row">
           <view wx:for="{{item.badges}}" wx:key="text" class="badge badge-{{item.type}}">{{item.text}}</view>

@@ -1,10 +1,12 @@
+<import src="../../components/avatar.wxml" />
 <view class="page">
-  <view wx:if="{{loading}}" class="state-card">正在加载用户详情...</view>
+  <view wx:if="{{loading}}" class="state-card">正在加载用户详情…</view>
 
   <view wx:else>
-    <view class="hero-card">
-      <image class="hero-avatar" src="{{user.avatarUrl}}" mode="aspectFill"></image>
+    <view class="hero-card person-card">
+      <template is="userAvatar" data="{{src: user.avatarUrl, avatarClass: 'hero-avatar'}}" />
       <view class="hero-main">
+        <view class="kicker"><view class="accent"></view>用户资料</view>
         <view class="hero-name-row">
           <view class="hero-name">{{user.username || ('用户' + user.id)}}</view>
           <view class="role-pill role-{{user.role}}">{{user.roleText}}</view>
@@ -19,7 +21,7 @@
 
     <view class="panel-card">
       <view class="panel-title">基础信息</view>
-      <view class="info-grid">
+      <view class="info-list">
         <view wx:for="{{detailItems}}" wx:key="label" class="info-item">
           <view class="info-label">{{item.label}}</view>
           <view class="info-value">{{item.value}}</view>
@@ -33,14 +35,14 @@
         <view wx:for="{{summaryCards}}" wx:key="title" class="summary-card">
           <view class="summary-title">{{item.title}}</view>
           <view class="summary-value">{{item.countText}}</view>
-          <view class="summary-meta">训练次数</view>
-          <view class="summary-sub">{{item.durationText}} / {{item.scoreText}}</view>
+          <view class="summary-sub">{{item.durationText}}</view>
+          <view class="summary-sub">{{item.scoreText}}</view>
         </view>
       </view>
     </view>
 
     <view class="panel-card" wx:if="{{weekStats.length}}">
-      <view class="panel-title">近7天训练项目</view>
+      <view class="panel-title">近 7 天训练项目</view>
       <view wx:for="{{weekStats}}" wx:key="exercise_type" class="stat-row">
         <view>
           <view class="stat-name">{{item.name}}</view>
@@ -51,7 +53,7 @@
     </view>
 
     <view class="panel-card" wx:if="{{monthStats.length}}">
-      <view class="panel-title">近30天训练项目</view>
+      <view class="panel-title">近 30 天训练项目</view>
       <view wx:for="{{monthStats}}" wx:key="exercise_type" class="stat-row">
         <view>
           <view class="stat-name">{{item.name}}</view>
@@ -63,7 +65,7 @@
 
     <view class="panel-card" wx:if="{{coachApplication}}">
       <view class="panel-title">教练申请资料</view>
-      <view class="info-grid">
+      <view class="info-list">
         <view wx:for="{{applicationFacts}}" wx:key="label" class="info-item">
           <view class="info-label">{{item.label}}</view>
           <view class="info-value info-value-multiline">{{item.value}}</view>

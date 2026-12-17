@@ -1,4 +1,5 @@
 const { getTrainingPlanHome } = require('../../services/training.js')
+const { requestConsent } = require('../../utils/privacy.js')
 const { getToken: getSessionToken } = require('../../core/session.js')
 const { analyzeImage, analyzeVideo } = require('../../services/analysis.js')
 const { exerciseOptions, exerciseGuideMap } = require('../../utils/exercises.js')
@@ -81,6 +82,12 @@ Page({
   },
 
   onShow() {
+    const token = getSessionToken()
+    if (token !== this.viewerToken) {
+      this.viewerToken = token
+      this.uploadRequest = null
+      this.setData({ showUploadModal: false, uploadedFile: null, uploadedFilePath: '', uploadedVideoCoverPath: '' })
+    }
     this.syncAvatar()
     this.loadPlanSummary()
   },
@@ -116,8 +123,10 @@ Page({
       return null
     }
 
+    const token = getSessionToken()
     this.planSummaryRequest = getTrainingPlanHome(userId)
       .then((response) => {
+        if (token !== getSessionToken()) return
         const overview = response.overview || {}
         const pendingCount = Number(overview.pending_count || 0)
         const todayPendingCount = Number(overview.today_pending_count || 0)
@@ -155,7 +164,7 @@ Page({
       content: '登录后才会把运动记录同步到你的个人账户，是否现在去登录？',
       confirmText: '去登录',
       success: (res) => {
-        if (res.confirm) wx.navigateTo({ url: '/pages/login/login' })
+        if (res.confirm) wx.navigateTo({ url: '/pages/login/login?returnTo=exercise' })
       }
     })
     return false
@@ -342,6 +351,10 @@ Page({
 
     const token = getSessionToken()
     this.setData({ isUploading: true })
+    if (token !== this.viewerToken || !await requestConsent('upload') || token !== getSessionToken() || !this.data.showUploadModal) {
+      this.setData({ isUploading: false })
+      return
+    }
     wx.showLoading({ title: '正在分析…', mask: true })
 
     let result
@@ -373,8 +386,8 @@ Page({
   },
 
   goToTrainingPlans() {
-    if (!this.ensureLoginBeforeUpload()) return
-    wx.navigateTo({ url: '/pages/training-plan/training-plan' })
+    const url = this.getCurrentUserId() ? '/pages/training-plan/training-plan?tab=plans' : '/pages/login/login?returnTo=plan'
+    wx.navigateTo({ url })
   },
 
   onAvatarClick() {

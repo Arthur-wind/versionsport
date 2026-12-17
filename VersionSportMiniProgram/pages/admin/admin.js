@@ -42,7 +42,6 @@ Page({
 
   onLoad() {
     this.initChartSize()
-    this.loadDashboard()
   },
 
   onShow() {
@@ -51,8 +50,9 @@ Page({
 
   initChartSize() {
     const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
-    const chartWidth = Math.max(300, Number(info.windowWidth || 375) - 64)
-    this.setData({ chartWidth, chartHeight: 220 })
+    // 页面和卡片左右共占 116rpx，留少量余量给设备像素取整。
+    const chartWidth = Math.floor(Number(info.windowWidth || 375) * 0.84)
+    this.setData({ chartWidth, chartHeight: 190 })
   },
 
   async loadDashboard() {
@@ -61,7 +61,8 @@ Page({
 
     this.setData({ currentUser: user, loading: true })
     await Promise.all([this.loadOverview(), this.loadApplications()])
-    this.setData({ loading: false })
+    // 图表在 wx:else 内，等画布渲染完成后再绘制。
+    this.setData({ loading: false }, () => this.drawCharts())
   },
 
   async loadOverview() {
@@ -74,7 +75,6 @@ Page({
         dailySeries: response.daily_series || [],
         monthlySeries: response.monthly_series || []
       })
-      this.drawCharts()
     } catch (error) {
       wx.showToast({ title: (error && error.message) || '统计加载失败', icon: 'none' })
     }
@@ -126,21 +126,21 @@ Page({
   },
 
   drawCharts() {
-    this.drawLineChart('dailyChart', this.data.dailySeries, '#2f80ed')
-    this.drawLineChart('monthlyChart', this.data.monthlySeries, '#f26a4b')
+    this.drawLineChart('dailyChart', this.data.dailySeries)
+    this.drawLineChart('monthlyChart', this.data.monthlySeries, '#288060')
   },
 
-  drawLineChart(canvasId, series = [], color = '#2f80ed') {
+  drawLineChart(canvasId, series = [], color = '#175744') {
     const width = Number(this.data.chartWidth || 320)
     const height = Number(this.data.chartHeight || 220)
     const ctx = wx.createCanvasContext(canvasId, this)
-    const padding = { left: 40, right: 20, top: 20, bottom: 36 }
+    const padding = { left: 40, right: 22, top: 12, bottom: 30 }
 
     ctx.setFillStyle('#ffffff')
     ctx.fillRect(0, 0, width, height)
 
     if (!series.length) {
-      ctx.setFillStyle('#90a0b8')
+      ctx.setFillStyle('#60766b')
       ctx.setFontSize(14)
       ctx.fillText('暂无数据', width / 2 - 25, height / 2)
       ctx.draw()
@@ -149,34 +149,43 @@ Page({
 
     const values = series.map((item) => Number(item.value || 0))
     const maxValue = Math.max(1, ...values)
-    const minX = padding.left
+    const intervals = Math.min(3, maxValue)
+    const stepY = Math.ceil(maxValue / intervals)
+    const topValue = stepY * intervals
+    const minX = Math.max(padding.left, String(topValue).length * 7 + 10)
     const maxX = width - padding.right
     const minY = padding.top
     const maxY = height - padding.bottom
     const stepX = series.length > 1 ? (maxX - minX) / (series.length - 1) : 0
 
-    ctx.setStrokeStyle('#e5ecf7')
+    ctx.setStrokeStyle('#e1eae4')
+    ctx.setFillStyle('#60766b')
+    ctx.setFontSize(12)
     ctx.setLineWidth(1)
     ctx.beginPath()
-    ctx.moveTo(minX, minY)
-    ctx.lineTo(minX, maxY)
-    ctx.lineTo(maxX, maxY)
+    for (let i = 0; i <= intervals; i++) {
+      const y = maxY - (i / intervals) * (maxY - minY)
+      const label = String(i * stepY)
+      ctx.fillText(label, minX - 10 - label.length * 7, y + 4)
+      ctx.moveTo(minX, y)
+      ctx.lineTo(maxX, y)
+    }
     ctx.stroke()
 
     ctx.setStrokeStyle(color)
     ctx.setLineWidth(3)
     ctx.beginPath()
-    series.forEach((item, index) => {
+    values.forEach((value, index) => {
       const x = minX + stepX * index
-      const y = maxY - ((Number(item.value || 0) / maxValue) * (maxY - minY))
+      const y = maxY - ((value / topValue) * (maxY - minY))
       if (index === 0) ctx.moveTo(x, y)
       else ctx.lineTo(x, y)
     })
     ctx.stroke()
 
-    series.forEach((item, index) => {
+    values.forEach((value, index) => {
       const x = minX + stepX * index
-      const y = maxY - ((Number(item.value || 0) / maxValue) * (maxY - minY))
+      const y = maxY - ((value / topValue) * (maxY - minY))
       ctx.setFillStyle(color)
       ctx.beginPath()
       ctx.arc(x, y, 3.5, 0, Math.PI * 2)
@@ -184,13 +193,13 @@ Page({
     })
 
     const labelIndexes = [0, Math.floor((series.length - 1) / 2), series.length - 1].filter((value, index, arr) => arr.indexOf(value) === index)
-    ctx.setFillStyle('#7a8ba5')
+    ctx.setFillStyle('#60766b')
     ctx.setFontSize(12)
     labelIndexes.forEach((index) => {
       const item = series[index]
       const x = minX + stepX * index
       const label = String(item.label || item.date || item.month || '')
-      ctx.fillText(label, Math.max(0, x - 16), height - 12)
+      ctx.fillText(label, Math.max(0, x - label.length * 3.5), height - 8)
     })
 
     ctx.draw()

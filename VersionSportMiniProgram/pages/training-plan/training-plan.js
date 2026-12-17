@@ -1,3 +1,4 @@
+const session = require('../../core/session.js')
 const { completeTrainingPlan, getTrainingPlanHome, toggleTrainingPlanFavorite } = require('../../services/training.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
 
@@ -62,7 +63,7 @@ function decoratePlan(plan = {}, userRole = 'normal', currentUserId = 0) {
   const totalDurationSeconds = Number(plan.total_duration_seconds || 0)
   const isCompleted = plan.status === 'completed'
   const isCoachAssigned = plan.source_type === 'coach'
-  const ownerHint = userRole === 'coach' || userRole === 'admin'
+  const ownerHint = plan.source_type === 'vip_slim' ? 'VIP · 个性化减脂计划' : userRole === 'coach' || userRole === 'admin'
     ? (plan.student_name ? `学员：${plan.student_name}` : '')
     : (plan.coach_name ? `教练：${plan.coach_name}` : '')
   let rewardHint = ''
@@ -103,6 +104,7 @@ Page({
       emptyShared: '这里会显示教练下发或你分享出的训练计划。'
     },
     loading: false,
+    completion: null, completing: false,
     currentUser: null,
     userRole: 'normal',
     activeTab: 'templates',
@@ -128,6 +130,13 @@ Page({
   },
 
   onShow() {
+    if (this.data.plans.some(plan => plan.source_type === 'vip_slim')) {
+      this.setData({ plans: this.data.plans.filter(plan => plan.source_type !== 'vip_slim'), completion: null })
+    }
+    if (this.viewerToken !== session.getToken()) {
+      this.viewerToken = session.getToken()
+      this.setData({ currentUser: null, plans: [], sharedPlans: [], templates: [], favoriteTemplates: [], completion: null })
+    }
     this.bootstrapPage()
   },
 
@@ -150,6 +159,7 @@ Page({
       return
     }
 
+    const token = this.viewerToken
     const pendingTab = String(wx.getStorageSync(ACTIVE_TAB_KEY) || '').trim()
     if (VALID_TABS.includes(pendingTab)) {
       wx.removeStorageSync(ACTIVE_TAB_KEY)
@@ -159,6 +169,7 @@ Page({
 
     try {
       const user = await app.loadUserProfile(true) || (app.globalData && app.globalData.userInfo) || null
+      if (!session.isTokenCurrent(token)) return
       this.setData({ currentUser: user, userRole: (user && user.role) || 'normal' })
       await this.loadPlanHome()
     } catch (error) {
@@ -166,13 +177,22 @@ Page({
     }
   },
 
+  startFollow(event) {
+    const id = Number(event.currentTarget.dataset.planId)
+    if (!session.isTokenCurrent(this.viewerToken) || this.data.loading || this.data.completing) return
+    if (this.data.plans.some(plan => plan.id === id && plan.canComplete)) {
+      wx.navigateTo({ url: '/pages/follow/follow?id=' + id })
+    }
+  },
+
   async loadPlanHome() {
     const userId = Number(this.data.currentUser && this.data.currentUser.id)
-    if (!userId) return
-
-    this.setData({ loading: true })
+    if (!userId || session.getUserId() !== userId) return
+    const token = session.getToken()
+    this.setData({ loading: true, plans: [], completion: null })
     try {
       const response = await getTrainingPlanHome(userId)
+      if (!session.isTokenCurrent(token)) return
       const favoriteIds = new Set((response.favorite_templates || []).map((item) => Number(item.id || 0)))
       this.setData({
         overview: response.overview || this.data.overview,
@@ -247,29 +267,76 @@ Page({
     }
   },
 
-  async completePlan(e) {
-    const planId = Number(e.currentTarget.dataset.planId || 0)
-    const userId = Number(this.data.currentUser && this.data.currentUser.id)
-    if (!planId || !userId) return
+  completePlan(e) {
+    if (this.data.completing || this.data.completion || !session.isTokenCurrent(this.viewerToken)) return
+    const id = Number(e.currentTarget.dataset.planId)
+    const plan = this.data.plans.find(item => item.id === id) || this.data.sharedPlans.find(item => item.id === id)
+    if (!plan || !plan.canComplete) return
+    const records = (plan.matching_records || []).map(row => ({
+      ...row, selected: false, time: String(row.created_at).slice(11, 16),
+      durationText: formatDuration(Math.round(row.duration_seconds))
+    }))
+    this.updateSelection(plan, records)
+  },
 
-    wx.showModal({
-      title: '训练完成打卡',
-      content: '确认本次计划已经完成并立即打卡吗？完成后训练时长会计入总时长。',
-      success: async (res) => {
-        if (!res.confirm) return
-        try {
-          const response = await completeTrainingPlan({ user_id: userId, plan_id: planId })
-          wx.showToast({ title: response.message || '打卡成功', icon: 'success' })
-          const app = getApp()
-          if (app.loadUserProfile) {
-            try { await app.loadUserProfile(true) } catch (loadError) {}
-          }
-          await this.loadPlanHome()
-        } catch (error) {
-          wx.showToast({ title: error.message || '打卡失败', icon: 'none' })
-        }
+  updateSelection(plan, records) {
+    const chosen = records.filter(row => row.selected)
+    const covered = new Set(chosen.map(row => row.exercise_type))
+    const manual = plan.items.filter(item => !covered.has(item.exercise_type))
+    const seconds = manual.reduce((sum, item) => sum + Number(item.total_duration_seconds), 0)
+    this.setData({ completion: {
+      plan, records, selected: chosen.map(row => row.id),
+      extra: seconds ? '手动补记' + manual.map(item => exerciseLabelMap[item.exercise_type] || item.exercise_name).join('、') +
+        '，共 ' + formatDuration(seconds) : '仅关联已选记录，不增加时长'
+    } })
+  },
+
+  chooseRecord(e) {
+    if (this.data.completing) return
+    const { plan, records } = this.data.completion
+    const id = Number(e.currentTarget.dataset.id)
+    this.updateSelection(plan, records.map(row => row.id === id ? { ...row, selected: !row.selected } : row))
+  },
+
+  cancelCompletion() {
+    if (!this.data.completing) this.setData({ completion: null })
+  },
+
+  async confirmCompletion() {
+    const completion = this.data.completion
+    const token = this.viewerToken
+    if (!completion || this.data.completing || !session.isTokenCurrent(token)) return
+    const { plan, records, selected } = completion
+    this.setData({ completing: true })
+    try {
+      if (records.length && !selected.length) {
+        const separate = await new Promise(resolve => wx.showModal({
+          title: '另记一场独立训练？',
+          content: '今天已有相同动作的训练。只有另外完成了一场训练，才需要再计入 ' + plan.totalDurationLabel + '。',
+          confirmText: '另记一场', cancelText: '返回关联', confirmColor: '#175744',
+          success: result => resolve(result.confirm), fail: () => resolve(false)
+        }))
+        if (!separate || !session.isTokenCurrent(token)) return
       }
-    })
+      const response = await completeTrainingPlan({
+        plan_id: plan.id, ...(records.length ? { record_ids: selected } : {})
+      })
+      if (!session.isTokenCurrent(token)) return
+      if (!response || response.success !== true) throw new Error('打卡未完成，请重试')
+      this.setData({ completion: null })
+      wx.showToast({ title: response.message || '打卡成功', icon: 'none' })
+      await this.loadPlanHome()
+      if (session.isTokenCurrent(token)) getApp().loadUserProfile()
+    } catch (error) {
+      if (!session.isTokenCurrent(token)) return
+      if (error.statusCode === 409) {
+        this.setData({ completion: null })
+        await this.loadPlanHome()
+      }
+      wx.showToast({ title: error.message || '打卡失败，请重试', icon: 'none' })
+    } finally {
+      this.setData({ completing: false })
+    }
   },
 
   getCurrentTabList() {
@@ -288,4 +355,3 @@ Page({
     return this.data.text.emptyTemplates
   }
 })
-

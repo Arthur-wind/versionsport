@@ -24,7 +24,14 @@ function completeTrainingPlan(payload = {}) {
   return request('/training-plans/complete', { method: 'POST', data: payload })
 }
 
+function finishFollow(planId, seconds, receipts) {
+  return request('/training-plans/follow/finish', {
+    method: 'POST', data: { plan_id: planId, seconds, ...(receipts ? { receipts } : {}) }
+  })
+}
+
 module.exports = {
+  finishFollow,
   getTrainingPlanHome,
   createTrainingPlanTemplate,
   toggleTrainingPlanFavorite,

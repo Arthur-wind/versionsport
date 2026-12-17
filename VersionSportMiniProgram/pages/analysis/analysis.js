@@ -160,6 +160,13 @@ Page({
     const coachId = Number(e.currentTarget.dataset.coachId || 0)
     const userId = Number(this.data.currentUser && this.data.currentUser.id)
     if (!coachId || !userId) return
+    const approved = await new Promise(resolve => wx.showModal({
+      title: '向这位教练共享资料？',
+      content: '申请后，教练可查看你的头像、昵称、已填写的身体资料与近 7 天训练概况，绑定后还可查看近期训练记录。可在「我的 → 隐私与数据」中停止共享。',
+      confirmText: '确认申请', confirmColor: '#175744',
+      success: result => resolve(result.confirm), fail: () => resolve(false)
+    }))
+    if (!approved || Number(getApp().globalData.userId) !== userId) return
 
     try {
       const response = await requestCoachBinding({ student_id: userId, coach_id: coachId })
@@ -273,7 +280,7 @@ Page({
   },
 
   openHistory() {
-    wx.redirectTo({ url: '/pages/history/history' })
+    wx.redirectTo({ url: this.data.showCount ? '/pages/history/history' : '/pages/record-manage/record-manage' })
   },
 
   previewFrame(e) {
@@ -301,4 +308,3 @@ Page({
     }
   }
 })
-

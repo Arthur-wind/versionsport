@@ -2,13 +2,13 @@ const config = require('./config.js')
 const { authHeader, getConfiguredBaseUrl } = require('../core/http.js')
 const { getToken } = require('../core/session.js')
 
-function openExerciseSocket(exerciseType, sessionId, handlers) {
+function openExerciseSocket(exerciseType, sessionId, handlers, mode = 'analyze') {
   getConfiguredBaseUrl()
   const token = getToken()
   if (!token) throw new Error('请先登录')
 
   const socket = wx.connectSocket({
-    url: `${config.WS_BASE}/ws/analyze/${sessionId}/${exerciseType}`,
+    url: `${config.WS_BASE}/ws/${mode === 'follow' ? 'follow' : 'analyze'}/${sessionId}/${exerciseType}`,
     header: authHeader(token),
     fail: handlers.error
   })

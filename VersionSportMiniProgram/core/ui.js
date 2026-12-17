@@ -7,7 +7,7 @@ function formatErrorMessage(error, fallbackMessage) {
 
 function showError(error, fallbackMessage) {
   const message = formatErrorMessage(error, fallbackMessage)
-  const modalCodes = new Set(['INVALID_DOMAIN', 'TLS_ERROR'])
+  const modalCodes = new Set(['INVALID_DOMAIN', 'TLS_ERROR', 'SERVER_NOT_CONFIGURED'])
 
   if (error && modalCodes.has(error.code)) {
     wx.showModal({

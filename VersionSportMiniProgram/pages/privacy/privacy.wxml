@@ -1,0 +1,72 @@
+<view class="privacy">
+  <view class="intro">
+    <view class="headline">选择你愿意开启的功能</view>
+    <view class="copy">以下选项默认关闭，分账号保存在本机。关闭后停止后续处理，已保存的数据可在下方管理。</view>
+    <block wx:if="{{!loggedIn}}">
+      <view wx:if="{{fromAuth}}" class="login" role="button" bindtap="returnToPrevious">返回继续登录或注册 ›</view>
+      <navigator wx:else class="login" url="/pages/login/login">登录后管理设置 ›</navigator>
+    </block>
+  </view>
+
+  <view class="sheet">
+    <view class="section" wx:for="{{choices}}" wx:key="key">
+      <view class="line">
+        <view class="name">{{item.title}}</view>
+        <switch wx:if="{{loggedIn}}" aria-label="{{item.title}}" data-key="{{item.key}}" checked="{{item.enabled}}" disabled="{{busy}}" color="#175744" bindchange="changeChoice"/>
+        <text wx:else class="off">未开启</text>
+      </view>
+      <view class="copy">{{item.detail}}</view>
+    </view>
+    <button class="action" open-type="openSetting">管理微信相机等权限 <text>›</text></button>
+  </view>
+
+  <view class="heading">哪些资料会被使用</view>
+  <view class="sheet">
+    <view class="section">
+      <view class="name">登录与个人资料</view>
+      <view class="copy">微信登录时，服务器用临时登录凭证换取微信用户标识，用于识别账号。本机保存登录状态和账号资料。填写的昵称、头像、手机号码和身体资料会保存在服务器。身高、体重等可用于运动建议和消耗估算。</view>
+      <view class="copy">手机号为选填项。你申请验证或找回密码时，我们会通过腾讯云短信向该号码发送验证码。验证码 5 分钟内有效，服务器仅保存验证码的校验值。为限制频繁发送，服务器还会保存手机号和网络地址的摘要。你可在「编辑资料」解除绑定。重置密码后需重新登录。</view>
+      <view class="copy">服务器按账号保存训练、计划和饮食记录，供你跨设备查看。管理员可在后台查看账号资料和近期训练记录。</view>
+      <view class="copy">保存计时训练时，会一并记录当时已填写的体重，用于保持历史消耗估算一致。清空资料里的体重不影响已有记录，可在下方按场删除。</view>
+      <view class="copy">体重、腰围和臀围按日期单独保存，用于查看趋势和生成会员周报，可逐日修改或删除。测量记录不会改动个人资料和训练时体重。仅计时跟练无需相机。AI 跟练会在定位和训练时实时分析画面，进度和成绩凭证暂留在本次会话，确认打卡后才保存成绩。</view>
+    </view>
+    <view class="section">
+      <view class="name">真人教练与附件</view>
+      <view class="copy">申请绑定时，教练可以看到申请备注、昵称、头像、性别、年龄、身高、体重和训练概况。绑定后还可查看近期训练成绩与反馈。</view>
+      <view class="copy">双方发送的消息和附件由服务器保存。申请入驻教练时，管理员可审核上传的资料。通过后，你的头像、昵称、身体资料、专长与自我介绍可在教练详情中展示。</view>
+    </view>
+    <button wx:if="{{loggedIn}}" class="action" bindtap="stopSharing" disabled="{{busy}}">停止向教练共享 <text>›</text></button>
+  </view>
+
+  <view class="heading">管理我的数据</view>
+  <view class="sheet">
+    <block wx:if="{{loggedIn}}">
+      <button wx:if="{{fromProfileEdit}}" class="action" bindtap="returnToPrevious">返回修改个人资料 <text>›</text></button>
+      <navigator wx:else class="action" url="/pages/profile-edit/profile-edit">查看和修改个人资料 <text>›</text></navigator>
+      <navigator class="action" url="/pages/record-manage/record-manage">查看和删除运动记录 <text>›</text></navigator>
+      <navigator class="action" url="/pages/measurements/measurements">修改或删除体重围度 <text>›</text></navigator>
+      <button class="action" bindtap="openDiary">修改或删除饮食记录 <text>›</text></button>
+    </block>
+    <view wx:else class="section copy">登录后可修改个人资料、管理运动和饮食记录、停止向教练共享或申请注销账号。</view>
+    <button class="action" open-type="feedback">反馈隐私问题 <text>›</text></button>
+  </view>
+
+  <view wx:if="{{loggedIn}}" class="sheet">
+    <view class="section">
+      <view class="name">注销账号</view>
+      <view wx:if="{{admin}}" class="copy">管理员账号不支持自助注销。</view>
+      <block wx:else>
+        <view class="copy">注销将永久删除账号、训练、饮食、测量记录、计划、教练往来消息、金币、会员权益和该账号的上传文件。此操作无法恢复。</view>
+        <view wx:if="{{wechat}}" class="copy">注销前将验证当前微信身份。</view>
+        <form wx:if="{{showPassword}}" bindsubmit="submitPassword">
+          <input class="password" name="password" password="true" maxlength="32" placeholder="输入登录密码确认身份" focus="{{true}}"/>
+          <view class="line">
+            <button class="cancel" bindtap="cancelClosure">取消</button>
+            <button class="danger" disabled="{{busy}}" form-type="submit">永久注销</button>
+          </view>
+        </form>
+        <button wx:else class="danger" disabled="{{busy}}" bindtap="beginClosure">注销当前账号</button>
+      </block>
+    </view>
+  </view>
+</view>

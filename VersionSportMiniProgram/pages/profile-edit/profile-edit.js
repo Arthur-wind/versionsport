@@ -1,28 +1,70 @@
-const { updateUserProfile, uploadUserAvatar } = require('../../services/user.js')
+const { updateUserProfile, uploadUserAvatar, sendPhoneCode, verifyPhone } = require('../../services/user.js')
 const session = require('../../core/session.js')
 const { formatErrorMessage, showError } = require('../../core/ui.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
+const { requestLoginCode } = require('../../utils/wechat-auth.js')
 
-const GENDER_OPTIONS = ['\u7537', '\u5973']
-const HEIGHT_OPTIONS = Array.from({ length: 101 }, (_, index) => 120 + index)
-const WEIGHT_OPTIONS = Array.from({ length: 121 }, (_, index) => 30 + index)
-const AGE_OPTIONS = Array.from({ length: 76 }, (_, index) => 5 + index)
+const GENDER_OPTIONS = ['未填写', '男', '女', '其他', '保密']
 const PHONE_PATTERN = /^1\d{10}$/
+const SMS_MOBILE = /^1[3-9][0-9]{9}$/
 
-function pickIndex(list, value, fallback) {
-  const index = list.indexOf(value)
-  return index >= 0 ? index : fallback
+function canVerifyPhone(user) {
+  return !!user && user.role !== 'admin' && !user.is_admin
+}
+
+// 表单全程保留输入文本。只校验用户改动过的值，避免历史资料被取整或替换为空值。
+const BODY_FIELDS = [
+  { field: 'weightValue', key: 'weight_kg', min: 20, max: 300, pattern: /^\d+(\.\d)?$/, hint: '体重 20–300 kg，最多一位小数' },
+  { field: 'heightValue', key: 'height_cm', min: 100, max: 250, pattern: /^\d+$/, hint: '身高 100–250 cm，请填整数' },
+  { field: 'ageValue', key: 'age', min: 5, max: 120, pattern: /^\d+$/, hint: '年龄 5–120 岁，请填整数' }
+]
+
+function profileForm(user) {
+  const form = {
+    username: user.username || '', phone: user.phone || '', expertise: user.expertise || '',
+    gender: user.gender || ''
+  }
+  for (const { field, key } of BODY_FIELDS) {
+    form[field] = user[key] === undefined || user[key] === null ? '' : String(user[key])
+  }
+  return form
+}
+
+function changedFields(form, original) {
+  const payload = {}
+  if (form.username !== original.username) {
+    const username = form.username.trim()
+    if (!username) throw new Error('请输入用户名')
+    if (!/^[0-9A-Za-z_\-\u4e00-\u9fff ]{1,30}$/.test(username)) throw new Error('请使用中文、字母、数字、空格、- 或 _')
+    payload.username = username.replace(/ +/g, ' ')
+  }
+  if (form.phone !== original.phone) {
+    if (form.phoneVerified) throw new Error('请先验证新手机号或取消换号')
+    if (form.phone && !PHONE_PATTERN.test(form.phone)) throw new Error('请输入正确的 11 位手机号')
+    payload.phone = form.phone || null
+  }
+  if (form.role === 'coach' && form.expertise !== original.expertise) payload.expertise = form.expertise
+  if (form.gender !== original.gender) payload.gender = form.gender || null
+
+  for (const { field, key, pattern, min, max, hint } of BODY_FIELDS) {
+    if (form[field] === original[field]) continue
+    const raw = String(form[field]).trim()
+    if (raw && (!pattern.test(raw) || Number(raw) < min || Number(raw) > max)) throw new Error(hint)
+    const value = raw ? Number(raw) : null
+    if (value !== (original[field] === '' ? null : Number(original[field]))) payload[key] = value
+  }
+  return payload
 }
 
 function resolveIdentityLabel(role) {
   if (role === 'admin') return '管理员'
-  if (role === 'coach') return '\u6559\u7ec3'
-  if (role === 'vip') return 'VIP\u7528\u6237'
-  return '\u666e\u901a\u7528\u6237'
+  if (role === 'coach') return '教练'
+  if (role === 'vip') return 'VIP用户'
+  return '普通用户'
 }
 
 function buildAvatarUploadWarning(error) {
-  const message = formatErrorMessage(error, '\u5934\u50cf\u4e0a\u4f20\u5931\u8d25')
+  const message = formatErrorMessage(error, '头像上传失败')
   const lowerMessage = message.toLowerCase()
 
   if (
@@ -30,53 +72,47 @@ function buildAvatarUploadWarning(error) {
     lowerMessage.includes('not writable') ||
     lowerMessage.includes('avatar storage directory')
   ) {
-    return '\u57fa\u7840\u8d44\u6599\u5df2\u4fdd\u5b58\uff0c\u4f46\u670d\u52a1\u5668\u5f53\u524d\u6ca1\u6709\u5934\u50cf\u5199\u5165\u6743\u9650\u3002\u8bf7\u4fee\u590d uploads/avatars \u76ee\u5f55\u6743\u9650\u540e\uff0c\u518d\u91cd\u65b0\u4e0a\u4f20\u5934\u50cf\u3002'
+    return '基础资料已保存。头像暂时无法上传，请稍后重试。'
   }
 
-  return `\u57fa\u7840\u8d44\u6599\u5df2\u4fdd\u5b58\uff0c\u4f46\u5934\u50cf\u4e0a\u4f20\u5931\u8d25\uff1a${message}`
+  return `基础资料已保存，但头像上传失败：${message}`
 }
 
 Page({
   data: {
     text: {
-      back: '\u8fd4\u56de',
-      title: '\u7f16\u8f91\u4e2a\u4eba\u8d44\u6599',
-      desc: '\u586b\u597d\u8eab\u4f53\u6570\u636e\uff0c\u6559\u7ec3\u624d\u80fd\u7ed9\u4f60\u66f4\u51c6\u7684\u5efa\u8bae\u3002',
-      currentLoginType: '\u5f53\u524d\u767b\u5f55\u65b9\u5f0f',
-      identityLabel: '\u5f53\u524d\u8eab\u4efd',
-      avatarTitle: '\u7528\u6237\u5934\u50cf',
-      avatarDesc: '\u70b9\u51fb\u66f4\u6362\u5934\u50cf',
-      avatarAction: '\u66f4\u6362',
-      usernameLabel: '\u7528\u6237\u540d',
-      usernamePlaceholder: '\u8bf7\u8f93\u5165\u7528\u6237\u540d',
-      phoneLabel: '\u624b\u673a\u53f7',
-      phonePlaceholder: '\u53ef\u9009 11 \u4f4d\u624b\u673a\u53f7',
-      sectionTitle: '\u57fa\u7840\u8d44\u6599',
-      expertiseLabel: '\u64c5\u957f\u9886\u57df',
-      expertisePlaceholder: '\u4f8b\u5982\uff1a\u6df1\u8e72\u7ea0\u6b63\u3001\u51cf\u8102\u8bad\u7ec3\u3001\u6838\u5fc3\u7a33\u5b9a',
-      genderLabel: '\u6027\u522b',
-      heightLabel: '\u8eab\u9ad8',
-      weightLabel: '\u4f53\u91cd',
-      ageLabel: '\u5e74\u9f84',
+      back: '返回',
+      title: '编辑个人资料',
+      desc: '身体数据均为选填。体重用于估算运动消耗。',
+      avatarAction: '更换',
+      usernameLabel: '用户名',
+      usernamePlaceholder: '请输入用户名',
+      phoneLabel: '手机号（选填）',
+      phonePlaceholder: '可选 11 位手机号',
+      sectionTitle: '身体数据（选填）',
+      expertiseLabel: '擅长领域',
+      expertisePlaceholder: '例如：深蹲纠正、减脂训练、核心稳定',
+      genderLabel: '性别',
+      heightLabel: '身高',
+      weightLabel: '体重',
+      ageLabel: '年龄',
       cmUnit: 'cm',
       kgUnit: 'kg',
-      ageUnit: '\u5c81',
-      submit: '\u4fdd\u5b58\u8d44\u6599',
-      logout: '\u9000\u51fa\u767b\u5f55',
-      logoutTitle: '\u9000\u51fa\u767b\u5f55',
-      logoutContent: '\u786e\u8ba4\u9000\u51fa\u5f53\u524d\u8d26\u53f7\u5417\uff1f',
-      cancel: '\u53d6\u6d88',
-      savedTitle: '\u8d44\u6599\u5df2\u4fdd\u5b58',
-      saveSuccess: '\u4fdd\u5b58\u6210\u529f',
-      logoutSuccess: '\u5df2\u9000\u51fa\u767b\u5f55',
-      loginRequired: '\u8bf7\u5148\u767b\u5f55',
-      userLoadFailed: '\u7528\u6237\u4fe1\u606f\u52a0\u8f7d\u5931\u8d25',
-      missingUser: '\u7528\u6237\u4fe1\u606f\u7f3a\u5931',
-      usernameRequired: '\u8bf7\u8f93\u5165\u7528\u6237\u540d',
-      invalidPhone: '\u8bf7\u8f93\u5165\u6b63\u786e\u7684 11 \u4f4d\u624b\u673a\u53f7',
-      saveFailed: '\u4fdd\u5b58\u5931\u8d25',
-      wechatLoginType: '\u5fae\u4fe1\u8d26\u53f7',
-      accountLoginType: '\u8d26\u53f7\u5bc6\u7801'
+      ageUnit: '岁',
+      submit: '保存资料',
+      logout: '退出登录',
+      logoutTitle: '退出登录',
+      logoutContent: '确认退出当前账号吗？',
+      cancel: '取消',
+      savedTitle: '资料已保存',
+      saveSuccess: '保存成功',
+      logoutSuccess: '已退出登录',
+      loginRequired: '请先登录',
+      userLoadFailed: '用户信息加载失败',
+      missingUser: '用户信息缺失',
+      saveFailed: '保存失败',
+      wechatLoginType: '微信账号',
+      accountLoginType: '账号密码'
     },
     statusBarHeight: 20,
     saving: false,
@@ -88,35 +124,53 @@ Page({
     identityLabel: '--',
     username: '',
     phone: '',
+    phoneEnabled: false,
+    phoneWechat: false,
+    phoneVerified: false,
+    phoneChanged: false,
+    phoneMode: '',
+    phoneAction: '',
+    phoneRemaining: 0,
+    phoneError: '',
     role: 'normal',
     expertise: '',
-    gender: '\u7537',
+    gender: '',
     genderOptions: GENDER_OPTIONS,
-    genderIndex: pickIndex(GENDER_OPTIONS, '\u7537', 0),
-    heightOptions: HEIGHT_OPTIONS,
-    heightIndex: pickIndex(HEIGHT_OPTIONS, 170, 50),
-    heightValue: 170,
-    weightOptions: WEIGHT_OPTIONS,
-    weightIndex: pickIndex(WEIGHT_OPTIONS, 60, 30),
-    weightValue: null,
-    ageOptions: AGE_OPTIONS,
-    ageIndex: pickIndex(AGE_OPTIONS, 25, 20),
-    ageValue: 25
+    genderIndex: 0,
+    heightValue: '',
+    weightValue: '',
+    ageValue: ''
   },
 
   onLoad() {
     const systemInfo = wx.getSystemInfoSync()
     this.setData({ statusBarHeight: systemInfo.statusBarHeight || 20 })
-    this.loadProfile()
+    return this.loadProfile()
+  },
+
+  onShow() {
+    this.hidden = false
+    if (this.data.userId && !session.isTokenCurrent(this.profileToken)) {
+      this.setData({ phoneEnabled: false, phoneMode: '', phone: '', userId: 0 })
+      return this.goBack()
+    }
+    this.syncPhoneTimer()
+  },
+
+  onHide() {
+    this.hidden = true
+    clearTimeout(this.phoneTimer)
   },
 
   onUnload() {
     this.profileToken = ''
+    clearTimeout(this.phoneTimer)
     clearTimeout(this.returnTimer)
   },
 
   goBack() {
-    wx.navigateBack()
+    if (getCurrentPages().length > 1) return wx.navigateBack()
+    openRootPage(ROOT_ROUTES.profile)
   },
 
   async loadProfile() {
@@ -125,7 +179,7 @@ Page({
     if (!app.isLoggedIn || !app.isLoggedIn()) {
       wx.showToast({ title: this.data.text.loginRequired, icon: 'none' })
       this.returnTimer = setTimeout(() => {
-        if (!session.isLoggedIn()) wx.redirectTo({ url: '/pages/login/login' })
+        if (!session.isLoggedIn()) wx.redirectTo({ url: '/pages/login/login?returnTo=profileEdit' })
       }, 300)
       return
     }
@@ -137,10 +191,7 @@ Page({
       return
     }
 
-    const heightValue = Number(user.height_cm) || 170
-    const weightValue = Number(user.weight_kg) || null
-    const ageValue = Number(user.age) || 25
-    const resolvedGender = GENDER_OPTIONS.includes(user.gender) ? user.gender : '\u7537'
+    this.initialForm = profileForm(user)
     const loginTypeMap = {
       wechat: this.data.text.wechatLoginType,
       account: this.data.text.accountLoginType
@@ -151,18 +202,12 @@ Page({
       loginTypeLabel: loginTypeMap[user.login_type] || '--',
       identityLabel: resolveIdentityLabel(user.role),
       avatarPreviewPath: (app.globalData && app.globalData.avatarUrl) || '/images/icons/default.png',
-      username: user.username || '',
-      phone: user.phone || '',
       role: user.role || 'normal',
-      expertise: user.expertise || '',
-      gender: resolvedGender,
-      genderIndex: pickIndex(GENDER_OPTIONS, resolvedGender, 0),
-      heightIndex: pickIndex(HEIGHT_OPTIONS, heightValue, pickIndex(HEIGHT_OPTIONS, 170, 50)),
-      heightValue,
-      weightIndex: pickIndex(WEIGHT_OPTIONS, Math.round(weightValue), pickIndex(WEIGHT_OPTIONS, 60, 30)),
-      weightValue,
-      ageIndex: pickIndex(AGE_OPTIONS, ageValue, pickIndex(AGE_OPTIONS, 25, 20)),
-      ageValue
+      phoneEnabled: canVerifyPhone(user),
+      phoneWechat: user.login_type === 'wechat',
+      phoneVerified: canVerifyPhone(user) && user.phone_verified === true,
+      ...this.initialForm,
+      genderIndex: Math.max(0, GENDER_OPTIONS.indexOf(this.initialForm.gender))
     })
   },
 
@@ -186,35 +231,129 @@ Page({
   },
 
   onPhoneInput(e) {
+    if (this.data.phoneAction || this.data.phoneMode === 'unbind') return
     const phone = String(e.detail.value || '').replace(/\D/g, '').slice(0, 11)
-    this.setData({ phone })
+    if (phone !== this.data.phone) {
+      this.setData({ phone, phoneChanged: phone !== this.initialForm.phone, phoneMode: '', phoneError: '' })
+    }
+  },
+
+  currentPhoneUser() {
+    return this.data.phoneEnabled && session.isTokenCurrent(this.profileToken) &&
+      session.getUserId() === this.data.userId && canVerifyPhone(session.getUser())
+  },
+
+  syncPhoneTimer() {
+    clearTimeout(this.phoneTimer)
+    if (this.hidden || !this.currentPhoneUser()) return
+    const phoneRemaining = Math.max(0, Math.ceil(((this.phoneUntil || 0) - Date.now()) / 1000))
+    if (phoneRemaining !== this.data.phoneRemaining) this.setData({ phoneRemaining })
+    if (phoneRemaining) this.phoneTimer = setTimeout(() => this.syncPhoneTimer(), 1000)
+  },
+
+  startPhoneCooldown(seconds) {
+    this.phoneUntil = Date.now() + 1000 * (Number.isInteger(seconds) && seconds > 0 ? seconds : 60)
+    this.syncPhoneTimer()
+  },
+
+  phoneFailure(error) {
+    if (error.requestUrl || error.code === 'SERVER_NOT_CONFIGURED') return showError(error)
+    if (error.statusCode === 429) {
+      const detail = error.response && error.response.detail
+      this.startPhoneCooldown(detail && detail.retry_after)
+      return this.setData({ phoneError: '操作过于频繁，请稍后再试。' })
+    }
+    const hints = {
+      SMS_UNAVAILABLE: '短信服务暂不可用，请稍后再试。',
+      PHONE_IN_USE: '该手机号已被其他账号使用。',
+      SMS_INVALID_CODE: '验证码无效或已过期，请重新核对。',
+      IDENTITY_FAILED: this.data.phoneWechat ? '微信身份验证失败，请重试。' : '登录密码错误，请重试。',
+      WECHAT_LOGIN_CODE_EMPTY: '获取微信身份失败，请重试。',
+      WECHAT_LOGIN_CODE_FAIL: '获取微信身份失败，请重试。'
+    }
+    const phoneError = Object.prototype.hasOwnProperty.call(hints, error.code) ? hints[error.code] : '操作失败，请稍后重试。'
+    this.setData({ phoneError })
+  },
+
+  async requestPhoneCode() {
+    const { phone, phoneVerified, phoneMode, phoneAction, saving, loggingOut } = this.data
+    if (!this.currentPhoneUser() || phoneAction || saving || loggingOut || phoneMode === 'unbind' ||
+        (phoneVerified && phone === this.initialForm.phone)) return
+    if (!SMS_MOBILE.test(phone)) return this.setData({ phoneError: '请输入正确的 11 位手机号' })
+    if (Date.now() < (this.phoneUntil || 0)) {
+      if (!phoneMode) this.setData({ phoneMode: 'bind', phoneError: '' })
+      return
+    }
+    this.setData({ phoneAction: 'send', phoneError: '' })
+    try {
+      const result = await sendPhoneCode(phone)
+      if (!this.currentPhoneUser()) return
+      if (!result || result.success !== true) throw new Error()
+      this.startPhoneCooldown(result.retry_after)
+      this.setData({ phoneMode: 'bind' })
+    } catch (error) {
+      if (this.currentPhoneUser()) this.phoneFailure(error)
+    } finally {
+      if (this.currentPhoneUser()) this.setData({ phoneAction: '' })
+    }
+  },
+
+  beginUnbind() {
+    const { phoneVerified, phoneChanged, phoneAction, saving, loggingOut } = this.data
+    if (!this.currentPhoneUser() || !phoneVerified || phoneChanged || phoneAction || saving || loggingOut) return
+    this.setData({ phoneMode: 'unbind', phoneError: '' })
+  },
+
+  cancelPhone() {
+    if (this.data.phoneAction || !this.currentPhoneUser()) return
+    const phone = this.data.phoneVerified ? this.initialForm.phone : this.data.phone
+    this.setData({ phoneMode: '', phoneError: '', phone, phoneChanged: phone !== this.initialForm.phone })
+  },
+
+  async submitPhone(event) {
+    const { phoneMode, phoneAction, phoneVerified, saving, loggingOut, phoneWechat, userId } = this.data
+    if (!this.currentPhoneUser() || phoneAction || saving || loggingOut || !phoneMode) return
+    const unbind = phoneMode === 'unbind'
+    const phone = unbind ? '' : this.data.phone
+    if (unbind ? !phoneVerified : !SMS_MOBILE.test(phone)) return
+    // 凭证仅从原生表单读取。提交后销毁输入框，不写入页面数据、账号资料或缓存。
+    const { password, code } = event.detail.value
+    if (!unbind && !/^[0-9]{6}$/.test(code)) return this.setData({ phoneError: '请输入 6 位短信验证码' })
+    if (!phoneWechat && !password) return this.setData({ phoneError: '请输入当前登录密码' })
+    this.setData({ phoneAction: 'confirm', phoneError: '' })
+    try {
+      const credentials = phoneWechat ? { wechat_code: await requestLoginCode() } : { password }
+      if (!this.currentPhoneUser()) return
+      const result = await verifyPhone({ phone, ...credentials, ...(unbind ? {} : { code }) })
+      if (!this.currentPhoneUser()) return
+      if (!result || result.success !== true || result.phone !== phone || result.phone_verified !== !unbind) {
+        throw new Error()
+      }
+      if (!getApp().applyUserSession({ id: userId, phone, phone_verified: !unbind })) return
+      this.initialForm.phone = phone
+      this.setData({ phone, phoneChanged: false, phoneVerified: !unbind, phoneMode: '' })
+      wx.showToast({ title: unbind ? '手机号已解绑' : '手机号已验证', icon: 'success' })
+    } catch (error) {
+      if (this.currentPhoneUser()) this.phoneFailure(error)
+    } finally {
+      if (this.currentPhoneUser()) this.setData({ phoneAction: '' })
+    }
   },
 
   onExpertiseInput(e) {
-    this.setData({ expertise: String(e.detail.value || '').slice(0, 120) })
+    this.setData({ expertise: String(e.detail.value || '').slice(0, 200) })
   },
 
   onGenderChange(e) {
-    const genderIndex = Number(e.detail.value || 0)
-    this.setData({
-      genderIndex,
-      gender: GENDER_OPTIONS[genderIndex] || this.data.gender
-    })
+    const genderIndex = Number(e.detail.value)
+    if (!GENDER_OPTIONS[genderIndex]) return
+    this.setData({ genderIndex, gender: genderIndex === 0 ? '' : GENDER_OPTIONS[genderIndex] })
   },
 
-  onHeightChange(e) {
-    const heightIndex = Number(e.detail.value || 0)
-    this.setData({ heightIndex, heightValue: HEIGHT_OPTIONS[heightIndex] || this.data.heightValue })
-  },
-
-  onWeightChange(e) {
-    const weightIndex = Number(e.detail.value || 0)
-    this.setData({ weightIndex, weightValue: WEIGHT_OPTIONS[weightIndex] || this.data.weightValue })
-  },
-
-  onAgeChange(e) {
-    const ageIndex = Number(e.detail.value || 0)
-    this.setData({ ageIndex, ageValue: AGE_OPTIONS[ageIndex] || this.data.ageValue })
+  onBodyInput(e) {
+    const field = e.currentTarget.dataset.field
+    if (!BODY_FIELDS.some(item => item.field === field)) return
+    this.setData({ [field]: String(e.detail.value) })
   },
 
   confirmLogout() {
@@ -231,10 +370,10 @@ Page({
   },
 
   async onLogoutTap() {
-    if (this.data.saving || this.data.loggingOut) return
+    if (this.data.saving || this.data.loggingOut || this.data.phoneAction) return
 
     const confirmed = await this.confirmLogout()
-    if (!confirmed) return
+    if (!confirmed || !session.isTokenCurrent(this.profileToken) || this.data.phoneAction) return
 
     this.setData({ loggingOut: true })
     try {
@@ -254,7 +393,7 @@ Page({
   },
 
   async saveProfile() {
-    if (this.data.saving || this.data.loggingOut) return
+    if (this.data.saving || this.data.loggingOut || this.data.phoneAction || this.data.phoneMode) return
     const { userId, localAvatarPath } = this.data
     if (!userId) {
       wx.showToast({ title: this.data.text.missingUser, icon: 'none' })
@@ -266,33 +405,13 @@ Page({
     const current = () => this.profileToken === token && session.isTokenCurrent(token) && session.getUserId() === userId
     if (!current()) return
     const returnToProfile = () => {
-      if (current()) wx.navigateBack()
+      const pages = getCurrentPages()
+      if (current() && pages[pages.length - 1] === this) this.goBack()
     }
-    const username = String(this.data.username || '').trim()
-    const phone = String(this.data.phone || '').replace(/\D/g, '')
-
-    if (!username) {
-      wx.showToast({ title: this.data.text.usernameRequired, icon: 'none' })
-      return
-    }
-
-    if (phone && !PHONE_PATTERN.test(phone)) {
-      wx.showToast({ title: this.data.text.invalidPhone, icon: 'none' })
-      return
-    }
-
     this.setData({ saving: true })
     try {
-      // 头像由专用上传接口更新。提前写入空地址会在上传失败时丢失旧头像。
-      const updateResponse = await updateUserProfile(userId, {
-        username,
-        phone,
-        expertise: this.data.role === 'coach' ? this.data.expertise : '',
-        gender: this.data.gender,
-        height_cm: this.data.heightValue,
-        weight_kg: this.data.weightValue,
-        age: this.data.ageValue
-      })
+      // 头像仍通过专用接口更新。仅更换头像时也先验证用户会话。
+      const updateResponse = await updateUserProfile(userId, changedFields(this.data, this.initialForm))
 
       if (!current()) return
       let user = updateResponse && updateResponse.user

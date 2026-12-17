@@ -55,7 +55,7 @@ Page({
     coinBalance: 0,
     showVipEntry: true,
     showCoachApplyEntry: false,
-    todayStats: { count: 0, duration: 0, avgScore: 0 },
+    todayStats: { count: '—', duration: '—', avgScore: '—' },
     currentUser: null
   },
 
@@ -139,22 +139,24 @@ Page({
   async loadTodayStats() {
     const app = getApp()
     if (!app.isLoggedIn || !app.isLoggedIn()) {
-      this.setData({ todayStats: { count: 0, duration: 0, avgScore: 0 } })
+      this.setData({ todayStats: { count: '—', duration: '—', avgScore: '—' } })
       return
     }
 
     try {
-      const response = await getExerciseHistorySummary(app.globalData.userId, 'today')
+      const id = app.globalData.userId
+      const response = await getExerciseHistorySummary(id, 'today')
+      if (app.globalData.userId !== id) return
       const summary = response.summary || {}
       this.setData({
         todayStats: {
           count: Number(summary.count || 0),
           duration: Number(summary.duration_minutes || 0),
-          avgScore: Number(summary.avg_score || 0)
+          avgScore: summary.avg_score == null ? '—' : Number(summary.avg_score)
         }
       })
     } catch (error) {
-      this.setData({ todayStats: { count: 0, duration: 0, avgScore: 0 } })
+      this.setData({ todayStats: { count: '—', duration: '—', avgScore: '—' } })
     }
   },
 
@@ -209,6 +211,8 @@ Page({
   onEnergy() {
     openRootPage(ROOT_ROUTES.energy)
   },
+
+  onPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }) },
 
   onGoals() {
     const app = getApp()
