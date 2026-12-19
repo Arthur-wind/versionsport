@@ -42,7 +42,7 @@ const SERVICE_EXPORTS = {
     'getCoachDetail'
   ],
   'ai-coach': ['coachChat'],
-  energy: ['getEnergyDay', 'addMeal', 'updateMeal', 'deleteMeal'],
+  energy: ['getEnergyDay', 'addMeal', 'addMealBatch', 'getRecentMeals', 'updateMeal', 'deleteMeal'],
   vip: ['getVipOverview', 'activateVipMembership'],
   slim: ['previewSlimPlan', 'saveSlimPlan', 'getWeeklyReport'],
   measurements: ['getMeasurements', 'saveMeasurement', 'deleteMeasurement'],
@@ -114,6 +114,9 @@ test('查询接口拼接查询参数并携带会话 token', async () => {
   await energy.getEnergyDay('2026-12-15')
   assert.equal(env.calls.requests.at(-1).url, `${API_BASE}/energy/day?date=2026-12-15`)
 
+  await energy.getRecentMeals()
+  assert.equal(env.calls.requests.at(-1).url, `${API_BASE}/energy/meals/recent`)
+
   await coach.getCoachChatMessages(7, 9)
   assert.equal(env.calls.requests.at(-1).url, `${API_BASE}/coach/chat/messages?user_id=7&target_user_id=9`)
 
@@ -142,6 +145,16 @@ test('写接口使用正确的 HTTP 方法和请求体', async () => {
   assert.equal(call.url, `${API_BASE}/energy/meals`)
   assert.equal(call.method, 'POST')
   assert.deepEqual(call.data, { meal_type: 'breakfast', calories: 300, client_record_key: 'k1' })
+
+  const batch = { date: '2026-12-15', meal_type: 'lunch', client_record_key: 'k2', items: [
+    { food_name: '米饭', calories: 116 }, { food_name: '牛奶', calories: 54 }
+  ] }
+  await energy.addMealBatch(batch)
+  call = env.calls.requests.at(-1)
+  assert.equal(call.url, `${API_BASE}/energy/meals/batch`)
+  assert.equal(call.method, 'POST')
+  assert.equal(call.header.Authorization, 'Bearer token-abc')
+  assert.deepEqual(call.data, batch)
 
   await energy.updateMeal(5, { calories: 200 })
   call = env.calls.requests.at(-1)

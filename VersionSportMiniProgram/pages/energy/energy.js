@@ -66,8 +66,8 @@ Page({
 
   addMeal(event) {
     if (!this.data.loggedIn) return this.login()
-    const { type, id } = event.currentTarget.dataset
-    const url = '/pages/energy/meal' + buildQuery({ date: this.data.date, type, id })
+    const { type, id, mode } = event.currentTarget.dataset
+    const url = '/pages/energy/meal' + buildQuery({ date: this.data.date, type, id, mode })
     wx.navigateTo({ url })
   },
 

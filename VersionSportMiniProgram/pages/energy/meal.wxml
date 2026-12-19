@@ -1,49 +1,152 @@
 <view class="editor">
-  <view class="date">{{label}}</view>
+  <view class="date"><image class="calendar" src="/images/ui/calendar.svg" />{{label}}</view>
   <view wx:if="{{loading}}" class="state">正在读取记录…</view>
   <view wx:elif="{{error}}" class="state" bindtap="loadEntry">{{error}} · 点击重试</view>
   <block wx:else>
-    <view class="choices">
-      <view wx:for="{{meals}}" wx:key="key" data-type="{{item.key}}" class="type {{type === item.key ? 'on' : ''}}" bindtap="chooseType">{{item.label}}</view>
+    <view class="choices row">
+      <view wx:for="{{meals}}" wx:key="key" data-type="{{item.key}}" class="type {{type === item.key ? 'on' : ''}}" role="button" bindtap="chooseType">{{item.label}}</view>
     </view>
-    <view class="sheet">
-      <view class="tabs">
-        <view class="tab {{!manual ? 'active' : ''}}" data-mode="food" bindtap="chooseMode">常用食物</view>
-        <view class="tab {{manual ? 'active' : ''}}" data-mode="manual" bindtap="chooseMode">手动填写</view>
+
+    <block wx:if="{{!id || !form}}">
+      <view class="row tools">
+        <view class="search row">
+          <view class="lens"></view>
+          <input class="search-box" value="{{query}}" placeholder="{{recentMode ? '搜索吃过的食物' : '输入食物名、拼音或首字母'}}" maxlength="80" bindinput="onSearch" confirm-type="search"/>
+          <view wx:if="{{query}}" class="clear" bindtap="clearSearch" role="button" aria-label="清空搜索">×</view>
+        </view>
+        <view class="manual" role="button" bindtap="manual">手动填写</view>
       </view>
-      <block wx:if="{{!manual}}">
-        <view class="foods">
-          <view class="food {{selected.name === item.name ? 'picked' : ''}}" wx:for="{{foods}}" wx:key="name" bindtap="chooseFood" data-index="{{index}}">{{item.name}}</view>
-        </view>
-        <view class="note" wx:if="{{selected}}">
-          <view class="strong">{{selected.name}} · {{selected.kcalPer100g}} 千卡 / 100 克</view>
-          <view class="source">按可食部分计算 · {{selected.source}}</view>
-        </view>
-        <view class="note" wx:else>选一种食物，输入实际吃掉的克数。</view>
-      </block>
-      <block wx:else>
-        <view class="field">
-          <text>食物名称</text>
-          <input class="input" placeholder="例如 番茄鸡蛋面" value="{{name}}" maxlength="80" data-field="name" bindinput="onFieldInput" cursor-spacing="60"/>
-        </view>
-        <view class="field">
-          <text>这份的总热量</text>
-          <input class="input" placeholder="必填" value="{{calories}}" type="digit" maxlength="7" data-field="calories" bindinput="onFieldInput" cursor-spacing="60"/>
-          <text class="unit">千卡</text>
-        </view>
-      </block>
-      <view class="field">
-        <text>食用重量</text>
-        <input class="input" placeholder="{{manual ? '选填' : '输入克数'}}" value="{{grams}}" type="digit" maxlength="8" data-field="grams" bindinput="onFieldInput" cursor-spacing="76"/>
-        <text class="unit">克</text>
+      <view class="tabs row">
+        <view role="button" class="tab {{!recentMode ? 'active' : ''}}" data-mode="library" bindtap="switchMode">食物库</view>
+        <view role="button" class="tab {{recentMode ? 'active' : ''}}" data-mode="recent" bindtap="switchMode">常吃与历史</view>
+        <view class="tip" wx:if="{{!recentMode}}">千卡 / 100 克</view>
       </view>
-      <view wx:if="{{manual}}" class="source">请填整份食物的千卡数，重量仅作备注。</view>
-      <view class="result">
-        <text>{{manual ? '本次摄入' : '预计摄入'}}</text>
-        <view class="strong"><text class="amount">{{total !== '' ? total : '—'}}</text> 千卡</view>
+      <view wx:if="{{!recentMode}}" class="categories row">
+        <view wx:for="{{categories}}" wx:key="*this" role="button" class="category {{category === item ? 'chosen' : ''}}" data-category="{{item}}" bindtap="chooseCategory">{{item}}</view>
+      </view>
+      <scroll-view class="results" scroll-y="true" enhanced="true" show-scrollbar="{{false}}">
+        <block wx:if="{{!recentMode}}">
+          <view class="card food-list" wx:if="{{foods.length}}">
+            <view class="line row" wx:for="{{foods}}" wx:key="name" bindtap="chooseFood" data-index="{{index}}" role="button">
+              <view class="food-name">{{item.name}}</view>
+              <text class="added" wx:if="{{inDraft['food:' + item.name]}}">已加</text>
+              <text class="energy">{{item.kcalPer100g}}</text>
+              <view class="plus">＋</view>
+            </view>
+          </view>
+          <view wx:else class="state card">
+            {{category === '全部' ? '食物库里没有找到这项食物' : '这个分类里没有找到这项食物'}}
+            <view class="link" wx:if="{{category !== '全部'}}" data-category="全部" bindtap="chooseCategory">查找全部分类 ›</view>
+            <view class="link" bindtap="manual">用这个名称手动填写 ›</view>
+          </view>
+        </block>
+        <block wx:else>
+          <view wx:if="{{recentLoading}}" class="state">正在读取最近的餐食…</view>
+          <view wx:elif="{{recentError}}" class="state card">{{recentError}}<view class="link" bindtap="loadRecent">重试</view></view>
+          <view wx:elif="{{!recent.length}}" class="state card">
+            {{query ? '最近 20 餐没有匹配的食物' : '记下第一餐后，就能在这里再次使用。'}}
+            <view class="link" data-mode="library" bindtap="switchMode">去食物库 ›</view>
+          </view>
+          <block wx:else>
+            <view class="row subheading"><text>{{query ? '吃过的食物' : '常吃的食物'}}</text><text class="tip">按最近 20 餐统计</text></view>
+            <view class="card food-list">
+              <view class="line row" wx:for="{{frequent}}" wx:key="food_name" role="button" data-index="{{index}}" bindtap="chooseFrequent">
+                <view class="food-name">{{item.food_name}}<view class="meta">{{item.count}} 餐 · {{item.quantity ? item.quantity + item.unit + ' · ' : ''}}{{item.calories}} 千卡</view></view>
+                <view wx:if="{{id}}" class="plus">＋</view>
+                <view wx:else role="button" class="pill {{inDraft['food:' + item.food_name] ? 'picked' : ''}}" data-index="{{index}}" catchtap="quickAdd">{{inDraft['food:' + item.food_name] ? '已加入' : '加入'}}</view>
+              </view>
+            </view>
+            <block wx:if="{{!id}}">
+              <view class="subheading">最近餐食</view>
+              <view class="card history" wx:for="{{recent}}" wx:key="key">
+                <view class="meal-title">{{item.label}}</view>
+                <view class="names">{{item.names}}</view>
+                <view class="row">
+                  <view class="meta">{{item.truncated ? '仅最近 ' : ''}}{{item.count}} 项 · {{item.total}} 千卡</view>
+                  <view class="pill" role="button" bindtap="reuseMeal" data-key="{{item.key}}">{{item.truncated ? '加入这 30 项' : '整餐加入'}}</view>
+                </view>
+              </view>
+            </block>
+          </block>
+        </block>
+        <view class="end-space"></view>
+      </scroll-view>
+      <view wx:if="{{id}}" class="link restore" bindtap="restoreEntry">返回原记录</view>
+      <view wx:else class="checkout row">
+        <view class="summary" bindtap="openDraft" role="button">
+          <view class="vs-eyebrow">{{draft.length ? '查看清单' : '本餐清单'}} · {{draft.length}} 项</view>
+          <view class="sum">{{total}} <text class="unit">千卡</text></view>
+        </view>
+        <button class="save" disabled="{{!draft.length || busy}}" loading="{{busy && !reviewing && !uncertain}}" bindtap="save">保存{{mealLabel}}</button>
+      </view>
+    </block>
+
+    <view wx:if="{{form}}" class="{{id ? 'single' : 'overlay'}}">
+      <view class="sheet">
+        <view class="row heading">
+          <view class="food-name">{{form.food ? form.name : '手动填写'}}</view>
+          <view wx:if="{{id}}" class="link" bindtap="closeForm">换一种食物</view>
+          <view wx:else class="clear" aria-label="关闭" role="button" bindtap="closeForm">×</view>
+        </view>
+        <block wx:if="{{form.food}}">
+          <view class="meta">{{form.food.kcalPer100g}} 千卡 / 100 克 · {{form.food.source}}</view>
+          <view class="portions row">
+            <view wx:for="{{portions}}" wx:key="*this" bindtap="choosePortion" data-grams="{{item}}" class="portion {{form.grams == item ? 'chosen' : ''}}">{{item}} 克</view>
+          </view>
+        </block>
+        <block wx:else>
+          <view class="field row">
+            <text>食物名称</text>
+            <input class="input" placeholder="例如 番茄鸡蛋面" value="{{form.name}}" maxlength="80" data-field="name" bindinput="changeField" cursor-spacing="80"/>
+          </view>
+          <view class="field row">
+            <text>这份的总热量</text>
+            <input class="input" type="digit" placeholder="必填" value="{{form.calories}}" maxlength="7" data-field="calories" bindinput="changeField" cursor-spacing="80"/>千卡
+          </view>
+        </block>
+        <view class="field row">
+          <text>食用量</text>
+          <input class="input" type="digit" placeholder="{{form.food ? '必填' : '选填'}}" value="{{form.grams}}" maxlength="8" data-field="grams" bindinput="changeField" cursor-spacing="80"/>{{form.unit}}
+        </view>
+        <view class="meta help">{{form.food ? '按可食部分计算，调味和额外用油需另计。' : '食用量仅作备注，请填写这份食物的总千卡数。'}}</view>
+        <view class="row result"><text>本项热量</text><view><text class="amount">{{estimate === '' ? '—' : estimate}}</text> 千卡</view></view>
+        <view class="row actions">
+          <button class="secondary" wx:if="{{!id && !draft.length}}" data-save="{{true}}" disabled="{{busy}}" bindtap="confirmItem">只存这一项</button>
+          <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="confirmItem">{{id || editing >= 0 ? '保存修改' : '加入本餐'}}</button>
+        </view>
+        <view wx:if="{{id}}" class="delete" bindtap="remove">删除记录</view>
       </view>
     </view>
-    <button class="save" disabled="{{busy}}" loading="{{busy}}" bindtap="save">{{id ? '保存修改' : '保存记录'}}</button>
-    <view class="delete" wx:if="{{id}}" bindtap="remove">删除记录</view>
+
+    <view class="overlay" wx:if="{{reviewing && !uncertain}}">
+      <view class="sheet">
+        <view class="heading row"><text>{{mealLabel}}清单 · {{draft.length}} 项</text><view class="clear" aria-label="关闭" role="button" bindtap="closeDraft">×</view></view>
+        <view class="meta">{{label}} · 点食物可以修改</view>
+        <scroll-view class="draft" scroll-y="true">
+          <view class="row line" wx:for="{{draft}}" wx:key="lineId">
+            <view class="row item" bindtap="editDraft" data-index="{{index}}">
+              <view class="food-name">{{item.food_name}}<view class="meta" wx:if="{{item.quantity}}">{{item.quantity}}{{item.unit}}</view></view>
+              <text class="energy">{{item.calories}} 千卡</text>
+            </view>
+            <view role="button" class="minus" data-index="{{index}}" bindtap="removeDraft" aria-label="移除{{item.food_name}}">−</view>
+          </view>
+        </scroll-view>
+        <view class="row result"><text>本次合计</text><view><text class="amount">{{total}}</text> 千卡</view></view>
+        <view class="row actions">
+          <button class="secondary" bindtap="closeDraft" disabled="{{busy}}">继续添加</button>
+          <button class="primary" bindtap="save" disabled="{{busy}}" loading="{{busy}}">保存{{mealLabel}}</button>
+        </view>
+      </view>
+    </view>
+    <view class="overlay" wx:if="{{uncertain}}">
+      <view class="sheet">
+        <view class="heading">{{conflict ? '原记录已有变化' : '暂时无法确认保存结果'}}</view>
+        <view class="meta help">本次{{mealLabel}}共 {{draft.length}} 项，合计 {{total}} 千卡。{{conflict ? '已有记录未被覆盖，请返回日记核对。' : '可以重试同一笔记录，或先返回日记核对。'}}</view>
+        <view class="row actions">
+          <button class="{{conflict ? 'primary' : 'secondary'}}" bindtap="back" disabled="{{busy}}">返回核对</button>
+          <button wx:if="{{!conflict}}" class="primary" bindtap="save" disabled="{{busy}}" loading="{{busy}}">重试保存</button>
+        </view>
+      </view>
+    </view>
   </block>
 </view>

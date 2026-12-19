@@ -42,8 +42,11 @@
   <block wx:else>
     <view class="section-head row">
       <view class="headline">饮食记录</view>
-      <view wx:if="{{date !== today}}" class="link" bindtap="backToday">回到今天</view>
-      <view wx:else class="add" bindtap="addMeal">＋ 记饮食</view>
+      <view class="row">
+        <view class="link" data-mode="recent" bindtap="addMeal">复用餐食</view>
+        <view wx:if="{{date !== today}}" class="add" bindtap="backToday">回到今天</view>
+        <view wx:else class="add" bindtap="addMeal">＋ 记饮食</view>
+      </view>
     </view>
     <view class="block">
       <view class="group" wx:for="{{groups}}" wx:key="key" wx:for-item="group">

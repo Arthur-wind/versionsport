@@ -8,6 +8,14 @@ function addMeal(data) {
   return request('/energy/meals', { method: 'POST', data })
 }
 
+function addMealBatch(data) {
+  return request('/energy/meals/batch', { method: 'POST', data })
+}
+
+function getRecentMeals() {
+  return request('/energy/meals/recent')
+}
+
 function updateMeal(id, data) {
   return request('/energy/meals/' + id, { method: 'PUT', data })
 }
@@ -19,6 +27,8 @@ function deleteMeal(id) {
 module.exports = {
   getEnergyDay,
   addMeal,
+  addMealBatch,
+  getRecentMeals,
   updateMeal,
   deleteMeal
 }

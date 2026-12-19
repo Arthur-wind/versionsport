@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
+from hashlib import sha256
 from typing import Literal
 
 from fastapi import Depends, HTTPException, Query
@@ -28,16 +29,36 @@ EXERCISE_MET = {
 }
 
 
-class MealEntry(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+MealType = Literal["breakfast", "lunch", "dinner", "snack"]
+MEAL_KEY_PATTERN = r"^[A-Za-z0-9_-]{1,100}$"
+MAX_BATCH_ITEMS = 30
 
-    date: str
-    meal_type: Literal["breakfast", "lunch", "dinner", "snack"]
+
+class MealItem(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
     food_name: str = Field(min_length=1, max_length=80)
     calories: Decimal = Field(ge=0, max_digits=6, decimal_places=1)
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=7, decimal_places=2)
     unit: str | None = Field(default=None, max_length=12)
-    client_record_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,100}$")
+
+
+class MealEntry(MealItem):
+    # Older clients may include display fields when editing a single item.
+    model_config = ConfigDict(extra="ignore")
+
+    date: str
+    meal_type: MealType
+    client_record_key: str | None = Field(default=None, pattern=MEAL_KEY_PATTERN)
+
+
+class MealBatch(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    date: str
+    meal_type: MealType
+    client_record_key: str = Field(pattern=MEAL_KEY_PATTERN)
+    items: list[MealItem] = Field(min_length=1, max_length=MAX_BATCH_ITEMS)
 
 
 def diary_date(value: str | None) -> date:
@@ -191,6 +212,14 @@ def register_energy_routes(app, get_db_connection, require_app_user, exercise_la
     def add_meal(entry: MealEntry, user_id: int = Depends(require_app_user)):
         return _save_meal(get_db_connection, user_id, entry)
 
+    @app.post("/energy/meals/batch")
+    def add_meal_batch(batch: MealBatch, user_id: int = Depends(require_app_user)):
+        return _save_meal_batch(get_db_connection, user_id, batch)
+
+    @app.get("/energy/meals/recent")
+    def recent_meals(user_id: int = Depends(require_app_user)):
+        return _recent_meals(get_db_connection, user_id)
+
     @app.put("/energy/meals/{meal_id}")
     def edit_meal(meal_id: int, entry: MealEntry, user_id: int = Depends(require_app_user)):
         return _save_meal(get_db_connection, user_id, entry, meal_id)
@@ -202,6 +231,83 @@ def register_energy_routes(app, get_db_connection, require_app_user, exercise_la
             if not cursor.rowcount:
                 raise HTTPException(status_code=404, detail="该饮食记录已不存在")
         return {"success": True}
+
+
+def _recent_meals(get_db_connection, user_id):
+    # Limit whole meals first, then retain the most recent items in each.
+    with _diary_cursor(get_db_connection) as cursor:
+        cursor.execute(
+            f"""WITH recent AS (
+                    SELECT meal_date, meal_type, MAX(id) AS last_id, COUNT(*) AS item_count
+                    FROM meal_entries WHERE user_id = %s
+                    GROUP BY meal_date, meal_type
+                    ORDER BY meal_date DESC, last_id DESC LIMIT 20
+                ), ranked AS (
+                    SELECT e.id, e.meal_date, e.meal_type, e.food_name, e.calories, e.quantity, e.unit,
+                           r.last_id, r.item_count,
+                           ROW_NUMBER() OVER (PARTITION BY r.last_id ORDER BY e.id DESC) AS item_rank
+                    FROM meal_entries e JOIN recent r
+                      ON e.meal_date = r.meal_date AND e.meal_type = r.meal_type
+                    WHERE e.user_id = %s
+                )
+                SELECT {MEAL_FIELDS}, item_count FROM ranked WHERE item_rank <= %s
+                ORDER BY meal_date DESC, last_id DESC, id""",
+            (user_id, user_id, MAX_BATCH_ITEMS),
+        )
+        rows = cursor.fetchall()
+    groups = {}
+    for row in rows:
+        day, kind = row["date"], row["meal_type"]
+        truncated = row.pop("item_count") > MAX_BATCH_ITEMS
+        group = groups.setdefault((day, kind), {
+            "date": day, "meal_type": kind, "items": [], "truncated": truncated,
+        })
+        group["items"].append(row)
+    return {"success": True, "groups": list(groups.values())}
+
+
+def _save_meal_batch(get_db_connection, user_id: int, batch: MealBatch):
+    day = diary_date(batch.date)
+    # Colons cannot occur in single-item request keys. The fixed-size prefix
+    # fits the existing unique index even for a 100-character request key.
+    prefix = "batch:" + sha256(batch.client_record_key.encode("ascii")).hexdigest() + ":"
+    # Store the original count on every item to detect partial deletions.
+    expected = [
+        (day, batch.meal_type, item.food_name, item.calories, item.quantity, item.unit or None,
+         f"{prefix}{index:02}:{len(batch.items)}")
+        for index, item in enumerate(batch.items)
+    ]
+    with _diary_cursor(get_db_connection) as cursor:
+        # Serialize same-account requests before checking for an existing batch.
+        cursor.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        if not cursor.fetchone():
+            raise HTTPException(status_code=401, detail="请重新登录后继续")
+
+        def read_batch():
+            cursor.execute(
+                f"""SELECT {MEAL_FIELDS}, client_record_key FROM meal_entries
+                    WHERE user_id = %s AND client_record_key LIKE %s ORDER BY client_record_key""",
+                (user_id, prefix + "%"),
+            )
+            return cursor.fetchall()
+
+        meals = read_batch()
+        if not meals:
+            cursor.executemany(
+                """INSERT INTO meal_entries
+                   (meal_date, meal_type, food_name, calories, quantity, unit, client_record_key, user_id)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                [(*values, user_id) for values in expected],
+            )
+            meals = read_batch()
+        actual = [
+            (row["date"], row["meal_type"], row["food_name"], row["calories"],
+             row["quantity"], row["unit"], row.pop("client_record_key"))
+            for row in meals
+        ]
+        if actual != expected:
+            raise HTTPException(status_code=409, detail="这次饮食记录已发生变化，请刷新后查看")
+    return {"success": True, "meals": meals}
 
 
 def _save_meal(get_db_connection, user_id: int, entry: MealEntry, meal_id: int | None = None):
