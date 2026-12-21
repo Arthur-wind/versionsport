@@ -44,14 +44,14 @@
 ### 用户端（小程序）
 
 - **AI 动作识别**：拍摄或从相册选择图片 / 视频，上传后由 MediaPipe 分析动作角度、幅度、速度与对称性，输出评分和逐条改进建议。
-- **实时纠正**：`<camera>` 采集 + WebSocket 推帧，边做边反馈动作均分、计数与阶段。
+- **实时纠正**按动作提示机位和被遮挡的部位，显示可见关键点数、关节角度、回传帧率、动作阶段和成绩。[捕捉规则与验证](VersionSportMiniProgram/docs/ai-follow.md)
 - **支持动作**：深蹲、俯卧撑、平板支撑、弓步蹲、开合跳、肩推、二头弯举，共 7 类。
 - **AI 教练**：接入大模型对话（默认 Qwen），提供训练建议与答疑。
 - **真人教练体系**：教练申请、学员绑定、教练会话（文字 / 图片 / 视频）。
 - **训练计划**：模板库、自建计划、教练下发计划、完成打卡。
 - **连续跟练和身体趋势**向所有登录用户开放。普通计划可选[AI 动作捕捉](VersionSportMiniProgram/docs/ai-follow.md)或仅计时。个人减脂排程和每周减脂报告仅限 VIP。[查看第二阶段功能与验收方法](VersionSportMiniProgram/docs/phase-two.md)
 - **运动记录与统计**：历史记录、按时间维度的汇总统计、签到日历。
-- **每日热量**支持按餐记录饮食，用保存训练时的体重与时长估算额外运动消耗。[查看计算方式](VersionSportMiniProgram/README.md#每日热量)
+- **饮食与营养管理**支持按餐记录热量、蛋白质、碳水和脂肪，查看七日趋势。40 种食物可按克数换算，支持手填和整餐复用。运动额外消耗按训练时的体重与时长估算。[计算方式及接口](VersionSportMiniProgram/README.md#每日热量) · [食物数据出处](VersionSportMiniProgram/docs/food-sources.md)
 - **隐私与数据**可管理相机、照片和视频上传、云端 AI、使用统计、教练共享、训练记录删除和账号注销。[查看第一阶段的升级与验收说明](VersionSportMiniProgram/docs/phase-one.md)
 - **账号体系**：微信一键登录 / 账号密码登录与注册、资料编辑、头像上传、用训练金币兑换会员。
 
@@ -178,6 +178,8 @@
 | 用户 | `/user/*` | `GET /user/profile`、`POST /user/avatar/upload` |
 | 运动分析 | `/analyze_*` | `POST /analyze_image`、`POST /analyze_video`、`POST /analyze_frame` |
 | 运动记录 | `/exercise_records/*`、`/save_exercise_record` | `GET /exercise_records/summary` |
+| 动作捕捉 | `/ws/analyze/*`、`/ws/follow/*` | 实时纠正与计划跟练 |
+| 饮食与营养 | `/energy/*` | `GET /energy/day`、`GET /energy/week`、`POST /energy/meals/batch` |
 | 签到 | `/checkins/*` | `GET /checkins/calendar` |
 | 训练计划 | `/training-plans/*` | `POST /training-plans` |
 | AI 教练 | `/ai/coach/chat` | `POST /ai/coach/chat` |
@@ -194,6 +196,8 @@
 ## 数据库
 
 新环境使用 `VersionSport/schema.sql` 建立基础表，后端启动时会补齐训练计划、签到、教练申请和登录会话等表。仓库根目录的 SQL 导出和模拟管理数据用于历史恢复或演示。已有数据库先备份，再在测试库演练升级。
+
+本次先更新后端，再更新小程序。已有 `meal_entries` 表首次升级需要 `ALTER` 权限，启动时自动补齐三个可空的营养素字段，旧记录保留。检查 `/health` 的 `schema_ready` 及数据库连接状态。
 
 登录接口签发可退出的会话，后端从会话确定操作账号。历史密码会在账号正常登录后迁移为带随机盐的密码哈希。用户上传的运动照片和视频用于本次分析，数据库保存训练成绩。教练申请材料仅供申请人和审核员查看，聊天附件需要从会话获取临时链接。
 

@@ -1,6 +1,10 @@
 const { saveExerciseRecord } = require('../../services/records.js')
 const { openExerciseSocket } = require('../../utils/websocket.js')
-const { exerciseLabelMap, scoreLabelMap, scoreOrder } = require('../../utils/exercises.js')
+const { exerciseGuideMap, exerciseLabelMap, scoreLabelMap, scoreOrder } = require('../../utils/exercises.js')
+const { encodeI420 } = require('../../utils/follow-camera.js')
+const {
+  samplingView, visibilityLabel, angleLabel, liveFormReview, clearReviewTimer, STALE_FRAME_MS
+} = require('../../utils/capture-view.js')
 const { getScoreLevelClass } = require('../../utils/analysis-result.js')
 const auth = require('../../core/session.js')
 const { trackUsage } = require('../../core/tracking.js')
@@ -25,9 +29,27 @@ function stopFrames(session) {
 
 function emptyResult() {
   return {
+    visibility: '', angle: '', sampleRate: null, slowSampling: false, captureLost: false, formReview: '',
     finishing: false, hasResult: false, recordSaved: false, currentScore: '--', scoreItems: [],
     count: 0, holdTime: 0, stage: '--', duration: 0, showPoseScore: false
   }
+}
+
+function cameraMessage(session, frame, captureMs) {
+  const { data, width, height } = frame
+  const base = { type: 'frame', capture_ms: captureMs, preview: false }
+  if (session.compact) {
+    const packed = encodeI420(frame, session.maxSide)
+    return { ...base, encoding: 'i420', width: packed.width, height: packed.height, data: wx.arrayBufferToBase64(packed.bytes) }
+  }
+  return { ...base, encoding: 'rgba', width, height, data: wx.arrayBufferToBase64(data) }
+}
+
+function adaptStream(session, latency) {
+  session.slow = latency > 250 ? session.slow + 1 : 0
+  session.fast = latency < 130 ? session.fast + 1 : 0
+  if (session.slow >= 4) session.maxSide = 320
+  if (session.fast >= 12) session.maxSide = 384
 }
 
 function validScore(value) {
@@ -99,8 +121,13 @@ Page({
   },
 
   onLoad(options = {}) {
-    const exerciseType = options.exerciseType || 'squat'
-    if (exerciseLabelMap[exerciseType]) this.setData({ exerciseType })
+    const exerciseType = Object.prototype.hasOwnProperty.call(exerciseLabelMap, options.exerciseType)
+      ? options.exerciseType : 'squat'
+    const guide = exerciseGuideMap[exerciseType]
+    this.setData({
+      exerciseType, name: exerciseLabelMap[exerciseType], framing: guide.camera + ' · ' + guide.framing,
+      horizontal: exerciseType === 'plank' || exerciseType === 'pushup'
+    })
   },
 
   onShow() {
@@ -174,11 +201,12 @@ Page({
     if (!this.data.training) return this.startTraining()
     const session = this.session
     if (!session || !this.checkOwner() || this.data.finishing) return
-    if (!session.awaitingFrame) return this.finishTraining('训练已结束')
+    if (!session.pending.length) return this.finishTraining('训练已结束')
 
-    // 用户可能刚好在回到起点时按下结束，仅等待已经发出的最后一帧。
+    // 只等待已经发出的帧，收到部分结果时不延长结算截止时间。
     clearTimeout(session.timer)
-    this.setData({ finishing: true, liveStatus: '正在等待最后一帧反馈' })
+    clearReviewTimer(session)
+    this.setData({ finishing: true, liveStatus: '正在等待最后一帧反馈', formReview: '' })
     session.timer = setTimeout(() => {
       if (this.session === session) this.finishTraining('末帧反馈超时，训练已结束')
     }, LAST_FRAME_TIMEOUT_MS)
@@ -198,6 +226,7 @@ Page({
     const session = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       frameInterval: this.data.exerciseType === 'jumping_jack' ? 150 : 300,
+      pending: [], compact: false, maxSide: 384, slow: 0, fast: 0,
       scoreTotal: 0,
       poseFrames: 0,
       lastSentAt: null,
@@ -206,7 +235,7 @@ Page({
     this.session = session
     this.savedSummary = null
     this.setData({
-      ...emptyResult(), starting: true, liveStatus: '正在连接实时反馈', feedback: '请让全身进入画面'
+      ...emptyResult(), starting: true, liveStatus: '正在连接实时反馈', feedback: this.data.framing
     })
 
     try {
@@ -253,32 +282,35 @@ Page({
   },
 
   sendFrame(session, frame) {
-    if (this.session !== session || !this.checkOwner() || this.data.finishing || session.awaitingFrame) return
+    if (this.session !== session || this.data.finishing || !this.checkOwner() || !this.checkCameraConsent()) return
+    if (session.pending.length >= (session.compact ? 2 : 1)) return
     const now = Date.now()
     if (session.lastSentAt !== null && now - session.lastSentAt < session.frameInterval) return
-    if (!this.checkCameraConsent()) return
     session.lastSentAt = now
     const captureMs = Math.max(0, now - session.startedAt)
     const elapsed = Math.floor(captureMs / 1000)
     if (elapsed !== this.data.duration) this.setData({ duration: elapsed })
 
     try {
-      const { data, width, height } = frame
-      const message = {
-        type: 'frame', encoding: 'rgba', width, height, data: wx.arrayBufferToBase64(data),
-        capture_ms: captureMs, preview: false
-      }
+      const message = cameraMessage(session, frame, captureMs)
       if (!session.hasFrame) {
         session.hasFrame = true
+        session.canPack = Math.min(frame.width, frame.height) >= 64 &&
+          frame.data.byteLength === frame.width * frame.height * 4
         trackTraining(this, 'training_start', this.owner.userId)
       }
-      clearTimeout(session.timer)
-      session.awaitingFrame = true
-      session.timer = setTimeout(() => this.onSocketFailure(session, '实时反馈超时，请重试'), RESPONSE_TIMEOUT_MS)
+      session.pending.push(captureMs)
+      if (session.pending.length === 1) this.watchCamera(session)
       session.socket.send({ data: JSON.stringify(message), fail: () => this.onSocketFailure(session) })
     } catch (error) {
       this.onSocketFailure(session, '无法读取相机画面')
     }
+  },
+
+  watchCamera(session) {
+    clearTimeout(session.timer)
+    session.timer = setTimeout(() => this.onSocketFailure(session,
+      session.pending.length ? '实时反馈超时，请重试' : '相机未返回画面，请重试'), RESPONSE_TIMEOUT_MS)
   },
 
   onSocketMessage(session, message) {
@@ -287,19 +319,37 @@ Page({
       this.onSocketFailure(session, message.message)
       return
     }
-    if (message.type !== 'analysis_result' || !session.awaitingFrame) return
-    clearTimeout(session.timer)
-    session.awaitingFrame = false
+    if (message.type !== 'analysis_result' || !session.pending.length) return
+    // 服务端顺序处理。旧版只允许一帧在途，新版必须回显采样时间。
+    const ms = session.pending[0]
+    if ((session.compact || message.capture_ms != null) && message.capture_ms !== ms) return
+    session.pending.shift()
+    if (!session.compact && session.canPack && message.supports_i420 === true && message.capture_ms === ms) {
+      session.compact = true
+      session.frameInterval = this.data.exerciseType === 'jumping_jack' ? 75 : 100
+    }
+    const latency = Date.now() - session.startedAt - ms
+    if (session.compact) adaptStream(session, latency)
     const plank = this.data.exerciseType === 'plank'
     updateSummary(session, message, plank)
-    if (this.data.finishing) return this.finishTraining('训练已结束')
+    if (this.data.finishing) {
+      if (!session.pending.length) this.finishTraining('训练已结束')
+      return
+    }
+    this.watchCamera(session)
     const summary = session.summary
     const count = summary ? summary.count : 0
     const feedback = String(message.feedback || '').trim()
-    if (!message.pose_detected) {
+    const sampling = samplingView(session, ms, this.data.exerciseType)
+    const stale = latency >= STALE_FRAME_MS
+    const formReview = liveFormReview(this, session, message, latency)
+    const visibility = stale ? '' : visibilityLabel(message.capture_quality)
+    if (!message.pose_detected || stale) {
       this.setData({
+        ...sampling, visibility, formReview, angle: '', captureLost: true,
         currentScore: '--', scoreItems: [], stage: '--', count, holdTime: plank ? count : 0,
-        liveStatus: '未识别到完整人体', feedback: feedback || '请让全身进入画面，并保持光线充足'
+        liveStatus: stale ? '反馈延迟' : '调整位置',
+        feedback: stale ? '回传延迟较高，请检查网络' : message.capture_hint || feedback || this.data.framing
       })
       return
     }
@@ -307,11 +357,13 @@ Page({
     const showPoseScore = plank || !session.usesSummary
     const score = showPoseScore ? message.score : summary && summary.score
     const positions = POSITIONS[this.data.exerciseType] || {}
+    const status = { ready: '起势就绪', tracking: '正在捕捉', adjust: '调整姿势' }
     this.setData({
+      ...sampling, visibility, formReview, angle: angleLabel(message.angles), captureLost: false,
       showPoseScore, currentScore: validScore(score) ? score : '--',
       scoreItems: showPoseScore ? scoreItems(message.detailed_scores) : (summary ? summary.scoreItems : []),
       count, holdTime: plank ? count : 0, stage: positions[message.stage] || STAGES[message.stage] || '--',
-      liveStatus: '实时反馈已连接', feedback: feedback || '请继续'
+      liveStatus: status[message.capture_status] || '实时反馈已连接', feedback: feedback || '请继续'
     })
   },
 
@@ -347,6 +399,7 @@ Page({
     }
     this.setData({
       starting: false, training: false, finishing: false, liveConnected: false, hasResult: true, showPoseScore: false,
+      visibility: '', angle: '', sampleRate: null, slowSampling: false, captureLost: false, formReview: '',
       liveStatus: status, currentScore: score, count, holdTime: plank ? count : 0, duration, feedback,
       stage: '--', scoreItems: summary.scoreItems
     })
@@ -389,6 +442,7 @@ Page({
       trackTraining(this, 'training_end', this.owner.userId)
     }
     clearTimeout(session.timer)
+    clearReviewTimer(session)
     stopFrames(session)
     try { if (session.socket) session.socket.close({ code: 1000 }) } catch (error) {}
   }

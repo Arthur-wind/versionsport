@@ -128,6 +128,51 @@ test('起势稳定前冻结工作计时，组间停传并收齐末帧，仅提�
   assert.equal(p.data.scoredGroups, 2)
 })
 
+test('跟练参考仅在当前工作组生效，延迟、遮挡、换组和重置后清空', async () => {
+  const first = await start()
+  const review = { label: 'good', model: 'form-v1' }
+  const message = { ...rep('one'), form_review: review, feedback: '保持节奏' }
+  first.onResult({ ...stable, form_review: review }, 30)
+  assert.equal(p.data.formReview, '')
+  first.onResult(message, 30)
+  assert.equal(p.data.formReview, '动作接近示范')
+  first.onResult({ ...message, form_review: { ...review, label: 'bad' } }, 30)
+  assert.equal(p.data.formReview, '建议对照示范复核动作')
+  assert.equal(p.data.groupScore, '86.0')
+  assert.equal(p.data.captureHint, '保持节奏')
+  first.onResult(message, 1200)
+  assert.equal(p.data.formReview, '')
+  first.onResult(message, 30)
+  first.onResult({ ...message, capture_status: 'missing', capture_hint: '请退后' }, 30)
+  assert.equal(p.data.captureHint, '请退后')
+  assert.equal(p.data.formReview, '')
+  for (let i = 0; i < 4; i++) {
+    first.onResult(message, 30)
+    tick(1000)
+  }
+  assert.equal(p.data.phase, 'rest')
+  assert.equal(p.data.formReview, '')
+  first.onResult(message, 30)
+  assert.equal(p.data.formReview, '')
+  first.drained()
+  await settle()
+  p.skipRest()
+  p.cameraReady()
+  first.onResult(message, 30)
+  assert.equal(p.data.formReview, '')
+  const second = devices[1]
+  second.onResult(stable, 30)
+  second.onResult(message, 30)
+  assert.ok(p.data.formReview)
+  p.pause()
+  assert.equal(p.data.formReview, '')
+  p.reset()
+  calls.modals.at(-1).success({ confirm: true })
+  assert.equal(p.data.phase, 'ready')
+  assert.equal(p.data.formReview, '')
+  assert.equal(p.segments.length, 0)
+})
+
 test('持续丢失自动暂停，重连须再次定位，已完成的片段保留且不重复', async () => {
   const first = await start()
   first.onResult(stable)
@@ -184,6 +229,18 @@ test('按实际回传的采样时间提示帧率过低，恢复平稳后消除�
   for (let i = 1; i <= 12; i++) a.onResult({ work: false, capture_ms: 1200 + i * 100 })
   assert.equal(p.data.slowSampling, false)
   assert.equal(p.data.sampleRate, 10)
+})
+
+test('跟练提示所需关键点和缺失部位，自动暂停后保留调整提示', async () => {
+  const a = await start()
+  a.onResult({ ...stable, capture_quality: { visible: 4, required: 4 } })
+  assert.equal(p.data.visibility, '关键点 4/4')
+  a.onResult({ work: true, pose_detected: false, capture_status: 'missing',
+    capture_hint: '请让膝盖入镜', capture_quality: { visible: 3, required: 4 } })
+  assert.equal(p.data.visibility, '关键点 3/4')
+  tick(1300)
+  assert.equal(p.data.paused, true)
+  assert.match(p.data.captureProblem, /膝盖/)
 })
 
 test('失效成绩不静默丢弃，用户确认后仅保存计时', async () => {

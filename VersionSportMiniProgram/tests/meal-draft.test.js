@@ -111,7 +111,7 @@ test('点只存这一项直接提交，重复点击不会新增多份', async ()
   view.confirmItem(tap({ save: true }))
   assert.equal(req().data.calories, 174)
   assert.equal(env.calls.requests.length, 1)
-  reply({ success: true, meal: rice })
+  reply({ success: true, meal: { ...rice, protein_g: 3.9, carbs_g: 38.9, fat_g: 0.5 } })
   await work
 })
 

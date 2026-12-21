@@ -2,6 +2,7 @@ const { addMeal, addMealBatch, deleteMeal, getEnergyDay, getRecentMeals, updateM
 const { getToken } = require('../../core/session.js')
 const { meals, today, dateLabel, chinaTime } = require('../../utils/energy.js')
 const { categories, searchFoods } = require('../../utils/food-search.js')
+const { nutrients, hasReference, serving, nutrientText } = require('../../utils/nutrition.js')
 const {
   MAX_ITEMS, sumCalories, typeLabel, formFor, previewCalories, toItem, copyItem, historyView
 } = require('../../utils/meal-draft.js')
@@ -15,6 +16,37 @@ function toast(title) {
   wx.showToast({ title, icon: 'none' })
 }
 
+function preview(form) {
+  const estimate = previewCalories(form)
+  const auto = hasReference(form.food)
+  const values = auto && estimate !== '' ? serving(form.food, form.grams) : {}
+  return {
+    form, estimate, auto,
+    canFill: !!form.reference && nutrients.every(({ key }) => form[key + '_g'] == null || form[key + '_g'] === ''),
+    hasManual: !auto || nutrients.some(({ key }) => !Number.isFinite(form.food[key + 'Per100g'])),
+    macros: nutrients.map(({ key, label }) => {
+      const field = key + '_g'
+      const calculated = auto && Number.isFinite(form.food[key + 'Per100g'])
+      const value = calculated ? values[field] : form[field]
+      return { field, label, calculated, value: value == null ? '' : String(value) }
+    })
+  }
+}
+
+function verifyNutrition(sent, saved) {
+  if (sent.some((item, i) => nutrients.some(({ key }) => {
+    const field = key + '_g'
+    const value = saved[i] && saved[i][field]
+    return item[field] == null ? value != null : value == null || Number(value) !== item[field]
+  }))) {
+    return new Promise(resolve => wx.showModal({
+      title: '请核对营养记录',
+      content: '服务器已保存饮食，但返回的营养素与提交值不一致。请检查后端版本，勿重复添加。',
+      showCancel: false, complete: resolve
+    }))
+  }
+}
+
 Page({
   data: {
     date: '', label: '', id: null, meals, type: '', mealLabel: '',
@@ -22,7 +54,7 @@ Page({
     query: '', categories, category: '全部', foods: searchFoods(), recentMode: false,
     recentLoading: false, recentError: '', recent: [], frequent: [],
     draft: [], inDraft: {}, total: 0, reviewing: false, form: null, editing: -1, estimate: '',
-    portions: [50, 100, 150, 200, 250]
+    portions: [50, 100, 150, 200, 250], auto: false, macros: [], draftNutrition: ''
   },
 
   onLoad(options = {}) {
@@ -50,7 +82,8 @@ Page({
     if (this.token && !this.active()) {
       this.guardDraft(false)
       this.onUnload()
-      this.setData({ draft: [], inDraft: {}, total: 0, form: null, recent: [], frequent: [], query: '', error: '账号已切换，请返回' })
+      this.setData({ draft: [], inDraft: {}, total: 0, form: null, macros: [], draftNutrition: '',
+        recent: [], frequent: [], query: '', error: '账号已切换，请返回' })
       wx.reLaunch({ url: '/pages/energy/energy' })
     }
   },
@@ -155,7 +188,19 @@ Page({
   },
 
   showForm(form, editing = -1) {
-    this.setData({ form, editing, estimate: previewCalories(form), reviewing: false })
+    this.setData({ ...preview(form), editing, reviewing: false })
+  },
+
+  customize() {
+    const { form, estimate, busy } = this.data
+    if (busy || !form || !form.food || !estimate) return
+    this.setData(preview({ ...form, ...serving(form.food, form.grams), food: null, calories: estimate }))
+  },
+
+  fillReference() {
+    const { form, busy } = this.data
+    if (busy || !form || !this.data.canFill) return
+    this.setData(preview({ ...form, food: form.reference, reference: null }))
   },
 
   closeForm() {
@@ -167,14 +212,15 @@ Page({
 
   changeField(event) {
     const field = event.currentTarget.dataset.field
-    if (!this.data.form || this.data.busy || !['name', 'grams', 'calories'].includes(field)) return
+    if (!this.data.form || this.data.busy || (!['name', 'grams', 'calories'].includes(field) &&
+        !nutrients.some(({ key }) => key + '_g' === field))) return
     const form = { ...this.data.form, [field]: event.detail.value }
-    this.setData({ form, estimate: previewCalories(form) })
+    this.setData(preview(form))
   },
 
   choosePortion(event) {
     const form = { ...this.data.form, grams: String(event.currentTarget.dataset.grams) }
-    this.setData({ form, estimate: previewCalories(form) })
+    this.setData(preview(form))
   },
 
   guardDraft(enabled) {
@@ -190,7 +236,8 @@ Page({
     for (const item of draft) inDraft['food:' + item.food_name] = true
     this.setData({
       draft: draft.map(item => item.lineId ? item : { ...item, lineId: ++this.lineId }),
-      inDraft, total: sumCalories(draft), reviewing: !!(reviewing && draft.length), form: null, editing: -1
+      draftNutrition: nutrientText(draft), inDraft, total: sumCalories(draft),
+      reviewing: !!(reviewing && draft.length), form: null, editing: -1
     })
   },
 
@@ -203,7 +250,13 @@ Page({
     } catch (error) {
       return toast(error.message)
     }
-    if (id) return this.submit(() => updateMeal(id, { date: this.data.date, meal_type: this.data.type, ...item }))
+    if (id) return this.submit(async () => {
+      const result = await updateMeal(id, {
+        date: this.data.date, meal_type: this.data.type, protein_g: null, carbs_g: null, fat_g: null, ...item
+      })
+      if (!result || !result.success || !result.meal) throw new Error('未收到完整的保存结果')
+      if (this.active()) await verifyNutrition([item], [result.meal])
+    })
     if (editing < 0 && draft.length >= MAX_ITEMS) return toast('一次最多保存 ' + MAX_ITEMS + ' 项')
     const next = draft.slice()
     const line = { ...item, manual: !form.food }
@@ -244,6 +297,7 @@ Page({
       const saved = items.length === 1 ? result && result.meal
         : result && Array.isArray(result.meals) && result.meals.length === items.length
       if (!saved || !result.success) throw new Error('未收到完整的保存结果')
+      if (this.active()) await verifyNutrition(items, items.length === 1 ? [result.meal] : result.meals)
     })
   },
 

@@ -55,6 +55,7 @@ class FollowStream:
         if not work:
             if ms - self.ms > 500 or not result.get("capture_ready"):
                 self.ready_frames = 0
+                self.last_stable = None
             if result.get("capture_ready"):
                 self.ready_frames += 1
             if self.ready_frames >= 3:
@@ -68,6 +69,8 @@ class FollowStream:
             "stage": result.get("stage", ""), "feedback": result.get("feedback", ""),
             "capture_ready": bool(result.get("capture_ready")), "stable": not work and self.ready_frames >= 3,
             "capture_status": result.get("capture_status", "missing"),
+            "capture_quality": result.get("capture_quality"),
+            "form_review": result.get("form_review") if work else None,
             "capture_hint": result.get("capture_hint", ""), "pose_detected": bool(result.get("pose_detected")),
             "summary": {k: summary[k] for k in ("final_count", "avg_score", "duration_seconds")} if receipt else None,
             "receipt": receipt,

@@ -252,6 +252,8 @@
   transform: rotate(-45deg);
 }
 
+.starter-symbol .meal-icon { width: 40rpx; height: 40rpx; }
+
 .starter-icon {
   position: relative;
 }

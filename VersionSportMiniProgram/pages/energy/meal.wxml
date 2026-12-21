@@ -90,6 +90,7 @@
         </view>
         <block wx:if="{{form.food}}">
           <view class="meta">{{form.food.kcalPer100g}} 千卡 / 100 克 · {{form.food.source}}</view>
+          <view class="meta" wx:if="{{form.food.nutrientSource && form.food.nutrientSource !== form.food.source}}">营养素参考 {{form.food.nutrientSource}}</view>
           <view class="portions row">
             <view wx:for="{{portions}}" wx:key="*this" bindtap="choosePortion" data-grams="{{item}}" class="portion {{form.grams == item ? 'chosen' : ''}}">{{item}} 克</view>
           </view>
@@ -108,7 +109,20 @@
           <text>食用量</text>
           <input class="input" type="digit" placeholder="{{form.food ? '必填' : '选填'}}" value="{{form.grams}}" maxlength="8" data-field="grams" bindinput="changeField" cursor-spacing="80"/>{{form.unit}}
         </view>
-        <view class="meta help">{{form.food ? '按可食部分计算，调味和额外用油需另计。' : '食用量仅作备注，请填写这份食物的总千卡数。'}}</view>
+        <view class="macro-head row">
+          <text>本份营养素（克）</text>
+          <view class="adjust" wx:if="{{auto && estimate}}" bindtap="customize" role="button">改为手填</view>
+          <view class="adjust" wx:elif="{{canFill}}" bindtap="fillReference" role="button">按食物库补全</view>
+          <text class="meta" wx:elif="{{!auto}}">选填，未知请留空</text>
+        </view>
+        <view class="row">
+          <view class="macro" wx:for="{{macros}}" wx:key="field">
+            <view>{{item.label}}</view>
+            <view class="macro-value" wx:if="{{item.calculated}}">{{item.value === '' ? '—' : item.value}}</view>
+            <input wx:else class="macro-value" type="digit" value="{{item.value}}" aria-label="{{item.label}}克" placeholder="—" maxlength="6" data-field="{{item.field}}" bindinput="changeField" cursor-spacing="85"/>
+          </view>
+        </view>
+        <view class="meta help">{{!hasManual ? '按可食部分估算，调味和额外用油需另计。' : form.food ? '缺少参考值的营养素可手填本份总量，修改克数后需手动调整。' : '填写本份总热量和营养素，食用量仅作备注。'}}</view>
         <view class="row result"><text>本项热量</text><view><text class="amount">{{estimate === '' ? '—' : estimate}}</text> 千卡</view></view>
         <view class="row actions">
           <button class="secondary" wx:if="{{!id && !draft.length}}" data-save="{{true}}" disabled="{{busy}}" bindtap="confirmItem">只存这一项</button>
@@ -132,6 +146,7 @@
           </view>
         </scroll-view>
         <view class="row result"><text>本次合计</text><view><text class="amount">{{total}}</text> 千卡</view></view>
+        <view class="meta" wx:if="{{draftNutrition}}">{{draftNutrition}}</view>
         <view class="row actions">
           <button class="secondary" bindtap="closeDraft" disabled="{{busy}}">继续添加</button>
           <button class="primary" bindtap="save" disabled="{{busy}}" loading="{{busy}}">保存{{mealLabel}}</button>

@@ -94,10 +94,12 @@
           <view class="value">{{groupCount}}</view>
           <view class="timing">本组均分</view>
           <view class="value small">{{groupScore}}</view>
+          <view wx:if="{{visibility}}" class="timing">{{visibility}}</view>
           <view wx:if="{{sampleRate !== null}}" class="timing">采样约 {{sampleRate}} 帧/秒</view>
         </view>
       </view>
       <view class="cue {{stable ? 'good' : ''}}">{{captureHint}}</view>
+      <view wx:if="{{formReview}}" class="timing">近期动作参考 · {{formReview}}</view>
       <view class="timing {{slowSampling ? 'warn' : ''}}">{{slowSampling ? '画面回传偏慢，快速动作可能漏计，请检查网络。' : waiting ? framing : preview}}</view>
     </view>
     <view class="demonstration" wx:else>

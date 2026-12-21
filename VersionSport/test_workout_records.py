@@ -82,7 +82,8 @@ class WorkoutTests(unittest.TestCase):
                 created_at DEFAULT '2025-01-04 12:00:00', UNIQUE(user_id, client_record_key)
             );
             CREATE TABLE meal_entries(
-                id INTEGER PRIMARY KEY, user_id, meal_date, meal_type, food_name, calories, quantity, unit
+                id INTEGER PRIMARY KEY, user_id, meal_date, meal_type, food_name, calories, quantity, unit,
+                protein_g, carbs_g, fat_g
             );
             CREATE TABLE training_plans(
                 id INTEGER PRIMARY KEY, user_id, title, coach_id, source_type, plan_date, items_json,

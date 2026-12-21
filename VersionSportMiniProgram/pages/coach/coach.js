@@ -8,7 +8,8 @@ const DEFAULT_SUGGESTIONS = [
   '如何正确做深蹲？',
   '俯卧撑时塌腰怎么办？',
   '平板支撑怎么避免腰酸？',
-  '新手一周训练几次比较合适？'
+  '新手一周训练几次比较合适？',
+  '今天记录了多少蛋白质和碳水？'
 ]
 
 const REPLY_SOURCES = { cloud: '云端模型', local_model: '本地模型', guide: '动作指南', records: '我的记录' }
@@ -19,6 +20,7 @@ function createMessage(role, content, knowledgeCards = [], source = '') {
     createdAt: Date.now(),
     role,
     content,
+    source,
     sourceLabel: REPLY_SOURCES[source] || '',
     knowledgeCards,
     expanded: false,
@@ -213,7 +215,9 @@ Page({
     const app = getApp()
     if (!question || !this.data.canAsk || !conversation || conversation.pending || app.coachConversation !== conversation) return
 
-    const history = conversation.messages.filter((item) => !item.error).slice(-6).map(({ role, content }) => ({ role, content }))
+    // 日记查询由服务端直接回答。后续问题不把个人记录摘要作为模型上下文发送。
+    const history = conversation.messages.filter(item => !item.error && item.source !== 'records')
+      .slice(-6).map(({ role, content }) => ({ role, content }))
     const message = createMessage('user', question)
     conversation.messages = conversation.messages.filter((item) => item !== failed).slice(-78).concat(message)
     if (source === 'text' && !failed) conversation.inputValue = ''

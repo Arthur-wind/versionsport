@@ -10,6 +10,7 @@
 .info-value { font-size: 31rpx; font-weight: 650; overflow-wrap: anywhere; }
 .feedback-label, .detail-title { font-size: 32rpx; font-weight: 650; }
 .feedback-text { display: block; margin-top: 12rpx; font-size: 28rpx; color: #35584a; line-height: 1.65; overflow-wrap: anywhere; }
+.form-review { margin-top: 10rpx; font-size: 25rpx; color: #526d62; font-weight: 400; line-height: 1.55; }
 .score-item { margin-top: 24rpx; }
 .score-heading { font-size: 26rpx; color: #35584a; }
 .score-number { font-weight: 650; color: var(--vs-action); font-variant-numeric: tabular-nums; }

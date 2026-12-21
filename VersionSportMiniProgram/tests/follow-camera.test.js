@@ -158,6 +158,17 @@ test('无授权、错误会话或错误计划都不连接，连接后撤回授�
   assert.match(errors.at(-1), /授权/)
 })
 
+test('跟练向页面传递本地测量的反馈延迟，保留动作参考字段', () => {
+  const review = { model: 'form-v1', label: 'good' }
+  create({ onResult: (message, latency) => results.push([message.form_review, latency]) })
+  socket.open()
+  active.startWork()
+  listener.frame()
+  elapse(370)
+  socket.answer(0, { form_review: review, latency: 1 })
+  assert.deepEqual(results, [[review, 370]])
+})
+
 test('在途上限两帧。忽略未知、过期、错序、重复和跨校准阶段的结果', () => {
   create()
   socket.open()

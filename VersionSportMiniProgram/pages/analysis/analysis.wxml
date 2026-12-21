@@ -156,6 +156,7 @@
   <view class="vs-panel feedback-box">
     <view class="feedback-label">{{text.feedbackLabel}}</view>
     <rich-text class="feedback-text" nodes="{{feedbackHtml}}"></rich-text>
+    <view wx:if="{{formReview}}" class="form-review">片尾动作参考 · {{formReview}}</view>
   </view>
 
   <view class="vs-panel" wx:if="{{scoreItems.length > 0}}">

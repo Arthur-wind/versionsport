@@ -69,7 +69,12 @@
 .portion.chosen { background: var(--vs-action); color: #fff; }
 .portion + .portion { margin-left: 10rpx; }
 .field { margin-top: 20rpx; padding: 8rpx 24rpx; background: var(--vs-paper); border-radius: 22rpx; font-size: 28rpx; }
-.input { text-align: right; padding: 0 12rpx; color: var(--vs-action); font-size: 30rpx; font-weight: 600; }
+.input { flex: 1; min-width: 0; text-align: right; padding: 0 12rpx; color: var(--vs-action); font-size: 30rpx; font-weight: 600; }
+.macro-head { margin: 24rpx 0 12rpx; font-size: 26rpx; }
+.adjust { font-size: 25rpx; color: var(--vs-action); padding: 8rpx 0 8rpx 24rpx; font-weight: 600; }
+.macro { flex: 1; min-width: 0; text-align: center; color: var(--vs-muted); background: var(--vs-paper); padding: 12rpx 0; border-radius: 22rpx; font-size: 24rpx; }
+.macro + .macro { margin-left: 16rpx; }
+.macro-value { width: 100%; height: 56rpx; line-height: 56rpx; text-align: center; color: var(--vs-action); font-size: 32rpx; font-weight: 650; }
 .help { margin: 18rpx 2rpx; line-height: 1.6; font-size: 25rpx; }
 .result { border-top: 1rpx solid var(--vs-line); margin-top: 20rpx; padding-top: 16rpx; font-weight: 600; }
 .amount { font-size: 46rpx; color: var(--vs-action); }

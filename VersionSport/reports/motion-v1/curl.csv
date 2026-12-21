@@ -1,0 +1,14 @@
+id,exercise,truth,frames,before,after
+w00_0,bicep_curl,10,184,0,5
+w00_1,bicep_curl,10,171,0,1
+w00_2,bicep_curl,10,159,0,0
+w05_0,bicep_curl,10,177,0,4
+w05_1,bicep_curl,10,172,0,2
+w05_2,bicep_curl,11,186,0,2
+w12_0,bicep_curl,10,134,0,0
+w13_0,bicep_curl,10,152,0,0
+w13_1,bicep_curl,10,140,0,0
+w13_2,bicep_curl,12,210,0,0
+w20_0,bicep_curl,10,273,0,8
+w20_1,bicep_curl,10,275,0,9
+w20_2,bicep_curl,10,274,0,9

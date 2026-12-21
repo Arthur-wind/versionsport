@@ -42,7 +42,7 @@ const SERVICE_EXPORTS = {
     'getCoachDetail'
   ],
   'ai-coach': ['coachChat'],
-  energy: ['getEnergyDay', 'addMeal', 'addMealBatch', 'getRecentMeals', 'updateMeal', 'deleteMeal'],
+  energy: ['getEnergyDay', 'getEnergyWeek', 'addMeal', 'addMealBatch', 'getRecentMeals', 'updateMeal', 'deleteMeal'],
   vip: ['getVipOverview', 'activateVipMembership'],
   slim: ['previewSlimPlan', 'saveSlimPlan', 'getWeeklyReport'],
   measurements: ['getMeasurements', 'saveMeasurement', 'deleteMeasurement'],
@@ -113,6 +113,9 @@ test('查询接口拼接查询参数并携带会话 token', async () => {
 
   await energy.getEnergyDay('2026-12-15')
   assert.equal(env.calls.requests.at(-1).url, `${API_BASE}/energy/day?date=2026-12-15`)
+
+  await energy.getEnergyWeek('2026-12-15')
+  assert.equal(env.calls.requests.at(-1).url, `${API_BASE}/energy/week?date=2026-12-15`)
 
   await energy.getRecentMeals()
   assert.equal(env.calls.requests.at(-1).url, `${API_BASE}/energy/meals/recent`)

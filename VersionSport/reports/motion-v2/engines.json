@@ -1,0 +1,222 @@
+{
+  "candidate": [
+    {
+      "file": "exercise_analyzers.py",
+      "hash": "FD0AF8209AA7F0769D46C766DD1B4609297EA61A9396E142212EF01257FB57F1"
+    },
+    {
+      "file": "file_analyzer.py",
+      "hash": "F72BACC22DE4B203AA40972764BA72E8FEF1B6A38A5C60D2B4FB00D23CC24797"
+    },
+    {
+      "file": "vision_core.py",
+      "hash": "F9AEF38AE86D5A30929390EA395048D0A782A37E86727DA0EC5B2AE4557918C1"
+    },
+    {
+      "file": "motion_scoring.py",
+      "hash": "72676B627475CEB0CDB469F46BBC60DE5BEC308619C86F3C2E5757AE1F14560F"
+    },
+    {
+      "file": "strength_motion.py",
+      "hash": "1022228C4CECC22E5FA68D0F34DFA576141D99FA224EE1FFCDA7AB5296906873"
+    },
+    {
+      "file": "form_review.py",
+      "hash": "87C70BC5FA1FF8D6CA541ECAE310E897A0A7ECFA2F0BDBE81FBB1312380E4780"
+    },
+    {
+      "file": "models/form-v1.json",
+      "hash": "000FA2EE2ECB56432224E6C8862DF4720964C86CFD6B3BB146B26BDFB66937E1"
+    },
+    {
+      "file": "models/jump-v1.json",
+      "hash": "3DE64C57E5883C8F836B5CB7CF2DD096F02C9936A3EE3B64DFD49AEC41D7E6A8"
+    },
+    {
+      "file": "models/strength-v2.json",
+      "hash": "2874D4C6F6F62D485C0F539BB3A4F1E5831AE0CC71DC8A1E2A365F9AC322984F"
+    }
+  ],
+  "baseline": [
+    {
+      "file": "admin_support.py",
+      "hash": "5A2B9303DCF5019DA5AEBAEE159B29A1139B9A1B31FB65E4853C7B34C3221555"
+    },
+    {
+      "file": "api_server.py",
+      "hash": "5C100EC473EC145A099775B7CA38D0FA0E5AE349FB6C0D206F4F8F59FADD4613"
+    },
+    {
+      "file": "body_metrics.py",
+      "hash": "C34A00DBCD6BA1AA8499294BC17A552CE96989405ACCE89516BA1D1643E61B28"
+    },
+    {
+      "file": "coach_local.py",
+      "hash": "CBB401F4BC9E34F8464C942CB2F34FD202E651BE92B9574CB4F0712D2C107DF1"
+    },
+    {
+      "file": "coach_zh.py",
+      "hash": "61489825F4991210E286DE04DDA05A3C93DB30499996954F2FC5612600B4E849"
+    },
+    {
+      "file": "demo_enhanced.py",
+      "hash": "8AC33C3AC2B5C0B2474D6A3888839BC1E7C3063C51D33E7725900226ABC7135F"
+    },
+    {
+      "file": "demo.py",
+      "hash": "936D618F3E924AEDDF45872E395277BB53ADFD826CD43E6DD2CB288F719154D3"
+    },
+    {
+      "file": "energy.py",
+      "hash": "E07E19D2E3A9FD30C3D207DB5F3B914D833E4AF274A7186ABD0FF172E00F7B38"
+    },
+    {
+      "file": "exercise_analyzers.py",
+      "hash": "45382BBAA42383F7BB745C5187F06AF3B73F451C27870CE9CF33DCAFD3A7B614"
+    },
+    {
+      "file": "file_analyzer.py",
+      "hash": "F72BACC22DE4B203AA40972764BA72E8FEF1B6A38A5C60D2B4FB00D23CC24797"
+    },
+    {
+      "file": "follow_frames.py",
+      "hash": "BB6147C2E6FA08A9D3EE6E4E30163070416FBD7B2A25ADBAF95CAF1901B1D22E"
+    },
+    {
+      "file": "follow_scores.py",
+      "hash": "7585FFF08F090AB70540B5BB2A0E296E452CE5BFC4FFBF8E3C565D96982EED04"
+    },
+    {
+      "file": "form_review.py",
+      "hash": "87C70BC5FA1FF8D6CA541ECAE310E897A0A7ECFA2F0BDBE81FBB1312380E4780"
+    },
+    {
+      "file": "monitor_db.py",
+      "hash": "EC48D43CFD6C32BE3650455E331DD2419D5879C98AB6AD3A460F9A1CDC00D8CC"
+    },
+    {
+      "file": "motion_scoring.py",
+      "hash": "87DE682E83A20CF723521C27864831A160E3174964D42F58C100A074EF916DBE"
+    },
+    {
+      "file": "privacy.py",
+      "hash": "A64B92EBC5F94422507DAD2975AC4245CC723A8E6251F5588F78A93A6604C3F5"
+    },
+    {
+      "file": "read_docx.py",
+      "hash": "A4349218A7B0C202D598E0765215F409E0A1BB83D24954DB4F4701DFA1F6E60E"
+    },
+    {
+      "file": "schema.sql",
+      "hash": "C225D8D29667DDF488B8EF83AEA0676F0C66ED5150550282B2B67E37B35A2AD1"
+    },
+    {
+      "file": "simple_monitor.py",
+      "hash": "10B154A91EE87F6FB7F7C6F862879B5C4CA7E4B1207D3404FF048D865BA4F114"
+    },
+    {
+      "file": "slim.py",
+      "hash": "5A2F4965FB9517A73E4367A2794A081D92F11B7ADB7AD6B13629BE694771E4C9"
+    },
+    {
+      "file": "sms_recovery.py",
+      "hash": "B15B53046F6B3CACCF6DEE8F51480F15142CF6210C9F7F91E96376C20A876C56"
+    },
+    {
+      "file": "test_basic.py",
+      "hash": "571C14EF786D971342EB8A9C4646067C0EAB62F7B074B08609C837703A65AFD0"
+    },
+    {
+      "file": "test_body_metrics.py",
+      "hash": "32769FA4973EE666D679B88AA2A22FB35E5293652A3D0D364401A6DDF59292E3"
+    },
+    {
+      "file": "test_capture_accuracy.py",
+      "hash": "AECA264CFF9D7EB0EDA6DA8EB653795DC285E2A39F8D33C1655C7809EB8D2423"
+    },
+    {
+      "file": "test_coach.py",
+      "hash": "CB1FD942A529E929BABDD0E9641B98D12B0062CE4EEFF3022F80071C69065B20"
+    },
+    {
+      "file": "test_energy_meals.py",
+      "hash": "4140587CE1C27E20A2E18CE14FA4581D4EF41B700F9EBF1D2B527E95D94BFD08"
+    },
+    {
+      "file": "test_energy.py",
+      "hash": "50377CD605CECC24F5D840514B2CD95E626AC189D7FFB29DD4FBEFC51AB6D7B9"
+    },
+    {
+      "file": "test_file_analyzer.py",
+      "hash": "696B25E1A75FB538421602AF6AACD2EE23A9C61AAFB8FD942358B5AAB6842C43"
+    },
+    {
+      "file": "test_follow_scores.py",
+      "hash": "DFA56AF6B6644BD644AD023198A28A32794C6F980918E21A2C61FAAC8B118CC2"
+    },
+    {
+      "file": "test_follow_stream.py",
+      "hash": "C39A06A2840E43E263F51E207AC51F782214546E9C345B930217878079F695AF"
+    },
+    {
+      "file": "test_mediapipe.py",
+      "hash": "1C236497D7664B62CC229930AC23D284A60143D105F7A10F8F791DBFFD52460D"
+    },
+    {
+      "file": "test_mediapipe2.py",
+      "hash": "FDBFA034EBEB97487B2651842C6B247B3786BAA50A8AAD0FB125E69B89B5B3DA"
+    },
+    {
+      "file": "test_model_capture.py",
+      "hash": "7DC85BF34EAA79BDAFC09B2FEFDB9AB255C8C88D298981004A8968D017855311"
+    },
+    {
+      "file": "test_motion_scoring.py",
+      "hash": "FFD6D12464A5E4FB3D37DCF5EC696FC4A42E631CA5682A2D65956FE35547BA0A"
+    },
+    {
+      "file": "test_privacy.py",
+      "hash": "48CC1A26D30C27D5E3A847561E553DD432ED1D0DF88968B540E6664A2D62CD9A"
+    },
+    {
+      "file": "test_scoring_pipeline.py",
+      "hash": "19B8A95F93C822F0B58C3DC5A3B13B95210629FD1C8BBC587E703A05C55363ED"
+    },
+    {
+      "file": "test_slim.py",
+      "hash": "9B9A2AF9AF4ECB8D6AEAF83FC189B360129561262D52E67F22130D3E73DB0F2F"
+    },
+    {
+      "file": "test_sms_recovery.py",
+      "hash": "9C934354A71A59257B5243D521F1073EB9719C06B97B6DD9A5EA9754A42631FE"
+    },
+    {
+      "file": "test_system.py",
+      "hash": "5BAD543A3FB3BDD66CF3CE4E7753023B30BDBFE9FE88F4349DB5E08811F63C58"
+    },
+    {
+      "file": "test_wechat_login.py",
+      "hash": "9C4FCB70D6225D5B301F9D050C8E86BABFAE9F85B353A58A5E575638034BB93B"
+    },
+    {
+      "file": "test_workout_records.py",
+      "hash": "619EF50416292D8F3ABDD6B0A4803CEEBC04DDA4A8FF35B28189AA912F28B6BC"
+    },
+    {
+      "file": "vision_core.py",
+      "hash": "F9AEF38AE86D5A30929390EA395048D0A782A37E86727DA0EC5B2AE4557918C1"
+    },
+    {
+      "file": "workout_records.py",
+      "hash": "58E44218184F7B27471D3B267424BFE28FB03D41194AE44C4349B03C3E5356A4"
+    },
+    {
+      "file": "models/form-v1.json",
+      "hash": "000FA2EE2ECB56432224E6C8862DF4720964C86CFD6B3BB146B26BDFB66937E1"
+    },
+    {
+      "file": "models/jump-v1.json",
+      "hash": "3DE64C57E5883C8F836B5CB7CF2DD096F02C9936A3EE3B64DFD49AEC41D7E6A8"
+    }
+  ]
+}

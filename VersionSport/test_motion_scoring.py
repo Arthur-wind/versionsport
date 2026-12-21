@@ -133,3 +133,34 @@ class FrameStreamTests(unittest.TestCase):
         self.assertIsNone(events[7]["summary"])
         self.assertNotIn((97, "score-test"), api.active_sessions)
         json.dumps(events, allow_nan=False)
+
+    def test_websocket_switches_to_i420_and_rejects_corrupt_frames_before_analysis(self):
+        ws = AsyncMock()
+        ws.headers = {"authorization": "Bearer simulated"}
+        session = {"user_id": 97, "expires_at": datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1)}
+        self.enterContext(patch.object(api, "_get_app_session", return_value=session))
+        self.positions.side_effect = [squat(a) for a in [170, 130, 90, 125, 170]] + [[]]
+        data = bytes([80]) * (96 * 64) + bytes([128]) * (96 * 32)
+
+        def frame(ms, raw=data, width=96, height=64, encoding="i420"):
+            return json.dumps(dict(type="frame", data=base64.b64encode(raw).decode(), encoding=encoding,
+                                   width=width, height=height, capture_ms=ms, preview=False))
+
+        ws.receive_text.side_effect = [
+            frame(0, bytes(96 * 64 * 4), encoding="rgba"),
+            frame(0), frame(None), frame(100, data[:-1]), frame(100, width=95), frame(100, height=True),
+            frame(100, bytes(512 * 64 * 3 // 2), width=512),
+            frame(300), frame(600), frame(900), frame(1200), frame(1500), api.WebSocketDisconnect(),
+        ]
+        asyncio.run(api.websocket_analyze(ws, "compact-test", "squat"))
+        events = [call.args[0] for call in ws.send_json.await_args_list]
+        self.assertTrue(events[0]["supports_i420"])
+        self.assertEqual([e["type"] for e in events[1:7]], ["error"] * 6)
+        results = [e for e in events if e["type"] == "analysis_result"]
+        self.assertEqual([r["capture_ms"] for r in results], list(range(0, 1501, 300)))
+        self.assertEqual(results[0]["capture_quality"]["visible"], 4)
+        self.assertEqual(results[-1]["capture_quality"]["visible"], 0)
+        self.assertEqual(results[-1]["summary"]["final_count"], 1)
+        self.assertTrue(all("processed_image" not in r for r in results))
+        self.assertEqual(self.positions.call_count, 6)
+        json.dumps(events, allow_nan=False)

@@ -30,7 +30,7 @@ function interpolate(src, i, stride, dx, dy) {
 
 // I420，亮度全分辨率，色度各取 2×2 均值。与服务端 OpenCV COLOR_YUV2BGR_I420 配对。
 function packPixels(src, stride, out, width, height, horizontal, vertical) {
-  let u = HEADER_BYTES + width * height
+  let u = width * height
   let v = u + width * height / 4
   for (let y = 0; y < height; y += 2) {
     for (let x = 0; x < width; x += 2) {
@@ -44,7 +44,7 @@ function packPixels(src, stride, out, width, height, horizontal, vertical) {
         const r = interpolate(src, i, stride, dx, dy)
         const g = interpolate(src, i + 1, stride, dx, dy)
         const b = interpolate(src, i + 2, stride, dx, dy)
-        out[HEADER_BYTES + row * width + col] = 16 + ((66 * r + 129 * g + 25 * b + 128) >> 8)
+        out[row * width + col] = 16 + ((66 * r + 129 * g + 25 * b + 128) >> 8)
         red += r
         green += g
         blue += b
@@ -55,7 +55,7 @@ function packPixels(src, stride, out, width, height, horizontal, vertical) {
   }
 }
 
-function encodeFrame(frame, { seq, captureMs, planId, groupIndex, work }, maxSide = 384) {
+function encodeI420(frame, maxSide = 384, headerBytes = 0) {
   const { data, width: w, height: h } = frame
   if (!Number.isInteger(w) || !Number.isInteger(h) || !data || data.byteLength !== w * h * 4 ||
       Math.min(w, h) < 64 || !Number.isInteger(maxSide) || maxSide < 64 || maxSide > 480) {
@@ -66,7 +66,14 @@ function encodeFrame(frame, { seq, captureMs, planId, groupIndex, work }, maxSid
   const width = even(w)
   const height = even(h)
   if (Math.min(width, height) < 64) throw new Error('相机画面过窄')
-  const bytes = new ArrayBuffer(HEADER_BYTES + width * height * 1.5)
+  const bytes = new ArrayBuffer(headerBytes + width * height * 1.5)
+  packPixels(new Uint8Array(data), w * 4, new Uint8Array(bytes, headerBytes),
+    width, height, axis(w, width), axis(h, height))
+  return { width, height, bytes }
+}
+
+function encodeFrame(frame, { seq, captureMs, planId, groupIndex, work }, maxSide = 384) {
+  const { width, height, bytes } = encodeI420(frame, maxSide, HEADER_BYTES)
   const out = new Uint8Array(bytes)
   const header = new DataView(bytes)
   out.set([86, 83, 70, 49]) // VSF1，小端序，最后一字节保留为 0
@@ -77,7 +84,6 @@ function encodeFrame(frame, { seq, captureMs, planId, groupIndex, work }, maxSid
   header.setUint32(16, planId, true)
   header.setUint16(20, groupIndex, true)
   header.setUint8(22, work ? 1 : 0)
-  packPixels(new Uint8Array(data), w * 4, out, width, height, axis(w, width), axis(h, height))
   return bytes
 }
 
@@ -185,7 +191,7 @@ function openFollowCamera({ exerciseType, planId, groupIndex, token, onResult, o
       if (slow >= 4) maxSide = 320
       if (fast >= 12) maxSide = 384
       if (!finishing) watch(FEEDBACK_MS)
-      onResult(message)
+      onResult(message, latency)
     }
     if (finishing && !pending.size) close()
   }
@@ -238,4 +244,4 @@ function openFollowCamera({ exerciseType, planId, groupIndex, token, onResult, o
   return { startWork, finish, close }
 }
 
-module.exports = { openFollowCamera, encodeFrame }
+module.exports = { openFollowCamera, encodeFrame, encodeI420 }

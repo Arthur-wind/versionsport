@@ -37,7 +37,10 @@
       <view class="starter-caption" wx:if="{{canAsk}}">试着问我</view>
       <view wx:if="{{canAsk}}" class="starter-list">
         <button class="starter" wx:for="{{suggestions}}" wx:key="*this" bindtap="useSuggestion" data-question="{{item}}" hover-class="starter-pressed">
-          <view class="starter-symbol symbol-{{index}}"><view class="starter-icon"></view></view>
+          <view class="starter-symbol symbol-{{index}}">
+            <image wx:if="{{index === 4}}" class="meal-icon" src="/images/ui/meal.svg"/>
+            <view wx:else class="starter-icon"></view>
+          </view>
           <text class="starter-text">{{item}}</text>
           <view class="diagonal-arrow"></view>
         </button>

@@ -2,6 +2,25 @@
 
 from dataclasses import dataclass
 from math import isfinite
+import json
+from pathlib import Path
+import strength_motion
+
+
+def _jump_model():
+    # 缺少权重时仍可识别原本的标准开合跳。
+    try:
+        model = json.loads(Path(__file__).with_name("models").joinpath("jump-v1.json").read_text("utf-8"))
+        angle, spread, factor = model["thresholds"]
+        if (model["version"] == "jump-v1" and 105 <= angle <= 145 and
+                1.4 <= spread <= 2.2 and 2.25 <= factor <= 4):
+            return angle, spread, factor
+    except (OSError, KeyError, ValueError, TypeError):
+        pass
+    return None
+
+
+JUMP_MODEL = _jump_model()
 
 # 沿用各动作的分项权重，无法观测的分项在分母中一并剔除。
 WEIGHTS = {
@@ -15,6 +34,7 @@ WEIGHTS = {
 }
 MAX_FRAME_GAP = 1.25  # 超过此间隔，不能假定中间姿势或动作连续。
 BRIEF_DROPOUT = .32   # 只允许一帧关节缺失，前后两个实测点还需通过同侧和角速度检查。
+SUPPORTED_GAP = .43  # 躯干始终清晰的局部遮挡，含恢复实测帧的最大间隔。
 
 
 def score(exercise, details):
@@ -33,6 +53,9 @@ class Observation:
     start_ok: bool = True
     peak_ok: bool = True
     sides: frozenset = frozenset((0, 1))
+    support: dict | None = None
+    phase: float | None = None
+    front: bool = False
 
 
 class Summary:
@@ -100,23 +123,36 @@ class Repetitions:
     def __init__(self, exercise):
         self.exercise = exercise
         self.cycle = CYCLES[exercise]
+        self.jump_model = JUMP_MODEL if exercise == "jumping_jack" else None
+        self.depth = strength_motion.DEPTHS.get(exercise)
+        self.stance = strength_motion.Stance() if exercise == 'squat' else None
         self.summary = Summary(exercise)
         self.interrupt()
 
     def interrupt(self):
+        self.reference = None
         self.stage = "ready"
         self.start = self.peak = None
         self.last_time = self.previous = None
         self.pending_peak = None
         self.last_step = 0.
         self.lost = False
+        self.gap_limit = BRIEF_DROPOUT
+        self.missing_time = None
         self.rejected = ""
         self.integrals, self.intervals = {}, {}
         self.motion_samples = 0
         self.sides = frozenset()
 
     def _arm(self, pose, now):
+        ref = pose.support
+        if ref and self.reference and self.previous is self.start:
+            # 连续处于起势时，保留最高的实测点，防止逐帧重置吃掉缓慢下降段。
+            change = strength_motion.displacement(self.reference, ref)
+            if change and change[0] + change[1] > 0 and change[2] < .25:
+                ref = self.reference
         self.interrupt()
+        self.reference = ref
         self.stage = self.cycle.start_stage
         self.start = pose
         self.start_time = now
@@ -128,39 +164,64 @@ class Repetitions:
                  and not self.rejected and self.last_time is not None
                  and 0 <= now - self.last_time <= MAX_FRAME_GAP)
         start = self.start if ready else None
+        if self.stance:
+            self.stance.recent.clear()
         self.summary = Summary(self.exercise)
         self.interrupt()
         if start:
             self._arm(start, now)
 
-    def miss(self, now):
-        if self.lost or self.last_time is None or not 0 < now - self.last_time <= BRIEF_DROPOUT:
+    def miss(self, now, supported=False):
+        limit = SUPPORTED_GAP if supported else BRIEF_DROPOUT
+        if (self.last_time is None or not 0 < now - self.last_time <= limit or
+                (self.lost and (not supported or self.gap_limit != limit or now <= self.missing_time))):
             self.interrupt()
         else:
             self.lost = True
+            self.pending_peak = None
+            self.gap_limit, self.missing_time = limit, now
 
     def _progress(self, pose):
+        if pose.phase is not None:
+            return pose.phase
         c = self.cycle
         return (pose.primary - c.start) / (c.peak - c.start)
+
+    def at_start(self, pose):
+        return self._progress(pose) <= 0
+
+    def _coordinated_jump(self, pose):
+        # 整组标注弱监督训练的峰值判别器。双臂均抬过肩且双脚相对起势
+        # 明显打开才接受。保留实测角度计算动作质量，不补帧或改写角度。
+        if not self.jump_model or self.start is None:
+            return False
+        arm, width, factor = self.jump_model
+        ratio = pose.angles.get("leg_ratio", 0.)
+        resting = self.start.angles.get("leg_ratio", 0.)
+        return (pose.angles.get("lower_arm_open", 0.) >= arm and ratio >= width
+                and ratio >= factor * max(.5, resting))
 
     def _check_peak(self, pose, now, progress, before):
         # 单帧进入目标区先暂存。相邻帧也接近目标，或进出峰值两侧均有
         # 连贯的运动轨迹，才可确认。浅幅动作中静止时的一帧抖动不足以计次。
         if self.pending_peak:
-            candidate, time, depth, approaching = self.pending_peak
+            candidate, time, depth, approaching, plateau = self.pending_peak
             self.pending_peak = None
-            if progress >= .70 or (approaching and progress >= .30 * depth):
+            # 浅幅停留时，偶尔一帧超过目标线又回到原位置，不能把它当作转折。
+            spike = plateau is not None and abs(progress - plateau) < .08 and progress < 1
+            if not spike and (progress >= .70 or (approaching and progress >= .30 * depth)):
                 if not self.peak or depth > self.peak_progress:
                     self.peak, self.peak_time, self.peak_progress = candidate, time, depth
-        if progress >= 1 and pose.peak_ok:
+        if (progress >= 1 and pose.peak_ok) or self._coordinated_jump(pose):
             approaching = before >= .30 * progress and self.last_step >= .1
+            plateau = before if .35 <= before < 1 and abs(self.last_step) < .08 else None
             # 快速开合跳的峰值可能仅有一帧。双臂和双脚须同时打开，
             # 仍需本周期内至少两次实际移动观测，避免丢掉低帧率下的正常开合。
-            if before >= .70 or self.exercise == "jumping_jack":
+            if plateau is None and (before >= .70 or self.exercise == "jumping_jack"):
                 if not self.peak or progress > self.peak_progress:
                     self.peak, self.peak_time, self.peak_progress = pose, now, progress
             else:
-                self.pending_peak = (pose, now, progress, approaching)
+                self.pending_peak = (pose, now, progress, approaching, plateau)
         self.stage = self.cycle.peak_stage if self.peak or self.pending_peak else self.cycle.start_stage
         self.last_step = progress - before
 
@@ -173,17 +234,33 @@ class Repetitions:
             self.interrupt()
             self.rejected = "关节位置不稳定，请调整机位"
             return None
-        if self.last_time is not None and now <= self.last_time:
+        if self.last_time is not None and now <= (self.missing_time if self.lost else self.last_time):
             self.interrupt()
             self.rejected = "画面时间异常，请重新回到起始位置"
             return None
-        limit = BRIEF_DROPOUT if self.lost else MAX_FRAME_GAP
+        limit = self.gap_limit if self.lost else MAX_FRAME_GAP
         if self.last_time is not None and now - self.last_time > limit:
             self.interrupt()
-        c = self.cycle
-        progress = self._progress(pose)
         if self.start and (now - self.start_time > 15 or self.sides.isdisjoint(pose.sides)):
             self.interrupt()
+        if self.start and self.start.front != pose.front:
+            self.interrupt()
+        progress = self._progress(pose)
+        if self.depth and pose.support:
+            if self.stance and not self.stance.stable(pose.support, now):
+                self.interrupt()
+                self.rejected = "请保持双脚位置稳定"
+                return None
+            if self.reference and (self.exercise == 'squat' or pose.front):
+                change = strength_motion.displacement(self.reference, pose.support)
+                if change and change[2] > (.32 if pose.front else .48):
+                    self.interrupt()
+                    self.rejected = "请保持双手支撑稳定" if pose.front else "请保持双脚位置稳定"
+                    return None
+            progress, corroborated = strength_motion.progress(
+                pose, self.reference, progress, self.depth, self.exercise == 'squat')
+            pose.phase = progress
+            pose.peak_ok = corroborated if pose.front else (pose.peak_ok or corroborated)
         if self.previous:
             dt = now - self.last_time
             # 快速采样时排除瞬间跳变。保留上一可信点，下一帧仍按实际时间差计算。

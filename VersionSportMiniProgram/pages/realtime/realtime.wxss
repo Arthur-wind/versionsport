@@ -13,9 +13,17 @@
 .camera-section { background: #102921; border-radius: 32rpx; overflow: hidden; }
 .camera { position: relative; display: block; width: 100%; height: 49vh; }
 .camera-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
-.overlay-guide { text-align: center; }
-.guide-text { margin-bottom: 14rpx; padding: 10rpx 20rpx; color: #fff; background: rgba(9,45,33,.72); border-radius: 36rpx; font-size: 25rpx; }
-.guide-frame { width: 350rpx; height: 35vh; border: 3rpx dashed rgba(255,255,255,.7); border-radius: 26rpx; }
+.guide-text, .camera-signal { position: absolute; padding: 10rpx 20rpx; color: #fff; background: rgba(9,45,33,.85); border-radius: 36rpx; font-size: 25rpx; }
+.guide-text { top: 14rpx; }
+.camera-signal { bottom: 14rpx; }
+.camera-overlay .warning { background: #94471c; }
+.guide-frame { width: 350rpx; height: 32vh; border: 3rpx dashed rgba(255,255,255,.7); border-radius: 26rpx; }
+.guide-frame.horizontal { width: 605rpx; height: 19vh; }
+.guide-frame.tracking { border-color: #b8f2a4; border-style: solid; }
+.guide-frame.lost { border-color: #ffac76; }
+.angles { margin-top: 14rpx; font-size: 25rpx; text-align: center; color: #dcf4dc; }
+.live-page .lost-feedback { background: var(--vs-warm); color: var(--vs-warm-ink); }
+.slow { margin-top: 8rpx; color: var(--vs-warm-ink); font-size: 24rpx; font-weight: 400; }
 .live-page .result-section { margin-top: 18rpx; padding: 24rpx; border-radius: 32rpx; }
 .live-page .score-value { font-size: 58rpx; margin-top: 4rpx; }
 .live-status { max-width: 52%; padding: 11rpx 16rpx; border-radius: 34rpx; display: flex; align-items: center; color: #e4f3e5; font-size: 24rpx; line-height: 1.4; box-sizing: border-box; background: rgba(255,255,255,.1); }

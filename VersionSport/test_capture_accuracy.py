@@ -36,6 +36,19 @@ def repeated_cycles():
                 yield name, fps, seconds, poses
 
 
+def isolated_peaks():
+    # 未达标便停住，加入轻微抖动和一帧伪峰。6 个动作 × 4 种帧率 × 5 种停留位置。
+    for name, (build, _, angles) in MOVEMENTS.items():
+        start, peak = angles[0], angles[-1]
+        for fps in (4, 6, 8, 10):
+            for fraction in (.60, .65, .70, .75, .80):
+                hold = start + (peak - start) * fraction
+                mid = (start + hold) / 2
+                # 弓步蹲最深的负例停在 106°，抖动后仍须大于 105° 的达标线。
+                samples = (start, mid, hold - .5, hold, peak, hold + .5, hold, mid, start)
+                yield name, fps, fraction, [build(a) for a in samples]
+
+
 class CaptureAccuracyTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(PoseDetector, "__init__", return_value=None))
@@ -64,6 +77,44 @@ class CaptureAccuracyTests(unittest.TestCase):
                 self.assertEqual(frames[3]["capture_status"], "tracking")
                 self.assertEqual(frames[-1]["count"], 1)
                 self.assertFalse(self.replay([build(outbound[-1])], name)[0]["capture_ready"])
+
+    def test_visibility_requires_one_complete_side_or_both_for_bilateral_actions(self):
+        required = {"squat": 4, "pushup": 5, "lunge": 8, "shoulder_press": 4,
+                    "bicep_curl": 4, "jumping_jack": 8, "plank": 4}
+        for name, count in required.items():
+            with self.subTest(exercise=name):
+                if name == "plank":
+                    pose = plank()
+                else:
+                    build, _, angles = MOVEMENTS[name]
+                    pose = build(angles[0])
+                clear, empty = self.replay([pose, []], name)
+                self.assertEqual(clear["capture_quality"], {
+                    "required": count, "visible": count, "reason": "clear", "missing": [],
+                })
+                self.assertEqual(empty["capture_quality"]["visible"], 0)
+                self.assertEqual(empty["capture_quality"]["reason"], "no_person")
+                pose[11][3] = .64
+                hidden = self.replay([pose], name)[0]
+                label = "左肩部" if count == 8 else "肩部"
+                self.assertEqual(hidden["capture_quality"], {
+                    "required": count, "visible": count - 1, "reason": "occluded", "missing": [label],
+                })
+                self.assertIn(label, hidden["capture_hint"])
+                self.assertFalse(hidden["capture_ready"])
+
+        different_sides = bilateral(170, 170, .99)
+        different_sides[25][3] = different_sides[28][3] = 0
+        split = self.replay([different_sides])[0]
+        self.assertFalse(split["pose_detected"])
+        self.assertEqual(split["capture_quality"]["visible"], 3)
+
+    def test_multi_joint_loss_interrupts_even_a_brief_dropout(self):
+        poses = [squat(a) for a in ANGLES]
+        poses[3][25][3] = poses[3][27][3] = 0.
+        frames = self.replay(poses)
+        self.assertEqual(frames[3]["capture_quality"]["missing"], ["膝盖", "脚踝"])
+        self.assertIsNone(frames[-1]["summary"])
 
     def test_one_brief_missing_knee_is_not_an_invented_peak(self):
         points = [squat(a) for a in ANGLES]
@@ -110,6 +161,17 @@ class CaptureAccuracyTests(unittest.TestCase):
     def test_isolated_spike_during_partial_hold_does_not_complete_a_rep(self):
         angles = (170, 140, 125, 125, 90, 125, 125, 140, 170)
         self.assertIsNone(self.replay([squat(a) for a in angles], step=.25)[-1]["summary"])
+        for name, fps, fraction, poses in isolated_peaks():
+            with self.subTest(exercise=name, fps=fps, fraction=fraction):
+                self.assertIsNone(self.replay(poses, name, step=1 / fps)[-1]["summary"])
+
+    def test_deliberate_peak_after_partial_hold_is_still_counted(self):
+        for name, (build, _, angles) in MOVEMENTS.items():
+            with self.subTest(exercise=name):
+                start, mid, _, peak = angles
+                hold = start + (peak - start) * .75
+                poses = [build(a) for a in (start, mid, hold, hold, peak, peak, hold, mid, start)]
+                self.assertEqual(self.replay(poses, name, step=.25)[-1]["count"], 1)
 
     def test_sudden_position_change_breaks_the_cycle(self):
         poses = [squat(a) for a in ANGLES]
@@ -118,6 +180,7 @@ class CaptureAccuracyTests(unittest.TestCase):
                 point[1] += 250
         frames = self.replay(poses)
         self.assertEqual(frames[4]["capture_status"], "unstable")
+        self.assertEqual(frames[4]["capture_quality"]["reason"], "unstable")
         self.assertIsNone(frames[-1]["summary"])
 
     def test_jumping_jack_requires_lateral_foot_separation(self):
@@ -169,6 +232,7 @@ class CaptureAccuracyTests(unittest.TestCase):
 def replay_benchmark(factories, detector):
     totals = {name: 0 for name in MOVEMENTS}
     mismatches = []
+    false_positives = 0
     with (patch.object(detector, "__init__", return_value=None),
           patch.object(detector, "find_pose", lambda self, frame, draw: frame),
           patch.object(detector, "find_position", lambda self, frame, draw: frame)):
@@ -180,16 +244,21 @@ def replay_benchmark(factories, detector):
             totals[name] += count
             if count != 4:
                 mismatches.append(dict(exercise=name, fps=fps, period=period, counted=count))
-    return dict(counted=sum(totals.values()), by_exercise=totals, mismatches=mismatches)
+        for name, fps, _, poses in isolated_peaks():
+            analyzer = factories[name]()
+            for i, pose in enumerate(poses):
+                frame = analyzer.analyze(pose, draw=False, timestamp=i / fps)
+            false_positives += frame["count"]
+    return dict(counted=sum(totals.values()), by_exercise=totals, mismatches=mismatches,
+                false_positives=false_positives)
 
 
-def compare_baseline():
+def compare_baseline(revision):
     """只在显式命令行对照时加载固定的本地 Git 版本，不检出文件或切换工作区。"""
     import subprocess
     from pathlib import Path
     from types import ModuleType
 
-    revision = "41caba60acaaa8a5d4c675f15277a777267e8251"
     with patch.dict(sys.modules):
         for name in ("vision_core", "motion_scoring", "exercise_analyzers", "file_analyzer"):
             file = f"{revision}:VersionSport/{name}.py"
@@ -200,12 +269,15 @@ def compare_baseline():
         old = replay_benchmark(sys.modules["file_analyzer"].FileAnalyzer.analyzer_factories,
                                sys.modules["vision_core"].PoseDetector)
     new = replay_benchmark(FileAnalyzer.analyzer_factories, PoseDetector)
-    print(json.dumps(dict(input="synthetic joint coordinates only", expected=960, baseline=revision,
+    print(json.dumps(dict(input="synthetic joint coordinates only", expected=960, isolated_peaks=120,
+                          baseline=revision,
                           before=old, current=new), indent=2))
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--compare-baseline"]:
-        compare_baseline()
+        compare_baseline("41caba60acaaa8a5d4c675f15277a777267e8251")
+    elif sys.argv[1:] == ["--compare-capture"]:
+        compare_baseline("87ddabcf000f57cd2a128a30480099bfd2fcd3ef")
     else:
         unittest.main()

@@ -4,6 +4,10 @@ function getEnergyDay(date) {
   return request('/energy/day' + buildQuery({ date }))
 }
 
+function getEnergyWeek(date) {
+  return request('/energy/week' + buildQuery({ date }))
+}
+
 function addMeal(data) {
   return request('/energy/meals', { method: 'POST', data })
 }
@@ -26,6 +30,7 @@ function deleteMeal(id) {
 
 module.exports = {
   getEnergyDay,
+  getEnergyWeek,
   addMeal,
   addMealBatch,
   getRecentMeals,

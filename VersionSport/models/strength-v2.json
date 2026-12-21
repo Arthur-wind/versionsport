@@ -1,0 +1,40 @@
+{
+  "version": "strength-v2",
+  "source": "10.1145/3432701",
+  "fit": {
+    "squat": {
+      "train": {
+        "absolute": 2,
+        "excess": 0,
+        "exact": 29,
+        "sets": 31,
+        "truth": 309
+      },
+      "validation": {
+        "absolute": 0,
+        "excess": 0,
+        "exact": 9,
+        "sets": 9,
+        "truth": 90
+      }
+    },
+    "pushup": {
+      "train": {
+        "absolute": 47,
+        "excess": 0,
+        "exact": 21,
+        "sets": 32,
+        "truth": 321
+      },
+      "validation": {
+        "absolute": 9,
+        "excess": 0,
+        "exact": 6,
+        "sets": 9,
+        "truth": 87
+      }
+    }
+  },
+  "squat": 0.69,
+  "pushup": 0.32
+}

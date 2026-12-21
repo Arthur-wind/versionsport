@@ -17,10 +17,9 @@
   <view class="camera-section">
     <camera wx:if="{{cameraEnabled}}" device-position="{{cameraPosition}}" flash="off" frame-size="small" binderror="onCameraError" class="camera">
       <cover-view class="camera-overlay">
-        <cover-view class="overlay-guide">
-          <cover-view class="guide-text">请让全身进入画面</cover-view>
-          <cover-view class="guide-frame"></cover-view>
-        </cover-view>
+        <cover-view class="guide-text {{captureLost ? 'warning' : ''}}">{{name}} · {{training ? liveStatus : framing}}</cover-view>
+        <cover-view class="guide-frame {{horizontal ? 'horizontal' : ''}} {{captureLost ? 'lost' : (visibility ? 'tracking' : '')}}"></cover-view>
+        <cover-view wx:if="{{training && (visibility || sampleRate !== null)}}" class="camera-signal {{slowSampling ? 'warning' : ''}}">{{visibility}}{{visibility && sampleRate !== null ? ' · ' : ''}}{{sampleRate !== null ? sampleRate + ' 帧/秒' : ''}}</cover-view>
       </cover-view>
     </camera>
   </view>
@@ -51,9 +50,14 @@
         <view class="info-value">{{duration}}秒</view>
       </view>
     </view>
+    <view wx:if="{{training && angle}}" class="angles">{{angle}}</view>
   </view>
 
-  <view class="live-feedback" wx:if="{{feedback}}" aria-label="动作反馈">{{feedback}}</view>
+  <view class="live-feedback {{captureLost ? 'lost-feedback' : ''}}" wx:if="{{feedback}}" aria-label="动作反馈">
+    {{feedback}}
+    <view wx:if="{{slowSampling}}" class="slow">回传帧率偏低，快速动作可能漏计。请检查网络。</view>
+    <view wx:if="{{formReview}}" class="form-review">近期动作参考 · {{formReview}}</view>
+  </view>
   <view class="vs-panel" wx:if="{{scoreItems.length}}">
     <view class="detail-title">评分明细</view>
     <view class="score-item" wx:for="{{scoreItems}}" wx:key="name">

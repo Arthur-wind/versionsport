@@ -31,7 +31,7 @@
   </view>
   <view wx:if="{{!loggedIn}}" class="block state">
     <view class="headline">每天吃了多少，练了多久</view>
-    <view class="desc">登录后按餐记录饮食，自动汇总有时长的训练。</view>
+    <view class="desc">登录后按餐记录热量与营养素，查看七日趋势和运动消耗。</view>
     <view class="primary" bindtap="login">登录并记录</view>
   </view>
   <view wx:elif="{{error}}" class="block state">
@@ -40,6 +40,40 @@
   </view>
   <view wx:elif="{{!day}}" class="state desc">正在读取记录…</view>
   <block wx:else>
+    <view class="block nutrition">
+      <view class="row">
+        <view class="headline">营养摄入<text class="nutri-unit">克</text></view>
+        <view class="link" role="button" bindtap="toggleTrend">{{expanded ? '收起趋势 ↑' : '近 7 天趋势 ↓'}}</view>
+      </view>
+      <view class="row macro-grid">
+        <view class="macro" wx:for="{{macros}}" wx:key="key">
+          <view class="metric-name"><view class="dot {{item.key}}"></view>{{item.label}}</view>
+          <view class="macro-number">{{item.value}}</view>
+          <view class="detail">{{item.coverage}}</view>
+        </view>
+      </view>
+      <view wx:if="{{expanded}}" class="trend">
+        <view class="row switch">
+          <view wx:for="{{metrics}}" wx:key="key" class="option {{metric === item.key ? 'selected' : ''}}" data-key="{{item.key}}" bindtap="selectMetric" role="button">{{item.label}}</view>
+        </view>
+        <view wx:if="{{trendError}}" class="link" bindtap="loadWeek">{{trendError}}</view>
+        <view wx:elif="{{!trend}}" class="detail">正在读取近 7 天记录…</view>
+        <block wx:else>
+          <view class="row chart-head">
+            <text>{{trend.count ? '日均 ' + trend.average + ' ' + trend.unit : '暂无可计算的日均值'}}</text>
+            <text class="detail">{{trend.count}} 天计入均值</text>
+          </view>
+          <view class="row chart">
+            <view wx:for="{{trend.columns}}" wx:key="date" class="column" role="button" data-date="{{item.date}}" bindtap="viewDate">
+              <view class="bar-number">{{item.value === null ? '—' : item.value}}{{item.partial ? '*' : ''}}</view>
+              <view class="bar-well"><view class="bar {{metric}} {{item.partial ? 'partial' : ''}}" style="height:{{item.height}}%"></view></view>
+              <view class="bar-date">{{item.label}}</view>
+            </view>
+          </view>
+          <view class="detail">{{trend.hasPartial ? '带 * 的数值仅汇总部分食物。' : ''}}均值只计有记录且每项食物均填写该指标的日期。点日期查看当天。</view>
+        </block>
+      </view>
+    </view>
     <view class="section-head row">
       <view class="headline">饮食记录</view>
       <view class="row">
@@ -56,6 +90,7 @@
           <text class="subtotal">{{group.entries.length ? group.total + ' 千卡' : '未记录'}}</text>
           <view class="plus" aria-label="添加{{group.label}}">＋</view>
         </view>
+        <view wx:if="{{group.nutrition}}" class="detail group-nutrition">{{group.nutrition}}</view>
         <view class="entry row" wx:for="{{group.entries}}" wx:key="id" bindtap="addMeal" data-id="{{item.id}}" data-type="{{group.key}}">
           <view class="food-name">{{item.food_name}}<text class="portion" wx:if="{{item.quantity}}">{{item.quantity}}{{item.unit}}</text></view>
           <text>{{item.calories}} 千卡</text><view class="chevron small"></view>

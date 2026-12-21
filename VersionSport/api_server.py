@@ -4502,7 +4502,8 @@ def _coach_record_answer(question, history, user_id):
         previous = next((item["content"] for item in reversed(history) if item["role"] == "user"), "")
     else:
         previous = ""
-    if not re.search(r"消耗|摄入|热量|卡路里|千卡|吃了|运动了|练了|训练了|记录", previous or question):
+    asks_nutrition = re.search(r"蛋白质|碳水|膳食脂肪|脂肪摄入|摄入.*脂肪|吃.*脂肪|营养", previous or question)
+    if not asks_nutrition and not re.search(r"消耗|摄入|热量|卡路里|千卡|吃了|运动了|练了|训练了|记录", previous or question):
         return ""
     yesterday = bool(re.search("昨天|昨日", question))
     label = "昨天" if yesterday else "今天"
@@ -4520,8 +4521,19 @@ def _coach_record_answer(question, history, user_id):
     lines = [f"按{label}保存的记录汇总："]
     if meals:
         lines.append(f"饮食共 {len(meals)} 条，摄入 {data['intake_kcal']} 千卡。")
+        if asks_nutrition:
+            totals = data["nutrition"]
+            for key, name in (("protein", "蛋白质"), ("carbs", "碳水化合物"), ("fat", "脂肪")):
+                known = totals[key + "_count"]
+                if not known:
+                    lines.append(f"{name}未记录。")
+                else:
+                    scope = f"（仅 {known}/{len(meals)} 条有数据）" if known < len(meals) else ""
+                    lines.append(f"{name} {totals[key + '_g']} 克{scope}。")
     else:
         lines.append("还没有饮食记录，可以从首页点「记饮食」补充。")
+    if asks_nutrition and not re.search("消耗|运动|训练", previous or question):
+        return "\n".join(lines)
     if not activities:
         lines.append("还没有计时训练记录。照片快评不计入消耗。")
     else:
@@ -5351,10 +5363,13 @@ async def serve_uploaded_file(file_path: str, expires: int = 0, signature: str =
 
 def _analyze_camera_frame(
     analyzer, exercise_type: str, contents: bytes, rgba_size: Optional[tuple[int, int]] = None,
-    preview: bool = True, timestamp: Optional[float] = None,
+    preview: bool = True, timestamp: Optional[float] = None, i420_size: Optional[tuple[int, int]] = None,
 ) -> Dict[str, Any]:
     pixels = np.frombuffer(contents, np.uint8)
-    if rgba_size:
+    if i420_size:
+        width, height = i420_size
+        image = cv2.cvtColor(pixels.reshape(height * 3 // 2, width), cv2.COLOR_YUV2BGR_I420)
+    elif rgba_size:
         width, height = rgba_size
         image = cv2.cvtColor(pixels.reshape(height, width, 4), cv2.COLOR_RGBA2BGR)
     else:
@@ -5371,6 +5386,8 @@ def _analyze_camera_frame(
         'capture_status': result.get('capture_status', ''),
         'capture_hint': result.get('capture_hint', ''),
         'capture_ready': result.get('capture_ready', False),
+        'capture_quality': result.get('capture_quality'),
+        'form_review': result.get('form_review'),
         'summary': result.get('summary'),
         'angles': result.get('angles', {}),
         'detailed_scores': result.get('detailed_scores', {}),
@@ -5444,6 +5461,7 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
     max_base64_length = ((MAX_IMAGE_BYTES + 2) // 3) * 4
     loop = asyncio.get_running_loop()
     next_session_check = loop.time() + 20
+    last_capture_ms = -1
 
     try:
         session_analyzer = await run_in_threadpool(create_exercise_analyzer, exercise_type)
@@ -5505,10 +5523,12 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
                 await websocket.send_json({'type': 'pong'})
             elif message_type == 'reset':
                 session_analyzer.reset()
+                last_capture_ms = -1
                 await websocket.send_json({'type': 'reset_complete', 'status': 'reset_complete'})
             elif message_type == 'frame':
                 if active_session['reset_requested']:
                     session_analyzer.reset()
+                    last_capture_ms = -1
                     active_session['reset_requested'] = False
                 try:
                     frame_data = message.get('data', '')
@@ -5517,7 +5537,7 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
                     contents = base64.b64decode(frame_data, validate=True)
                     if not contents or len(contents) > MAX_IMAGE_BYTES:
                         raise ValueError
-                    rgba_size = None
+                    rgba_size = i420_size = None
                     if message.get('encoding') == 'rgba':
                         width, height = message.get('width'), message.get('height')
                         if type(width) is not int or type(height) is not int or not (
@@ -5525,16 +5545,28 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
                         ):
                             raise ValueError
                         rgba_size = (width, height)
+                    elif message.get('encoding') == 'i420':
+                        width, height = message.get('width'), message.get('height')
+                        if (type(width) is not int or type(height) is not int
+                                or not 64 <= min(width, height) <= max(width, height) <= 480
+                                or width % 2 or height % 2 or len(contents) != width * height * 3 // 2):
+                            raise ValueError
+                        i420_size = (width, height)
                     # 新小程序上报相机采样的相对毫秒数，避免网络抖动和推理耗时影响节奏。
                     capture_ms = message.get('capture_ms')
                     if capture_ms is not None and (type(capture_ms) is not int or not 0 <= capture_ms <= 86_400_000):
                         raise ValueError
+                    if i420_size and (capture_ms is None or capture_ms <= last_capture_ms):
+                        raise ValueError
                     timestamp = capture_ms / 1000 if capture_ms is not None else loop.time()
                     result = await run_in_threadpool(
                         _analyze_camera_frame, session_analyzer, exercise_type, contents, rgba_size,
-                        message.get('preview') is not False, timestamp,
+                        message.get('preview') is not False, timestamp, i420_size,
                     )
-                    await websocket.send_json({'type': 'analysis_result', **result})
+                    if capture_ms is not None:
+                        last_capture_ms = capture_ms
+                    await websocket.send_json({'type': 'analysis_result', 'capture_ms': capture_ms,
+                                               'supports_i420': True, **result})
                 except (ValueError, cv2.error):
                     await websocket.send_json({'type': 'error', 'message': '无法分析相机画面'})
     except WebSocketDisconnect:

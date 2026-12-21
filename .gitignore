@@ -37,3 +37,6 @@ VersionSportMiniProgram/tmp*.json
 
 # ---- 小程序开发期依赖 ----
 VersionSportMiniProgram/node_modules/
+
+# 本地动作数据、训练依赖、冻结基线与原始视频
+/.vs-motion-lab/

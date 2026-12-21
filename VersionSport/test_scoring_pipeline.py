@@ -223,6 +223,37 @@ class ScoringPipelineTests(unittest.TestCase):
         points[25][3] = .1
         self.assertFalse(self.image(points)["success"])
 
+    def test_out_of_frame_ankle_breaks_a_repetition_and_gives_specific_guidance(self):
+        poses = [squat(a) for a in (170, 145, 120, 95, 90, 105, 125, 145, 170)]
+        poses[3][27][2:] = [325, 0.]
+        frames = self.realtime(poses, fps=8)
+        self.assertEqual(frames[3]["capture_quality"], {
+            "visible": 3, "required": 4, "missing": ["脚踝"], "reason": "out_of_frame",
+        })
+        self.assertIn("脚踝入镜", frames[3]["capture_hint"])
+        self.assertIsNone(frames[-1]["summary"])
+
+    def test_adaptive_resolution_change_keeps_a_continuous_trajectory(self):
+        analyzer = self.files.analyzer_factories["squat"]()
+        for i, angle in enumerate((170, 130, 90, 125, 170)):
+            side = 384 if i < 2 else 320
+            self.pose = squat(angle)
+            for point in self.pose:
+                for axis in (1, 2):
+                    point[axis] = (210 + point[axis] * .25) * side / 320
+            frame = np.zeros((side, side, 3), dtype=np.uint8)
+            result = analyzer.analyze(frame, draw=False, timestamp=i*.3)
+            self.assertTrue(result["pose_detected"])
+        self.assertEqual(result["count"], 1)
+
+    def test_low_frame_rate_video_keeps_observed_jump_peaks(self):
+        # 9 fps，每 6 帧一个周期。隔帧抽样会丢掉全部 41 个位于奇数帧的峰值。
+        angles = [10, 60, 120, 170, 120, 60] * 41 + [10]
+        video = self.video([jumping_jack(a) for a in angles], "jumping_jack", fps=9)
+        self.assertTrue(video["success"], video.get("error"))
+        self.assertEqual(video["summary"]["frame_interval"], 1)
+        self.assertEqual(video["summary"]["final_count"], 41)
+
     def test_subsampled_video_keeps_return_in_last_frame(self):
         # 242 帧时每隔一帧分析，唯一回到起点的第 241 号帧在常规抽样之外。
         angles = [170] * 211 + [a for a in (150, 125, 100, 90, 110, 140) for _ in range(5)] + [170]

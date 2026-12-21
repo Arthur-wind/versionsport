@@ -4,7 +4,8 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from hashlib import sha256
-from typing import Literal
+from operator import itemgetter
+from typing import Annotated, Literal
 
 from fastapi import Depends, HTTPException, Query
 from mysql.connector import Error
@@ -32,6 +33,8 @@ EXERCISE_MET = {
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 MEAL_KEY_PATTERN = r"^[A-Za-z0-9_-]{1,100}$"
 MAX_BATCH_ITEMS = 30
+NUTRIENTS = ("protein_g", "carbs_g", "fat_g")
+Grams = Annotated[Decimal, Field(ge=0, max_digits=5, decimal_places=1)]
 
 
 class MealItem(BaseModel):
@@ -41,6 +44,10 @@ class MealItem(BaseModel):
     calories: Decimal = Field(ge=0, max_digits=6, decimal_places=1)
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=7, decimal_places=2)
     unit: str | None = Field(default=None, max_length=12)
+    # Per portion, independent of the quantity unit. Null means unknown.
+    protein_g: Grams | None = None
+    carbs_g: Grams | None = None
+    fat_g: Grams | None = None
 
 
 class MealEntry(MealItem):
@@ -107,12 +114,25 @@ def ensure_meal_table(get_db_connection) -> bool:
                     calories DECIMAL(6,1) NOT NULL,
                     quantity DECIMAL(7,2),
                     unit VARCHAR(12),
+                    protein_g DECIMAL(5,1),
+                    carbs_g DECIMAL(5,1),
+                    fat_g DECIMAL(5,1),
                     client_record_key VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin,
                     UNIQUE KEY uk_meal_request (user_id, client_record_key),
                     INDEX idx_meal_day (user_id, meal_date),
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             """)
+            cursor.execute("SHOW COLUMNS FROM meal_entries")
+            existing = {column["Field"] for column in cursor.fetchall()}
+            for name in NUTRIENTS:
+                if name not in existing:
+                    try:
+                        cursor.execute(f"ALTER TABLE meal_entries ADD COLUMN {name} DECIMAL(5,1) NULL")
+                    except Error as exc:
+                        # Another worker may have added this column since SHOW COLUMNS.
+                        if exc.errno != 1060:
+                            raise
         return True
     except HTTPException:
         return False
@@ -157,7 +177,16 @@ def _exercise_summary(rows, exercise_labels, normalize_duration):
     return list(totals.values())
 
 
-MEAL_FIELDS = "id, meal_date AS date, meal_type, food_name, calories, quantity, unit"
+MEAL_FIELDS = "id, meal_date AS date, meal_type, food_name, calories, quantity, unit, protein_g, carbs_g, fat_g"
+
+
+def _nutrition_summary(meals):
+    summary = {"item_count": len(meals)}
+    for field in NUTRIENTS:
+        known = [meal[field] for meal in meals if meal[field] is not None]
+        summary[field] = sum(known) if known else None
+        summary[field.removesuffix("_g") + "_count"] = len(known)
+    return summary
 
 
 def read_energy_day(day, user_id, get_db_connection, exercise_labels, normalize_duration):
@@ -196,6 +225,7 @@ def read_energy_day(day, user_id, get_db_connection, exercise_labels, normalize_
         "missing_record_weight": missing_record_weight,
         "has_meals": bool(meals),
         "intake_kcal": intake,
+        "nutrition": _nutrition_summary(meals),
         "exercise_kcal": burn,
         "net_kcal": intake - burn if intake is not None and burn is not None else None,
         "meals": meals,
@@ -203,10 +233,40 @@ def read_energy_day(day, user_id, get_db_connection, exercise_labels, normalize_
     }
 
 
+def read_energy_week(day, user_id, get_db_connection):
+    end = diary_date(day)
+    start = end - timedelta(days=6)
+    with _diary_cursor(get_db_connection) as cursor:
+        cursor.execute(
+            """SELECT meal_date AS date, SUM(calories) AS intake_kcal, COUNT(*) AS item_count,
+                      SUM(protein_g) AS protein_g, COUNT(protein_g) AS protein_count,
+                      SUM(carbs_g) AS carbs_g, COUNT(carbs_g) AS carbs_count,
+                      SUM(fat_g) AS fat_g, COUNT(fat_g) AS fat_count
+               FROM meal_entries WHERE user_id = %s AND meal_date BETWEEN %s AND %s
+               GROUP BY meal_date""",
+            (user_id, max(start, date(1000, 1, 1)), end),
+        )
+        totals = {row.pop("date"): row for row in cursor.fetchall()}
+    days = []
+    for offset in range(7):
+        selected = start + timedelta(days=offset)
+        summary = totals.get(selected, {})
+        days.append({
+            "date": selected,
+            "intake_kcal": summary.pop("intake_kcal", None),
+            "nutrition": summary or _nutrition_summary([]),
+        })
+    return {"success": True, "days": days}
+
+
 def register_energy_routes(app, get_db_connection, require_app_user, exercise_labels, normalize_duration):
     @app.get("/energy/day")
     def energy_day(day: str | None = Query(None, alias="date"), user_id: int = Depends(require_app_user)):
         return read_energy_day(day, user_id, get_db_connection, exercise_labels, normalize_duration)
+
+    @app.get("/energy/week")
+    def energy_week(day: str | None = Query(None, alias="date"), user_id: int = Depends(require_app_user)):
+        return read_energy_week(day, user_id, get_db_connection)
 
     @app.post("/energy/meals")
     def add_meal(entry: MealEntry, user_id: int = Depends(require_app_user)):
@@ -244,7 +304,7 @@ def _recent_meals(get_db_connection, user_id):
                     ORDER BY meal_date DESC, last_id DESC LIMIT 20
                 ), ranked AS (
                     SELECT e.id, e.meal_date, e.meal_type, e.food_name, e.calories, e.quantity, e.unit,
-                           r.last_id, r.item_count,
+                           e.protein_g, e.carbs_g, e.fat_g, r.last_id, r.item_count,
                            ROW_NUMBER() OVER (PARTITION BY r.last_id ORDER BY e.id DESC) AS item_rank
                     FROM meal_entries e JOIN recent r
                       ON e.meal_date = r.meal_date AND e.meal_type = r.meal_type
@@ -266,6 +326,21 @@ def _recent_meals(get_db_connection, user_id):
     return {"success": True, "groups": list(groups.values())}
 
 
+_INSERT_MEAL = """INSERT INTO meal_entries
+    (meal_date, meal_type, food_name, calories, quantity, unit, protein_g, carbs_g, fat_g, client_record_key, user_id)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"""
+_PORTION_FIELDS = ("food_name", "calories", "quantity", "unit")
+_stored_values = itemgetter("date", "meal_type", *_PORTION_FIELDS, *NUTRIENTS)
+
+
+def _meal_values(day, meal_type, item, previous=None):
+    portion = (item.food_name, item.calories, item.quantity, item.unit or None)
+    nutrients = (item.protein_g, item.carbs_g, item.fat_g)
+    if previous and tuple(previous[key] for key in _PORTION_FIELDS) == portion:
+        nutrients = tuple(previous[field] for field in NUTRIENTS)
+    return (day, meal_type, *portion, *nutrients)
+
+
 def _save_meal_batch(get_db_connection, user_id: int, batch: MealBatch):
     day = diary_date(batch.date)
     # Colons cannot occur in single-item request keys. The fixed-size prefix
@@ -273,8 +348,7 @@ def _save_meal_batch(get_db_connection, user_id: int, batch: MealBatch):
     prefix = "batch:" + sha256(batch.client_record_key.encode("ascii")).hexdigest() + ":"
     # Store the original count on every item to detect partial deletions.
     expected = [
-        (day, batch.meal_type, item.food_name, item.calories, item.quantity, item.unit or None,
-         f"{prefix}{index:02}:{len(batch.items)}")
+        (*_meal_values(day, batch.meal_type, item), f"{prefix}{index:02}:{len(batch.items)}")
         for index, item in enumerate(batch.items)
     ]
     with _diary_cursor(get_db_connection) as cursor:
@@ -293,54 +367,44 @@ def _save_meal_batch(get_db_connection, user_id: int, batch: MealBatch):
 
         meals = read_batch()
         if not meals:
-            cursor.executemany(
-                """INSERT INTO meal_entries
-                   (meal_date, meal_type, food_name, calories, quantity, unit, client_record_key, user_id)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-                [(*values, user_id) for values in expected],
-            )
+            cursor.executemany(_INSERT_MEAL, [(*values, user_id) for values in expected])
             meals = read_batch()
-        actual = [
-            (row["date"], row["meal_type"], row["food_name"], row["calories"],
-             row["quantity"], row["unit"], row.pop("client_record_key"))
-            for row in meals
-        ]
+        actual = [(*_stored_values(row), row.pop("client_record_key")) for row in meals]
         if actual != expected:
             raise HTTPException(status_code=409, detail="这次饮食记录已发生变化，请刷新后查看")
     return {"success": True, "meals": meals}
 
 
 def _save_meal(get_db_connection, user_id: int, entry: MealEntry, meal_id: int | None = None):
-    values = (
-        diary_date(entry.date), entry.meal_type, entry.food_name, entry.calories,
-        entry.quantity, entry.unit or None,
-    )
+    day = diary_date(entry.date)
+    select_meal = f"SELECT {MEAL_FIELDS} FROM meal_entries WHERE id = %s AND user_id = %s"
     with _diary_cursor(get_db_connection) as cursor:
         creating = meal_id is None
+        # Older clients omit all nutrients. Preserve them only when moving
+        # the same portion to another date or meal, never after a food edit.
+        previous = None
+        if not creating and entry.model_fields_set.isdisjoint(NUTRIENTS):
+            cursor.execute(select_meal + " FOR UPDATE", (meal_id, user_id))
+            previous = cursor.fetchone()
+        values = _meal_values(day, entry.meal_type, entry, previous)
         if creating:
             cursor.execute(
-                """INSERT INTO meal_entries
-                   (meal_date, meal_type, food_name, calories, quantity, unit, user_id, client_record_key)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                   ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)""",
-                (*values, user_id, entry.client_record_key),
+                _INSERT_MEAL + " ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
+                (*values, entry.client_record_key, user_id),
             )
             meal_id = cursor.lastrowid
         else:
             cursor.execute(
                 """UPDATE meal_entries
-                   SET meal_date = %s, meal_type = %s, food_name = %s, calories = %s, quantity = %s, unit = %s
+                   SET meal_date = %s, meal_type = %s, food_name = %s, calories = %s, quantity = %s, unit = %s,
+                       protein_g = %s, carbs_g = %s, fat_g = %s
                    WHERE id = %s AND user_id = %s""",
                 (*values, meal_id, user_id),
             )
-        cursor.execute(
-            f"SELECT {MEAL_FIELDS} FROM meal_entries WHERE id = %s AND user_id = %s",
-            (meal_id, user_id),
-        )
+        cursor.execute(select_meal, (meal_id, user_id))
         meal = cursor.fetchone()
         if not meal:
             raise HTTPException(status_code=404, detail="该饮食记录已不存在")
-        if creating and (meal["date"], meal["meal_type"], meal["food_name"], meal["calories"],
-                         meal["quantity"], meal["unit"]) != values:
+        if creating and _stored_values(meal) != values:
             raise HTTPException(status_code=409, detail="该饮食记录已发生变化，请刷新后查看")
     return {"success": True, "meal": meal}

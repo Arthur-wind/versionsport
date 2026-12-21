@@ -64,6 +64,8 @@ button::after { border: 0; }
 .cue { padding: 20rpx; background: var(--vs-warm); color: #984416; font-size: 29rpx; font-weight: 650; text-align: center; line-height: 1.45; margin: 18rpx 0 12rpx; border-radius: 18rpx; }
 .cue.good { background: #e8f5e6; color: var(--vs-action); }
 .live .timing { text-align: center; }
+.live-stats .signal { margin-bottom: 10rpx; }
+.live-stats .value { margin-bottom: 6rpx; }
 .live .warn { color: #95451e; }
 .course-score { font-size: 56rpx; font-weight: 700; color: var(--vs-action); }
 .result { font-size: 25rpx; margin-top: 8rpx; font-weight: 600; }

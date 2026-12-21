@@ -73,6 +73,7 @@
     <block wx:else>
       <view class="meal-total" wx:if="{{energy && energy.count}}">
         已记 {{energy.count}} 餐，共 <text>{{energy.intake}}</text> 千卡
+        <view wx:if="{{energy.nutrition}}" bindtap="goToEnergy">{{energy.nutrition}}</view>
       </view>
       <view class="meal-total" wx:else>{{loggedIn ? energy ? '暂未记录，选择餐次开始吧' : '正在读取…' : '登录后可按餐记录饮食'}}</view>
       <view class="meals">

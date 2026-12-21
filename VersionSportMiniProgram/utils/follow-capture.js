@@ -1,10 +1,11 @@
 const { hasConsent, setConsent } = require('./privacy.js')
 const { openFollowCamera } = require('./follow-camera.js')
 const { exerciseGuideMap } = require('./exercises.js')
+const { samplingView, visibilityLabel, liveFormReview, clearReviewTimer, STALE_FRAME_MS } = require('./capture-view.js')
 
 const emptyCapture = {
   ai: false, cameraOn: false, position: 'front', authorizing: false, waiting: false,
-  captureHint: '', captureLabel: '', captureProblem: '', framing: '', stable: false,
+  captureHint: '', captureLabel: '', captureProblem: '', framing: '', stable: false, visibility: '', formReview: '',
   groupCount: 0, groupScore: '—', draining: false, results: [], courseScore: '—',
   scoredGroups: 0, receiptError: false, aiUsed: false, sampleRate: null, slowSampling: false
 }
@@ -93,8 +94,8 @@ const captureMethods = {
       if (attempt === this.cameraAttempt) this.captureFailed('相机启动超时，请检查权限后重试。')
     }, 8000)
     this.setData({
-      cameraOn: true, waiting: true, captureProblem: '', stable: false, sampleRate: null, slowSampling: false,
-      captureLabel: '正在定位', captureHint: '请保持起始姿势', framing: exerciseGuideMap[group.id].subtitle,
+      cameraOn: true, waiting: true, captureProblem: '', stable: false, sampleRate: null, slowSampling: false, visibility: '',
+      captureLabel: '正在定位', captureHint: '请保持起始姿势', formReview: '', framing: exerciseGuideMap[group.id].subtitle,
       ...this.groupResult(attempt.index)
     })
   },
@@ -105,8 +106,8 @@ const captureMethods = {
     clearTimeout(a.initTimer)
     const device = openFollowCamera({
       exerciseType: a.group.id, planId: this.id, groupIndex: a.index, token: this.token,
-      onResult: message => {
-        if (this.cameraAttempt === a && this.current() && this.visible) this.cameraResult(a, message)
+      onResult: (message, latency) => {
+        if (this.cameraAttempt === a && this.current() && this.visible) this.cameraResult(a, message, latency)
       },
       onError: message => { if (this.cameraAttempt === a) this.captureFailed(message) }
     })
@@ -129,23 +130,12 @@ const captureMethods = {
     return { groupCount: Math.floor(total + 1e-8), groupScore: total ? (weighted / total).toFixed(1) : '—' }
   },
 
-  cameraResult(a, m) {
+  cameraResult(a, m, latency) {
     const now = Date.now()
-    // 依据已返回的采样时间窗估算有效帧率。相机原始帧率不能代表识别速度。
-    if (!a.closing && Number.isInteger(m.capture_ms)) {
-      if (a.sampleStart == null) {
-        a.sampleStart = m.capture_ms
-        a.samples = 0
-      } else {
-        a.samples++
-        const span = m.capture_ms - a.sampleStart
-        if (span >= 1200) {
-          const rate = 1000 * a.samples / span
-          this.setData({ sampleRate: Math.round(rate), slowSampling: rate < (a.group.id === 'jumping_jack' ? 6 : 4) })
-          a.sampleStart = m.capture_ms
-          a.samples = 0
-        }
-      }
+    if (!a.closing && !!m.work === !!a.working) {
+      const visibility = visibilityLabel(m.capture_quality)
+      const rate = samplingView(a, m.capture_ms, a.group.id)
+      if (visibility !== this.data.visibility || rate.sampleRate != null) this.setData({ visibility, ...rate })
     }
     if (!m.work) {
       if (a.working || a.closing) return
@@ -173,10 +163,11 @@ const captureMethods = {
     if (!lost) a.trackedAt = now
     const captureLabel = lost ? '调整站位' : m.capture_status === 'adjust' ? '调整姿势' : '正在识别'
     const captureHint = lost ? m.capture_hint || '请回到画面内' : m.feedback || m.capture_hint || a.group.focus
+    const formReview = liveFormReview(this, a, m, latency)
     const result = this.groupResult(a.index)
-    if (captureLabel !== this.data.captureLabel || captureHint !== this.data.captureHint ||
+    if (captureLabel !== this.data.captureLabel || captureHint !== this.data.captureHint || formReview !== this.data.formReview ||
         this.data.groupCount !== result.groupCount || this.data.groupScore !== result.groupScore) {
-      this.setData({ ...result, captureLabel, captureHint, stable: !lost })
+      this.setData({ ...result, captureLabel, captureHint, formReview, stable: !lost })
     }
   },
 
@@ -199,8 +190,9 @@ const captureMethods = {
       if (now - a.started > 30000) this.captureFailed('定位时间较长，请调整站位或改用计时跟练。')
       return true
     }
-    if (now - a.trackedAt > 1200) {
-      this.captureFailed('未能持续看清动作，已暂停。请调整位置后继续。')
+    if (now - a.trackedAt > STALE_FRAME_MS) {
+      this.captureFailed('未能持续看清动作，已暂停。' +
+        (this.data.stable ? '请检查相机或网络后继续。' : this.data.captureHint || '请调整位置后继续。'))
       return true
     }
     return false
@@ -217,9 +209,10 @@ const captureMethods = {
     const a = this.cameraAttempt
     if (!a) return
     clearTimeout(a.initTimer)
+    clearReviewTimer(a)
     if (drain && a.device && a.working && this.visible && this.current()) {
       a.closing = true
-      this.setData({ cameraOn: false, draining: true, waiting: false })
+      this.setData({ cameraOn: false, draining: true, waiting: false, formReview: '' })
       a.device.finish().then(() => {
         if (this.cameraAttempt !== a) return
         this.closeCamera()
@@ -230,7 +223,7 @@ const captureMethods = {
     if (a.device) a.device.close()
     if (this.unloaded) return
     const review = this.state && this.state.phase === 'review' && this.current()
-    this.setData({ cameraOn: false, draining: false, waiting: false,
+    this.setData({ cameraOn: false, draining: false, waiting: false, formReview: '',
       ...(review ? resultView(this.routine, this.segments) : {}) })
   },
 

@@ -1,0 +1,13 @@
+id,exercise,truth,frames,before,after
+w00_0,jumping_jack,11,108,11,11
+w00_1,jumping_jack,11,109,10,10
+w00_2,jumping_jack,10,98,10,10
+w05_0,jumping_jack,10,111,10,10
+w05_1,jumping_jack,11,84,11,11
+w05_2,jumping_jack,10,89,10,10
+w13_0,jumping_jack,11,129,0,0
+w13_1,jumping_jack,11,116,0,0
+w13_2,jumping_jack,10,124,1,1
+w20_0,jumping_jack,10,124,7,7
+w20_1,jumping_jack,10,134,5,5
+w20_2,jumping_jack,10,136,3,3

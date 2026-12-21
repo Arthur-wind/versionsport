@@ -44,6 +44,19 @@ class StreamTests(TestCase):
         with self.assertRaises(ValueError):
             stream.process(packet(4, 1800, True))
 
+    def test_calibration_expires_when_the_person_leaves_the_frame(self):
+        stream = self.stream()
+        self.positions.side_effect = [squat(170)] * 3 + [[]] + [squat(170)] * 4
+        results = [stream.process(packet(i, 100*i)) for i in range(1, 5)]
+        self.assertTrue(results[2]["stable"])
+        self.assertFalse(results[3]["stable"])
+        self.assertEqual(results[3]["capture_quality"]["reason"], "no_person")
+        with self.assertRaises(ValueError):
+            stream.process(packet(5, 500, True))
+        fresh = [stream.process(packet(i, 100*i))["stable"] for i in range(5, 8)]
+        self.assertEqual(fresh, [False, False, True])
+        self.assertTrue(stream.process(packet(8, 800, True))["work"])
+
     def test_calibration_excluded_and_plank_duration_bounded(self):
         stream = self.stream("plank", seconds=2)
         self.positions.return_value = plank()
@@ -77,6 +90,9 @@ class StreamTests(TestCase):
         self.assertEqual([r["seq"] for r in results], list(range(1, 9)))
         self.assertTrue(all(not r["receipt"] for r in results[:-1]))
         self.assertTrue(results[2]["stable"])
+        self.assertEqual(results[2]["capture_quality"], {
+            "visible": 4, "required": 4, "missing": [], "reason": "clear",
+        })
         self.assertEqual(results[-1]["summary"]["final_count"], 1)
         self.assertFalse(any("angles" in r or "processed_image" in r for r in results))
         json.dumps(results, allow_nan=False)

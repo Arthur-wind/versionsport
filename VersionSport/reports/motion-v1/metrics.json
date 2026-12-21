@@ -1,0 +1,596 @@
+{
+  "score_thresholds": {
+    "bicep_curl": 98,
+    "pushup": 79,
+    "shoulder_press": 97
+  },
+  "video": {
+    "sets": 25,
+    "truth": 258,
+    "before": {
+      "count": 78,
+      "absolute_error": 180,
+      "mae": 7.2,
+      "exact": 5,
+      "within_one": 6,
+      "over": 0,
+      "under": 180
+    },
+    "after": {
+      "count": 118,
+      "absolute_error": 140,
+      "mae": 5.6,
+      "exact": 5,
+      "within_one": 8,
+      "over": 0,
+      "under": 140
+    }
+  },
+  "openpose": {
+    "total": {
+      "sets": 82,
+      "truth": 825,
+      "before": {
+        "count": 392,
+        "absolute_error": 433,
+        "mae": 5.28049,
+        "exact": 25,
+        "within_one": 31,
+        "over": 0,
+        "under": 433
+      },
+      "after": {
+        "count": 433,
+        "absolute_error": 392,
+        "mae": 4.78049,
+        "exact": 28,
+        "within_one": 34,
+        "over": 0,
+        "under": 392
+      }
+    },
+    "bicep_curl": {
+      "sets": 13,
+      "truth": 133,
+      "before": {
+        "count": 0,
+        "absolute_error": 133,
+        "mae": 10.23077,
+        "exact": 0,
+        "within_one": 0,
+        "over": 0,
+        "under": 133
+      },
+      "after": {
+        "count": 41,
+        "absolute_error": 92,
+        "mae": 7.07692,
+        "exact": 3,
+        "within_one": 3,
+        "over": 0,
+        "under": 92
+      }
+    },
+    "jumping_jack": {
+      "sets": 12,
+      "truth": 125,
+      "before": {
+        "count": 123,
+        "absolute_error": 2,
+        "mae": 0.16667,
+        "exact": 10,
+        "within_one": 12,
+        "over": 0,
+        "under": 2
+      },
+      "after": {
+        "count": 123,
+        "absolute_error": 2,
+        "mae": 0.16667,
+        "exact": 10,
+        "within_one": 12,
+        "over": 0,
+        "under": 2
+      }
+    },
+    "lunge": {
+      "sets": 15,
+      "truth": 150,
+      "before": {
+        "count": 116,
+        "absolute_error": 34,
+        "mae": 2.26667,
+        "exact": 9,
+        "within_one": 9,
+        "over": 0,
+        "under": 34
+      },
+      "after": {
+        "count": 116,
+        "absolute_error": 34,
+        "mae": 2.26667,
+        "exact": 9,
+        "within_one": 9,
+        "over": 0,
+        "under": 34
+      }
+    },
+    "pushup": {
+      "sets": 15,
+      "truth": 151,
+      "before": {
+        "count": 13,
+        "absolute_error": 138,
+        "mae": 9.2,
+        "exact": 0,
+        "within_one": 0,
+        "over": 0,
+        "under": 138
+      },
+      "after": {
+        "count": 13,
+        "absolute_error": 138,
+        "mae": 9.2,
+        "exact": 0,
+        "within_one": 0,
+        "over": 0,
+        "under": 138
+      }
+    },
+    "shoulder_press": {
+      "sets": 12,
+      "truth": 116,
+      "before": {
+        "count": 81,
+        "absolute_error": 35,
+        "mae": 2.91667,
+        "exact": 1,
+        "within_one": 4,
+        "over": 0,
+        "under": 35
+      },
+      "after": {
+        "count": 81,
+        "absolute_error": 35,
+        "mae": 2.91667,
+        "exact": 1,
+        "within_one": 4,
+        "over": 0,
+        "under": 35
+      }
+    },
+    "squat": {
+      "sets": 15,
+      "truth": 150,
+      "before": {
+        "count": 59,
+        "absolute_error": 91,
+        "mae": 6.06667,
+        "exact": 5,
+        "within_one": 6,
+        "over": 0,
+        "under": 91
+      },
+      "after": {
+        "count": 59,
+        "absolute_error": 91,
+        "mae": 6.06667,
+        "exact": 5,
+        "within_one": 6,
+        "over": 0,
+        "under": 91
+      }
+    }
+  },
+  "negative": {
+    "total": {
+      "sets": 139,
+      "truth": 0,
+      "before": {
+        "count": 1,
+        "absolute_error": 1,
+        "mae": 0.00719,
+        "exact": 138,
+        "within_one": 139,
+        "over": 1,
+        "under": 0
+      },
+      "after": {
+        "count": 0,
+        "absolute_error": 0,
+        "mae": 0.0,
+        "exact": 139,
+        "within_one": 139,
+        "over": 0,
+        "under": 0
+      }
+    },
+    "bicep_curl": {
+      "sets": 69,
+      "truth": 0,
+      "before": {
+        "count": 1,
+        "absolute_error": 1,
+        "mae": 0.01449,
+        "exact": 68,
+        "within_one": 69,
+        "over": 1,
+        "under": 0
+      },
+      "after": {
+        "count": 0,
+        "absolute_error": 0,
+        "mae": 0.0,
+        "exact": 69,
+        "within_one": 69,
+        "over": 0,
+        "under": 0
+      }
+    },
+    "jumping_jack": {
+      "sets": 70,
+      "truth": 0,
+      "before": {
+        "count": 0,
+        "absolute_error": 0,
+        "mae": 0.0,
+        "exact": 70,
+        "within_one": 70,
+        "over": 0,
+        "under": 0
+      },
+      "after": {
+        "count": 0,
+        "absolute_error": 0,
+        "mae": 0.0,
+        "exact": 70,
+        "within_one": 70,
+        "over": 0,
+        "under": 0
+      }
+    }
+  },
+  "rgb": {
+    "total": {
+      "sets": 12,
+      "truth": 125,
+      "before": {
+        "count": 78,
+        "absolute_error": 47,
+        "mae": 3.91667,
+        "exact": 5,
+        "within_one": 6,
+        "over": 0,
+        "under": 47
+      },
+      "after": {
+        "count": 78,
+        "absolute_error": 47,
+        "mae": 3.91667,
+        "exact": 5,
+        "within_one": 6,
+        "over": 0,
+        "under": 47
+      }
+    },
+    "jumping_jack": {
+      "sets": 12,
+      "truth": 125,
+      "before": {
+        "count": 78,
+        "absolute_error": 47,
+        "mae": 3.91667,
+        "exact": 5,
+        "within_one": 6,
+        "over": 0,
+        "under": 47
+      },
+      "after": {
+        "count": 78,
+        "absolute_error": 47,
+        "mae": 3.91667,
+        "exact": 5,
+        "within_one": 6,
+        "over": 0,
+        "under": 47
+      }
+    }
+  },
+  "curl": {
+    "total": {
+      "sets": 13,
+      "truth": 133,
+      "before": {
+        "count": 0,
+        "absolute_error": 133,
+        "mae": 10.23077,
+        "exact": 0,
+        "within_one": 0,
+        "over": 0,
+        "under": 133
+      },
+      "after": {
+        "count": 40,
+        "absolute_error": 93,
+        "mae": 7.15385,
+        "exact": 0,
+        "within_one": 2,
+        "over": 0,
+        "under": 93
+      }
+    },
+    "bicep_curl": {
+      "sets": 13,
+      "truth": 133,
+      "before": {
+        "count": 0,
+        "absolute_error": 133,
+        "mae": 10.23077,
+        "exact": 0,
+        "within_one": 0,
+        "over": 0,
+        "under": 133
+      },
+      "after": {
+        "count": 40,
+        "absolute_error": 93,
+        "mae": 7.15385,
+        "exact": 0,
+        "within_one": 2,
+        "over": 0,
+        "under": 93
+      }
+    }
+  },
+  "phone": {
+    "total": {
+      "all": {
+        "clips": 106,
+        "score70": {
+          "valid": 39,
+          "correct": 25,
+          "tn": 0,
+          "fp": 13,
+          "fn": 1,
+          "tp": 25
+        },
+        "score_calibrated": {
+          "valid": 39,
+          "correct": 19,
+          "tn": 7,
+          "fp": 6,
+          "fn": 14,
+          "tp": 12
+        },
+        "after": {
+          "valid": 82,
+          "correct": 51,
+          "tn": 20,
+          "fp": 17,
+          "fn": 14,
+          "tp": 31
+        }
+      },
+      "paired": {
+        "clips": 37,
+        "score70": {
+          "valid": 37,
+          "correct": 25,
+          "tn": 0,
+          "fp": 11,
+          "fn": 1,
+          "tp": 25
+        },
+        "score_calibrated": {
+          "valid": 37,
+          "correct": 19,
+          "tn": 7,
+          "fp": 4,
+          "fn": 14,
+          "tp": 12
+        },
+        "after": {
+          "valid": 37,
+          "correct": 24,
+          "tn": 6,
+          "fp": 5,
+          "fn": 8,
+          "tp": 18
+        }
+      }
+    },
+    "bicep_curl": {
+      "all": {
+        "clips": 34,
+        "score70": {
+          "valid": 14,
+          "correct": 10,
+          "tn": 0,
+          "fp": 4,
+          "fn": 0,
+          "tp": 10
+        },
+        "score_calibrated": {
+          "valid": 14,
+          "correct": 9,
+          "tn": 4,
+          "fp": 0,
+          "fn": 5,
+          "tp": 5
+        },
+        "after": {
+          "valid": 33,
+          "correct": 20,
+          "tn": 9,
+          "fp": 7,
+          "fn": 6,
+          "tp": 11
+        }
+      },
+      "paired": {
+        "clips": 14,
+        "score70": {
+          "valid": 14,
+          "correct": 10,
+          "tn": 0,
+          "fp": 4,
+          "fn": 0,
+          "tp": 10
+        },
+        "score_calibrated": {
+          "valid": 14,
+          "correct": 9,
+          "tn": 4,
+          "fp": 0,
+          "fn": 5,
+          "tp": 5
+        },
+        "after": {
+          "valid": 14,
+          "correct": 9,
+          "tn": 2,
+          "fp": 2,
+          "fn": 3,
+          "tp": 7
+        }
+      }
+    },
+    "pushup": {
+      "all": {
+        "clips": 36,
+        "score70": {
+          "valid": 9,
+          "correct": 3,
+          "tn": 0,
+          "fp": 5,
+          "fn": 1,
+          "tp": 3
+        },
+        "score_calibrated": {
+          "valid": 9,
+          "correct": 3,
+          "tn": 0,
+          "fp": 5,
+          "fn": 1,
+          "tp": 3
+        },
+        "after": {
+          "valid": 22,
+          "correct": 14,
+          "tn": 4,
+          "fp": 5,
+          "fn": 3,
+          "tp": 10
+        }
+      },
+      "paired": {
+        "clips": 8,
+        "score70": {
+          "valid": 8,
+          "correct": 3,
+          "tn": 0,
+          "fp": 4,
+          "fn": 1,
+          "tp": 3
+        },
+        "score_calibrated": {
+          "valid": 8,
+          "correct": 3,
+          "tn": 0,
+          "fp": 4,
+          "fn": 1,
+          "tp": 3
+        },
+        "after": {
+          "valid": 8,
+          "correct": 5,
+          "tn": 3,
+          "fp": 1,
+          "fn": 2,
+          "tp": 2
+        }
+      }
+    },
+    "shoulder_press": {
+      "all": {
+        "clips": 36,
+        "score70": {
+          "valid": 16,
+          "correct": 12,
+          "tn": 0,
+          "fp": 4,
+          "fn": 0,
+          "tp": 12
+        },
+        "score_calibrated": {
+          "valid": 16,
+          "correct": 7,
+          "tn": 3,
+          "fp": 1,
+          "fn": 8,
+          "tp": 4
+        },
+        "after": {
+          "valid": 27,
+          "correct": 17,
+          "tn": 7,
+          "fp": 5,
+          "fn": 5,
+          "tp": 10
+        }
+      },
+      "paired": {
+        "clips": 15,
+        "score70": {
+          "valid": 15,
+          "correct": 12,
+          "tn": 0,
+          "fp": 3,
+          "fn": 0,
+          "tp": 12
+        },
+        "score_calibrated": {
+          "valid": 15,
+          "correct": 7,
+          "tn": 3,
+          "fp": 0,
+          "fn": 8,
+          "tp": 4
+        },
+        "after": {
+          "valid": 15,
+          "correct": 10,
+          "tn": 1,
+          "fp": 2,
+          "fn": 3,
+          "tp": 9
+        }
+      }
+    }
+  },
+  "baseline": {
+    "api_server.py": "8169147b809ccae2e8f73042612bff0de94ae08bbae6b0eeca91794c1fa616da",
+    "exercise_analyzers.py": "3521d00939eddacabf3c9a92e7b3827368550292c952a9bc2004dc81279df1f0",
+    "file_analyzer.py": "3a9c48179ceca4fa1e4573e9b7c9e4e7f6c77473ab11b7a58668feb7656db8b0",
+    "follow_frames.py": "134689176c06f9ff24891150836317bdf5df80ddf8bbae5e40d286de54b4541d",
+    "follow_scores.py": "7585fff08f090ab70540b5bb2a0e296e452ce5bfc4ffbf8e3c565d96982eed04",
+    "motion_scoring.py": "7c3567d2f4d633de7f804fd6a89d3ab352aaebd1dc1eeb23a3b3e57eb505aa2b",
+    "test_capture_accuracy.py": "aeca264cff9d7eb0eda6da8eb653795dc285e2a39f8d33c1655c7809eb8d2423",
+    "test_scoring_pipeline.py": "19b8a95f93c822f0b58c3dc5a3b13b95210629fd1c8bbc587e703a05c55363ed",
+    "vision_core.py": "f9aef38ae86d5a30929390ea395048d0a782a37e86727da0ec5b2ae4557918c1"
+  },
+  "candidate": {
+    "api_server.py": "5c100ec473ec145a099775b7ca38d0fa0e5ae349fb6c0d206f4f8f59fadd4613",
+    "exercise_analyzers.py": "45382bbaa42383f7bb745c5187f06af3b73f451c27870ce9cf33dcafd3a7b614",
+    "file_analyzer.py": "f72bacc22de4b203aa40972764ba72e8fef1b6a38a5c60d2b4fb00d23cc24797",
+    "follow_frames.py": "bb6147c2e6fa08a9d3ee6e4e30163070416fbd7b2a25adbaf95caf1901b1d22e",
+    "follow_scores.py": "7585fff08f090ab70540b5bb2a0e296e452ce5bfc4ffbf8e3c565d96982eed04",
+    "motion_scoring.py": "87de682e83a20cf723521c27864831a160e3174964d42f58c100a074ef916dbe",
+    "test_capture_accuracy.py": "aeca264cff9d7eb0eda6da8eb653795dc285e2a39f8d33c1655c7809eb8d2423",
+    "test_scoring_pipeline.py": "19b8a95f93c822f0b58c3dc5a3b13b95210629fd1c8bbc587e703a05c55363ed",
+    "vision_core.py": "f9aef38ae86d5a30929390ea395048d0a782a37e86727da0ec5b2ae4557918c1",
+    "form_review.py": "87c70bc5fa1ff8d6ca541ecae310e897a0a7ecfa2f0bdbe81fbb1312380e4780",
+    "models/form-v1.json": "000fa2ee2ecb56432224e6c8862df4720964c86cfd6b3bb146b26bdfb66937e1",
+    "models/jump-v1.json": "3de64c57e5883c8f836b5cb7cf2dd096f02c9936a3ee3b64dfd49aec41d7e6a8"
+  }
+}

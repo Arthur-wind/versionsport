@@ -30,9 +30,9 @@ beforeEach(() => {
   wx.arrayBufferToBase64 = () => 'AAAAAA=='
   wx.createCameraContext = () => ({
     onCameraFrame(listener) {
-      frame = (step = 300) => {
+      frame = (step = 300, width = 1, height = 1) => {
         now += step
-        listener({ data: new ArrayBuffer(4), width: 1, height: 1 })
+        listener({ data: new ArrayBuffer(width * height * 4), width, height })
       }
       return { start() {}, stop() { stopped++ } }
     }
@@ -76,6 +76,48 @@ const summary = {
   avg_score: 86.73, detailed_scores_avg: { angle: 94.52, speed: 67.1 },
   final_count: 2, duration_seconds: 8.56, most_common_feedback: '控制下降速度'
 }
+
+test('实时参考独立于评分和反馈，遮挡、延迟、旧协议和结束训练时清除', async t => {
+  const page = await start(t)
+  const review = { label: 'good', model: 'form-v1' }
+  const message = { summary, feedback: '控制速度', form_review: review }
+  for (const ignored of [
+    { pose_detected: false, capture_hint: '请退后' }, { capture_status: 'unstable' },
+    { form_review: null }, { form_review: undefined }, { form_review: { ...review, label: 'unknown' } },
+    { form_review: { ...review, model: 'unknown' } }
+  ]) {
+    frame()
+    socket.result(message)
+    assert.equal(page.data.formReview, '动作接近示范')
+    assert.equal(page.data.currentScore, summary.avg_score)
+    assert.equal(page.data.feedback, message.feedback)
+    frame()
+    socket.result({ ...message, ...ignored })
+    assert.equal(page.data.formReview, '')
+    if (ignored.capture_hint) assert.equal(page.data.feedback, ignored.capture_hint)
+  }
+  frame()
+  now += 1200
+  socket.result(message)
+  assert.equal(page.data.formReview, '')
+  assert.equal(page.data.liveStatus, '反馈延迟')
+  frame()
+  now += 1190
+  socket.result(message)
+  assert.ok(page.data.formReview)
+  await new Promise(resolve => setTimeout(resolve, 40))
+  assert.equal(page.data.formReview, '')
+  frame()
+  socket.result({ ...message, form_review: { ...review, label: 'bad' } })
+  assert.equal(page.data.formReview, '建议对照示范复核动作')
+  frame()
+  page.toggleAnalysis()
+  assert.equal(page.data.formReview, '')
+  socket.result(message)
+  assert.equal(page.data.formReview, '')
+  assert.equal(page.savedSummary.feedback, summary.most_common_feedback)
+  assert.equal(page.savedSummary.score, summary.avg_score)
+})
 
 test('未完成往返只显示阶段与反馈，收到 summary 字段后不能退回逐帧评分', async t => {
   const page = await start(t)
@@ -173,7 +215,7 @@ test('up 和 down 按动作对应到达的位置', async t => {
   }
 })
 
-test('相机帧带相对毫秒数，开合跳最短间隔 150ms，其余动作 300ms，收到回复才发下一帧', async t => {
+test('旧服务保持单帧在途，开合跳最短间隔 150ms，其余动作 300ms', async t => {
   for (const { id } of exerciseOptions) {
     const page = await start(t, id)
     const interval = id === 'jumping_jack' ? 150 : 300
@@ -190,6 +232,74 @@ test('相机帧带相对毫秒数，开合跳最短间隔 150ms，其余动作 3
     socket.result({ summary: null })
     page.toggleAnalysis()
   }
+})
+
+test('协商后改用 I420，最多两帧在途，忽略重复回应并等两帧结算', async t => {
+  wx.arrayBufferToBase64 = data => Buffer.from(data).toString('base64')
+  const page = await start(t, 'jumping_jack')
+  frame(0, 96, 64)
+  assert.equal(socket.sent[0].encoding, 'rgba')
+  assert.equal(socket.sent[0].data.length, 32768)
+  socket.result({ capture_ms: 0, supports_i420: true, summary: null, capture_status: 'ready',
+    capture_quality: { visible: 8, required: 8 }, angles: { arm_open: 25.9 } })
+  assert.equal(page.data.visibility, '关键点 8/8')
+  assert.equal(page.data.angle, '手臂展开 26°')
+  frame(74, 96, 64)
+  frame(1, 96, 64)
+  frame(75, 96, 64)
+  frame(75, 96, 64)
+  assert.deepEqual(socket.sent.map(m => m.capture_ms), [0, 75, 150])
+  assert.equal(socket.sent[1].encoding, 'i420')
+  assert.equal(socket.sent[1].data.length, 12288)
+  page.toggleAnalysis()
+  socket.result({ capture_ms: 0, summary })
+  assert.equal(page.session.pending.length, 2)
+  socket.result({ capture_ms: 75, summary: { ...summary, final_count: 1 } })
+  assert.equal(page.data.finishing, true)
+  socket.result({ capture_ms: 150, summary })
+  assert.equal(page.data.hasResult, true)
+  assert.equal(page.data.count, 2)
+  assert.equal(page.data.visibility, '')
+  assert.equal(page.data.angle, '')
+  assert.equal(stopped, 1)
+})
+
+test('正面俯卧撑标注上肢计次，恢复完整侧面检测后不保留旧提示', async t => {
+  const page = await start(t, 'pushup')
+  frame(0, 96, 64)
+  socket.result({ capture_ms: 0, summary: null, capture_status: 'ready',
+    capture_quality: { basis: 'upper_body', visible: 9, required: 9 } })
+  assert.equal(page.data.visibility, '上肢计次 9/9')
+  frame(300, 96, 64)
+  socket.result({ capture_ms: 300, summary: null, capture_status: 'ready',
+    capture_quality: { visible: 5, required: 5 } })
+  assert.equal(page.data.visibility, '关键点 5/5')
+})
+
+test('实时回传慢时降低分辨率，遮挡时隐藏旧角度并提示缺失部位，恢复后清除告警', async t => {
+  const page = await start(t, 'pushup')
+  assert.ok(page.data.horizontal)
+  for (let i = 0; i < 5; i++) {
+    frame(0, 640, 480)
+    now += 310
+    socket.result({ supports_i420: true, capture_ms: i * 310, summary: null, angles: { left_elbow: 89.5 } })
+  }
+  assert.equal(page.data.slowSampling, true)
+  assert.equal(page.data.angle, '左肘 90°')
+  assert.equal(socket.sent.at(-1).width, 320)
+  frame(0, 640, 480)
+  socket.result({ capture_ms: 1550, summary: null, pose_detected: false, capture_hint: '请让脚踝入镜',
+    capture_quality: { visible: 4, required: 5 } })
+  assert.equal(page.data.visibility, '关键点 4/5')
+  assert.equal(page.data.angle, '')
+  assert.equal(page.data.feedback, '请让脚踝入镜')
+  for (let i = 1; i <= 13; i++) {
+    frame(100, 640, 480)
+    socket.result({ capture_ms: 1550 + i * 100, summary: null, capture_status: 'tracking' })
+  }
+  assert.equal(page.data.slowSampling, false)
+  assert.equal(page.data.captureLost, false)
+  assert.equal(socket.sent.at(-1).width, 384)
 })
 
 test('结束时立即停止取帧，等待已发出的回位帧，重复点击和回调仅结算一次', async t => {

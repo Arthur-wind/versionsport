@@ -1,0 +1,1123 @@
+{
+  "repcount/clean": {
+    "total": {
+      "clips": 34,
+      "truth": 467,
+      "before": {
+        "count": 161,
+        "absolute": 310,
+        "mae": 9.11765,
+        "exact": 7,
+        "within_one": 14,
+        "deficit": 308,
+        "excess": 2,
+        "tp": 151,
+        "missed": 316,
+        "extra": 10,
+        "recall": 0.32334,
+        "precision": 0.93789
+      },
+      "after": {
+        "count": 234,
+        "absolute": 237,
+        "mae": 6.97059,
+        "exact": 7,
+        "within_one": 14,
+        "deficit": 235,
+        "excess": 2,
+        "tp": 218,
+        "missed": 249,
+        "extra": 16,
+        "recall": 0.46681,
+        "precision": 0.93162
+      },
+      "better_same_worse": [
+        8,
+        24,
+        2
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        0.3824,
+        4.5
+      ]
+    },
+    "pushup": {
+      "clips": 16,
+      "truth": 303,
+      "before": {
+        "count": 92,
+        "absolute": 215,
+        "mae": 13.4375,
+        "exact": 3,
+        "within_one": 7,
+        "deficit": 213,
+        "excess": 2,
+        "tp": 89,
+        "missed": 214,
+        "extra": 3,
+        "recall": 0.29373,
+        "precision": 0.96739
+      },
+      "after": {
+        "count": 148,
+        "absolute": 159,
+        "mae": 9.9375,
+        "exact": 4,
+        "within_one": 7,
+        "deficit": 157,
+        "excess": 2,
+        "tp": 139,
+        "missed": 164,
+        "extra": 9,
+        "recall": 0.45875,
+        "precision": 0.93919
+      },
+      "better_same_worse": [
+        5,
+        11,
+        0
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        0.1875,
+        8.0625
+      ]
+    },
+    "squat": {
+      "clips": 18,
+      "truth": 164,
+      "before": {
+        "count": 69,
+        "absolute": 95,
+        "mae": 5.27778,
+        "exact": 4,
+        "within_one": 7,
+        "deficit": 95,
+        "excess": 0,
+        "tp": 62,
+        "missed": 102,
+        "extra": 7,
+        "recall": 0.37805,
+        "precision": 0.89855
+      },
+      "after": {
+        "count": 86,
+        "absolute": 78,
+        "mae": 4.33333,
+        "exact": 3,
+        "within_one": 7,
+        "deficit": 78,
+        "excess": 0,
+        "tp": 79,
+        "missed": 85,
+        "extra": 7,
+        "recall": 0.48171,
+        "precision": 0.9186
+      },
+      "better_same_worse": [
+        3,
+        13,
+        2
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        -0.1667,
+        2.3333
+      ]
+    }
+  },
+  "repcount/joint_loss": {
+    "total": {
+      "clips": 34,
+      "truth": 467,
+      "before": {
+        "count": 40,
+        "absolute": 429,
+        "mae": 12.61765,
+        "exact": 0,
+        "within_one": 3,
+        "deficit": 428,
+        "excess": 1,
+        "tp": 39,
+        "missed": 428,
+        "extra": 1,
+        "recall": 0.08351,
+        "precision": 0.975
+      },
+      "after": {
+        "count": 216,
+        "absolute": 255,
+        "mae": 7.5,
+        "exact": 7,
+        "within_one": 13,
+        "deficit": 253,
+        "excess": 2,
+        "tp": 202,
+        "missed": 265,
+        "extra": 14,
+        "recall": 0.43255,
+        "precision": 0.93519
+      },
+      "without_gap": {
+        "count": 68,
+        "absolute": 401,
+        "mae": 11.79412,
+        "exact": 0,
+        "within_one": 3,
+        "deficit": 400,
+        "excess": 1,
+        "tp": 62,
+        "missed": 405,
+        "extra": 6,
+        "recall": 0.13276,
+        "precision": 0.91176
+      },
+      "better_same_worse": [
+        19,
+        15,
+        0
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        2.9404,
+        7.5588
+      ]
+    },
+    "pushup": {
+      "clips": 16,
+      "truth": 303,
+      "before": {
+        "count": 29,
+        "absolute": 276,
+        "mae": 17.25,
+        "exact": 0,
+        "within_one": 1,
+        "deficit": 275,
+        "excess": 1,
+        "tp": 28,
+        "missed": 275,
+        "extra": 1,
+        "recall": 0.09241,
+        "precision": 0.96552
+      },
+      "after": {
+        "count": 138,
+        "absolute": 169,
+        "mae": 10.5625,
+        "exact": 4,
+        "within_one": 7,
+        "deficit": 167,
+        "excess": 2,
+        "tp": 131,
+        "missed": 172,
+        "extra": 7,
+        "recall": 0.43234,
+        "precision": 0.94928
+      },
+      "without_gap": {
+        "count": 54,
+        "absolute": 251,
+        "mae": 15.6875,
+        "exact": 0,
+        "within_one": 1,
+        "deficit": 250,
+        "excess": 1,
+        "tp": 48,
+        "missed": 255,
+        "extra": 6,
+        "recall": 0.15842,
+        "precision": 0.88889
+      },
+      "better_same_worse": [
+        9,
+        7,
+        0
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        2.875,
+        11.0
+      ]
+    },
+    "squat": {
+      "clips": 18,
+      "truth": 164,
+      "before": {
+        "count": 11,
+        "absolute": 153,
+        "mae": 8.5,
+        "exact": 0,
+        "within_one": 2,
+        "deficit": 153,
+        "excess": 0,
+        "tp": 11,
+        "missed": 153,
+        "extra": 0,
+        "recall": 0.06707,
+        "precision": 1.0
+      },
+      "after": {
+        "count": 78,
+        "absolute": 86,
+        "mae": 4.77778,
+        "exact": 3,
+        "within_one": 6,
+        "deficit": 86,
+        "excess": 0,
+        "tp": 71,
+        "missed": 93,
+        "extra": 7,
+        "recall": 0.43293,
+        "precision": 0.91026
+      },
+      "without_gap": {
+        "count": 14,
+        "absolute": 150,
+        "mae": 8.33333,
+        "exact": 0,
+        "within_one": 2,
+        "deficit": 150,
+        "excess": 0,
+        "tp": 14,
+        "missed": 150,
+        "extra": 0,
+        "recall": 0.08537,
+        "precision": 1.0
+      },
+      "better_same_worse": [
+        10,
+        8,
+        0
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        1.7208,
+        6.0556
+      ]
+    }
+  },
+  "repcount/masked": {
+    "total": {
+      "clips": 34,
+      "truth": 467,
+      "before": {
+        "count": 153,
+        "absolute": 316,
+        "mae": 9.29412,
+        "exact": 6,
+        "within_one": 12,
+        "deficit": 315,
+        "excess": 1,
+        "tp": 144,
+        "missed": 323,
+        "extra": 9,
+        "recall": 0.30835,
+        "precision": 0.94118
+      },
+      "after": {
+        "count": 215,
+        "absolute": 254,
+        "mae": 7.47059,
+        "exact": 5,
+        "within_one": 12,
+        "deficit": 253,
+        "excess": 1,
+        "tp": 203,
+        "missed": 264,
+        "extra": 12,
+        "recall": 0.43469,
+        "precision": 0.94419
+      },
+      "without_gap": {
+        "count": 215,
+        "absolute": 254,
+        "mae": 7.47059,
+        "exact": 5,
+        "within_one": 12,
+        "deficit": 253,
+        "excess": 1,
+        "tp": 203,
+        "missed": 264,
+        "extra": 12,
+        "recall": 0.43469,
+        "precision": 0.94419
+      },
+      "better_same_worse": [
+        5,
+        26,
+        3
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        -0.0588,
+        4.4118
+      ]
+    },
+    "pushup": {
+      "clips": 16,
+      "truth": 303,
+      "before": {
+        "count": 91,
+        "absolute": 214,
+        "mae": 13.375,
+        "exact": 3,
+        "within_one": 6,
+        "deficit": 213,
+        "excess": 1,
+        "tp": 89,
+        "missed": 214,
+        "extra": 2,
+        "recall": 0.29373,
+        "precision": 0.97802
+      },
+      "after": {
+        "count": 152,
+        "absolute": 153,
+        "mae": 9.5625,
+        "exact": 3,
+        "within_one": 7,
+        "deficit": 152,
+        "excess": 1,
+        "tp": 142,
+        "missed": 161,
+        "extra": 10,
+        "recall": 0.46865,
+        "precision": 0.93421
+      },
+      "without_gap": {
+        "count": 152,
+        "absolute": 153,
+        "mae": 9.5625,
+        "exact": 3,
+        "within_one": 7,
+        "deficit": 152,
+        "excess": 1,
+        "tp": 142,
+        "missed": 161,
+        "extra": 10,
+        "recall": 0.46865,
+        "precision": 0.93421
+      },
+      "better_same_worse": [
+        4,
+        11,
+        1
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        0.0625,
+        9.0016
+      ]
+    },
+    "squat": {
+      "clips": 18,
+      "truth": 164,
+      "before": {
+        "count": 62,
+        "absolute": 102,
+        "mae": 5.66667,
+        "exact": 3,
+        "within_one": 6,
+        "deficit": 102,
+        "excess": 0,
+        "tp": 55,
+        "missed": 109,
+        "extra": 7,
+        "recall": 0.33537,
+        "precision": 0.8871
+      },
+      "after": {
+        "count": 63,
+        "absolute": 101,
+        "mae": 5.61111,
+        "exact": 2,
+        "within_one": 5,
+        "deficit": 101,
+        "excess": 0,
+        "tp": 61,
+        "missed": 103,
+        "extra": 2,
+        "recall": 0.37195,
+        "precision": 0.96825
+      },
+      "without_gap": {
+        "count": 63,
+        "absolute": 101,
+        "mae": 5.61111,
+        "exact": 2,
+        "within_one": 5,
+        "deficit": 101,
+        "excess": 0,
+        "tp": 61,
+        "missed": 103,
+        "extra": 2,
+        "recall": 0.37195,
+        "precision": 0.96825
+      },
+      "better_same_worse": [
+        1,
+        15,
+        2
+      ],
+      "paired_mae_gain_clip_percentiles": [
+        -0.8333,
+        1.1111
+      ]
+    }
+  },
+  "phone/clean": {
+    "total": {
+      "clips": 39,
+      "truth": 493,
+      "before": {
+        "count": 136,
+        "absolute": 357,
+        "mae": 9.15385,
+        "exact": 2,
+        "within_one": 5,
+        "deficit": 357,
+        "excess": 0
+      },
+      "after": {
+        "count": 268,
+        "absolute": 225,
+        "mae": 5.76923,
+        "exact": 6,
+        "within_one": 11,
+        "deficit": 225,
+        "excess": 0
+      },
+      "better_same_worse": [
+        22,
+        10,
+        7
+      ]
+    },
+    "pushup": {
+      "clips": 19,
+      "truth": 255,
+      "before": {
+        "count": 39,
+        "absolute": 216,
+        "mae": 11.36842,
+        "exact": 0,
+        "within_one": 2,
+        "deficit": 216,
+        "excess": 0
+      },
+      "after": {
+        "count": 120,
+        "absolute": 135,
+        "mae": 7.10526,
+        "exact": 2,
+        "within_one": 5,
+        "deficit": 135,
+        "excess": 0
+      },
+      "better_same_worse": [
+        13,
+        6,
+        0
+      ]
+    },
+    "squat": {
+      "clips": 20,
+      "truth": 238,
+      "before": {
+        "count": 97,
+        "absolute": 141,
+        "mae": 7.05,
+        "exact": 2,
+        "within_one": 3,
+        "deficit": 141,
+        "excess": 0
+      },
+      "after": {
+        "count": 148,
+        "absolute": 90,
+        "mae": 4.5,
+        "exact": 4,
+        "within_one": 6,
+        "deficit": 90,
+        "excess": 0
+      },
+      "better_same_worse": [
+        9,
+        4,
+        7
+      ]
+    }
+  },
+  "phone/joint_loss": {
+    "total": {
+      "clips": 39,
+      "truth": 493,
+      "before": {
+        "count": 19,
+        "absolute": 474,
+        "mae": 12.15385,
+        "exact": 1,
+        "within_one": 1,
+        "deficit": 474,
+        "excess": 0
+      },
+      "after": {
+        "count": 255,
+        "absolute": 238,
+        "mae": 6.10256,
+        "exact": 4,
+        "within_one": 8,
+        "deficit": 238,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 64,
+        "absolute": 429,
+        "mae": 11.0,
+        "exact": 1,
+        "within_one": 1,
+        "deficit": 429,
+        "excess": 0
+      },
+      "better_same_worse": [
+        31,
+        8,
+        0
+      ]
+    },
+    "pushup": {
+      "clips": 19,
+      "truth": 255,
+      "before": {
+        "count": 6,
+        "absolute": 249,
+        "mae": 13.10526,
+        "exact": 0,
+        "within_one": 0,
+        "deficit": 249,
+        "excess": 0
+      },
+      "after": {
+        "count": 112,
+        "absolute": 143,
+        "mae": 7.52632,
+        "exact": 1,
+        "within_one": 3,
+        "deficit": 143,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 40,
+        "absolute": 215,
+        "mae": 11.31579,
+        "exact": 0,
+        "within_one": 0,
+        "deficit": 215,
+        "excess": 0
+      },
+      "better_same_worse": [
+        14,
+        5,
+        0
+      ]
+    },
+    "squat": {
+      "clips": 20,
+      "truth": 238,
+      "before": {
+        "count": 13,
+        "absolute": 225,
+        "mae": 11.25,
+        "exact": 1,
+        "within_one": 1,
+        "deficit": 225,
+        "excess": 0
+      },
+      "after": {
+        "count": 143,
+        "absolute": 95,
+        "mae": 4.75,
+        "exact": 3,
+        "within_one": 5,
+        "deficit": 95,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 24,
+        "absolute": 214,
+        "mae": 10.7,
+        "exact": 1,
+        "within_one": 1,
+        "deficit": 214,
+        "excess": 0
+      },
+      "better_same_worse": [
+        17,
+        3,
+        0
+      ]
+    }
+  },
+  "phone/masked": {
+    "total": {
+      "clips": 39,
+      "truth": 493,
+      "before": {
+        "count": 127,
+        "absolute": 366,
+        "mae": 9.38462,
+        "exact": 2,
+        "within_one": 4,
+        "deficit": 366,
+        "excess": 0
+      },
+      "after": {
+        "count": 244,
+        "absolute": 249,
+        "mae": 6.38462,
+        "exact": 4,
+        "within_one": 7,
+        "deficit": 249,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 244,
+        "absolute": 249,
+        "mae": 6.38462,
+        "exact": 4,
+        "within_one": 7,
+        "deficit": 249,
+        "excess": 0
+      },
+      "better_same_worse": [
+        23,
+        10,
+        6
+      ]
+    },
+    "pushup": {
+      "clips": 19,
+      "truth": 255,
+      "before": {
+        "count": 49,
+        "absolute": 206,
+        "mae": 10.84211,
+        "exact": 0,
+        "within_one": 1,
+        "deficit": 206,
+        "excess": 0
+      },
+      "after": {
+        "count": 129,
+        "absolute": 126,
+        "mae": 6.63158,
+        "exact": 2,
+        "within_one": 3,
+        "deficit": 126,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 129,
+        "absolute": 126,
+        "mae": 6.63158,
+        "exact": 2,
+        "within_one": 3,
+        "deficit": 126,
+        "excess": 0
+      },
+      "better_same_worse": [
+        13,
+        6,
+        0
+      ]
+    },
+    "squat": {
+      "clips": 20,
+      "truth": 238,
+      "before": {
+        "count": 78,
+        "absolute": 160,
+        "mae": 8.0,
+        "exact": 2,
+        "within_one": 3,
+        "deficit": 160,
+        "excess": 0
+      },
+      "after": {
+        "count": 115,
+        "absolute": 123,
+        "mae": 6.15,
+        "exact": 2,
+        "within_one": 4,
+        "deficit": 123,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 115,
+        "absolute": 123,
+        "mae": 6.15,
+        "exact": 2,
+        "within_one": 4,
+        "deficit": 123,
+        "excess": 0
+      },
+      "better_same_worse": [
+        10,
+        4,
+        6
+      ]
+    }
+  },
+  "openpose/original": {
+    "total": {
+      "clips": 30,
+      "truth": 301,
+      "before": {
+        "count": 72,
+        "absolute": 229,
+        "mae": 7.63333,
+        "exact": 5,
+        "within_one": 6,
+        "deficit": 229,
+        "excess": 0
+      },
+      "after": {
+        "count": 254,
+        "absolute": 47,
+        "mae": 1.56667,
+        "exact": 20,
+        "within_one": 21,
+        "deficit": 47,
+        "excess": 0
+      },
+      "better_same_worse": [
+        23,
+        7,
+        0
+      ]
+    },
+    "pushup": {
+      "clips": 15,
+      "truth": 151,
+      "before": {
+        "count": 13,
+        "absolute": 138,
+        "mae": 9.2,
+        "exact": 0,
+        "within_one": 0,
+        "deficit": 138,
+        "excess": 0
+      },
+      "after": {
+        "count": 107,
+        "absolute": 44,
+        "mae": 2.93333,
+        "exact": 7,
+        "within_one": 7,
+        "deficit": 44,
+        "excess": 0
+      },
+      "better_same_worse": [
+        14,
+        1,
+        0
+      ]
+    },
+    "squat": {
+      "clips": 15,
+      "truth": 150,
+      "before": {
+        "count": 59,
+        "absolute": 91,
+        "mae": 6.06667,
+        "exact": 5,
+        "within_one": 6,
+        "deficit": 91,
+        "excess": 0
+      },
+      "after": {
+        "count": 147,
+        "absolute": 3,
+        "mae": 0.2,
+        "exact": 13,
+        "within_one": 14,
+        "deficit": 3,
+        "excess": 0
+      },
+      "better_same_worse": [
+        9,
+        6,
+        0
+      ]
+    }
+  },
+  "openpose/wrong_exercise": {
+    "total": {
+      "clips": 134,
+      "truth": 0,
+      "before": {
+        "count": 33,
+        "absolute": 33,
+        "mae": 0.24627,
+        "exact": 124,
+        "within_one": 126,
+        "deficit": 0,
+        "excess": 33
+      },
+      "after": {
+        "count": 0,
+        "absolute": 0,
+        "mae": 0.0,
+        "exact": 134,
+        "within_one": 134,
+        "deficit": 0,
+        "excess": 0
+      },
+      "better_same_worse": [
+        10,
+        124,
+        0
+      ]
+    },
+    "pushup": {
+      "clips": 67,
+      "truth": 0,
+      "before": {
+        "count": 0,
+        "absolute": 0,
+        "mae": 0.0,
+        "exact": 67,
+        "within_one": 67,
+        "deficit": 0,
+        "excess": 0
+      },
+      "after": {
+        "count": 0,
+        "absolute": 0,
+        "mae": 0.0,
+        "exact": 67,
+        "within_one": 67,
+        "deficit": 0,
+        "excess": 0
+      },
+      "better_same_worse": [
+        0,
+        67,
+        0
+      ]
+    },
+    "squat": {
+      "clips": 67,
+      "truth": 0,
+      "before": {
+        "count": 33,
+        "absolute": 33,
+        "mae": 0.49254,
+        "exact": 57,
+        "within_one": 59,
+        "deficit": 0,
+        "excess": 33
+      },
+      "after": {
+        "count": 0,
+        "absolute": 0,
+        "mae": 0.0,
+        "exact": 67,
+        "within_one": 67,
+        "deficit": 0,
+        "excess": 0
+      },
+      "better_same_worse": [
+        10,
+        57,
+        0
+      ]
+    }
+  },
+  "control/clean": {
+    "total": {
+      "clips": 25,
+      "truth": 258,
+      "before": {
+        "count": 118,
+        "absolute": 140,
+        "mae": 5.6,
+        "exact": 5,
+        "within_one": 8,
+        "deficit": 140,
+        "excess": 0
+      },
+      "after": {
+        "count": 118,
+        "absolute": 140,
+        "mae": 5.6,
+        "exact": 5,
+        "within_one": 8,
+        "deficit": 140,
+        "excess": 0
+      },
+      "better_same_worse": [
+        0,
+        25,
+        0
+      ]
+    },
+    "bicep_curl": {
+      "clips": 13,
+      "truth": 133,
+      "before": {
+        "count": 40,
+        "absolute": 93,
+        "mae": 7.15385,
+        "exact": 0,
+        "within_one": 2,
+        "deficit": 93,
+        "excess": 0
+      },
+      "after": {
+        "count": 40,
+        "absolute": 93,
+        "mae": 7.15385,
+        "exact": 0,
+        "within_one": 2,
+        "deficit": 93,
+        "excess": 0
+      },
+      "better_same_worse": [
+        0,
+        13,
+        0
+      ]
+    },
+    "jumping_jack": {
+      "clips": 12,
+      "truth": 125,
+      "before": {
+        "count": 78,
+        "absolute": 47,
+        "mae": 3.91667,
+        "exact": 5,
+        "within_one": 6,
+        "deficit": 47,
+        "excess": 0
+      },
+      "after": {
+        "count": 78,
+        "absolute": 47,
+        "mae": 3.91667,
+        "exact": 5,
+        "within_one": 6,
+        "deficit": 47,
+        "excess": 0
+      },
+      "better_same_worse": [
+        0,
+        12,
+        0
+      ]
+    }
+  },
+  "control/masked": {
+    "total": {
+      "clips": 25,
+      "truth": 258,
+      "before": {
+        "count": 78,
+        "absolute": 180,
+        "mae": 7.2,
+        "exact": 2,
+        "within_one": 2,
+        "deficit": 180,
+        "excess": 0
+      },
+      "after": {
+        "count": 78,
+        "absolute": 180,
+        "mae": 7.2,
+        "exact": 2,
+        "within_one": 2,
+        "deficit": 180,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 78,
+        "absolute": 180,
+        "mae": 7.2,
+        "exact": 2,
+        "within_one": 2,
+        "deficit": 180,
+        "excess": 0
+      },
+      "better_same_worse": [
+        0,
+        25,
+        0
+      ]
+    },
+    "bicep_curl": {
+      "clips": 13,
+      "truth": 133,
+      "before": {
+        "count": 16,
+        "absolute": 117,
+        "mae": 9.0,
+        "exact": 0,
+        "within_one": 0,
+        "deficit": 117,
+        "excess": 0
+      },
+      "after": {
+        "count": 16,
+        "absolute": 117,
+        "mae": 9.0,
+        "exact": 0,
+        "within_one": 0,
+        "deficit": 117,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 16,
+        "absolute": 117,
+        "mae": 9.0,
+        "exact": 0,
+        "within_one": 0,
+        "deficit": 117,
+        "excess": 0
+      },
+      "better_same_worse": [
+        0,
+        13,
+        0
+      ]
+    },
+    "jumping_jack": {
+      "clips": 12,
+      "truth": 125,
+      "before": {
+        "count": 62,
+        "absolute": 63,
+        "mae": 5.25,
+        "exact": 2,
+        "within_one": 2,
+        "deficit": 63,
+        "excess": 0
+      },
+      "after": {
+        "count": 62,
+        "absolute": 63,
+        "mae": 5.25,
+        "exact": 2,
+        "within_one": 2,
+        "deficit": 63,
+        "excess": 0
+      },
+      "without_gap": {
+        "count": 62,
+        "absolute": 63,
+        "mae": 5.25,
+        "exact": 2,
+        "within_one": 2,
+        "deficit": 63,
+        "excess": 0
+      },
+      "better_same_worse": [
+        0,
+        12,
+        0
+      ]
+    }
+  }
+}

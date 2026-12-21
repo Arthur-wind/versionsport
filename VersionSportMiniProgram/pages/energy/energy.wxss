@@ -45,3 +45,27 @@
 .state { margin-top: 24rpx; text-align: center; padding: 50rpx 22rpx; }
 .desc { line-height: 1.7; margin: 18rpx 0 32rpx; }
 .primary { background: var(--vs-action); border-radius: 60rpx; color: white; line-height: 88rpx; font-size: 30rpx; font-weight: 600; }
+.nutrition { margin-top: 22rpx; padding: 14rpx 30rpx 26rpx; }
+.nutri-unit { color: var(--vs-muted); margin-left: 14rpx; font-size: 24rpx; font-weight: 400; }
+.macro-grid { padding-top: 18rpx; align-items: flex-start; }
+.macro { flex: 1; min-width: 0; }
+.macro + .macro { padding-left: 32rpx; border-left: 1rpx solid var(--vs-line); }
+.macro .metric-name { color: var(--vs-muted); }
+.macro-number { margin-top: 6rpx; font-size: 42rpx; font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.protein { background: #278768; }
+.carbs { background: #dd803e; }
+.fat { background: #7572b5; }
+.group-nutrition { margin: 14rpx 0 0 84rpx; line-height: 1.55; }
+.trend { margin-top: 22rpx; border-top: 1rpx solid var(--vs-line); }
+.switch { margin: 24rpx 0; padding: 6rpx; background: var(--vs-paper); border-radius: 40rpx; }
+.option { flex: 1; font-size: 25rpx; font-weight: 550; line-height: 58rpx; color: var(--vs-muted); text-align: center; border-radius: 34rpx; }
+.selected, .bar.kcal { background: var(--vs-action); color: white; }
+.chart-head { font-size: 28rpx; font-weight: 600; }
+.chart { align-items: flex-end; margin: 24rpx 0 14rpx; }
+.column { flex: 1; min-width: 0; text-align: center; font-size: 22rpx; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bar-number { font-weight: 550; }
+.bar-well { display: flex; width: 26rpx; margin: 10rpx auto; height: 120rpx; align-items: flex-end; border-radius: 14rpx; background: #eff3f0; }
+.bar { width: 100%; border-radius: 14rpx; }
+.partial { opacity: .4; }
+.bar-date { color: var(--vs-muted); }
+.trend .detail { line-height: 1.5; }

@@ -125,6 +125,9 @@ class FileAnalyzer:
 
             analyzer = self.analyzer_factories[exercise_type]()
             frame_interval = self._choose_frame_interval(total_frames)
+            # 与跟练的低帧率提示一致。长视频不能仅因帧数多就丢掉快速动作的峰值。
+            min_fps = 6 if exercise_type == "jumping_jack" else 4
+            frame_interval = min(frame_interval, max(1, int(fps / min_fps))) if fps > 0 else 1
             last_sample_index = max(total_frames - 1, 0) // frame_interval
             summary_indices = {
                 index * frame_interval
@@ -136,6 +139,7 @@ class FileAnalyzer:
             analyzed_frames = 0
             summary_frames = []
             summary = None
+            review = None
             last_hint = ""
 
             while True:
@@ -159,6 +163,7 @@ class FileAnalyzer:
                     continue
 
                 result = analyzer.analyze(frame, draw=True, timestamp=frame_timestamp)
+                review = result.get("form_review")
                 if not result["pose_detected"]:
                     last_hint = result["feedback"]
                     continue
@@ -198,6 +203,7 @@ class FileAnalyzer:
                 "exercise_type": exercise_type,
                 "summary": {
                     **summary,
+                    "form_review": review,
                     "total_frames": raw_frame_index + 1,
                     "analyzed_frames": analyzed_frames,
                     "fps": fps,

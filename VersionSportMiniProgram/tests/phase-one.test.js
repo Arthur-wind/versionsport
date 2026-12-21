@@ -177,3 +177,17 @@ test('教练对话每次读取当前授权，不附带昵称或个人资料', as
     assert.equal(requests.at(-1).data.user_profile, undefined)
   }
 })
+
+test('营养查询结果留在会话展示中，不作为后续模型对话的上下文', async () => {
+  const p = page(3)
+  await p.onShow()
+  const question = '今天记录了多少蛋白质和碳水？'
+  const answer = '按今天保存的记录汇总，蛋白质 34.7 克。'
+  responses['/ai/coach/chat'] = { success: true, answer, reply_source: 'records' }
+  await p.submitQuestion(question, 'text')
+  assert.equal(p.data.messages.at(-1).sourceLabel, '我的记录')
+  privacy.setConsent('cloud', true)
+  await p.submitQuestion('那昨天呢？', 'text')
+  assert.deepEqual(requests.at(-1).data.history, [{ role: 'user', content: question }])
+  assert.equal(p.data.messages[1].content, answer)
+})

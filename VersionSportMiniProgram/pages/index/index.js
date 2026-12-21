@@ -5,6 +5,7 @@ const { getTrainingPlanHome } = require('../../services/training.js')
 const { ROOT_ROUTES, consumePendingRootPage, openRootPage } = require('../../utils/root-nav.js')
 const { today, dateLabel, chinaTime, meals, durationLabel } = require('../../utils/energy.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
+const { nutrientText } = require('../../utils/nutrition.js')
 
 function summaryState(response) {
   if (!response || !response.summary || response.success === false) throw new Error('未能读取运动记录')
@@ -44,6 +45,7 @@ function mealState(energy) {
   return {
     energy: {
       intake: recorded.size ? energy.intake_kcal : null,
+      nutrition: nutrientText(energy.meals),
       count: recorded.size, burn: energy.exercise_kcal,
       missingWeight: !!energy.missing_record_weight
     },

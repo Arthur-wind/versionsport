@@ -91,7 +91,23 @@ test('上传结果与实时成绩保留相同精度，平板显示有效整秒�
   assert.equal(page.data.mainScore, 89.94)
   assert.deepEqual(page.data.scoreItems.map(item => item.score), [82.31, 89.94])
   assert.equal(page.data.scoreItems[1].levelClass, 'score-good')
+  assert.equal(page.data.formReview, '')
+  const review = { model: 'form-v1', label: 'bad' }
+  const video = { exerciseType: 'squat', uploadType: 'video', result: {
+    success: true, summary: { avg_score: 78, final_count: 3, form_review: review, most_common_feedback: '保持节奏' }
+  } }
+  page.normalizePayload(video)
+  assert.equal(page.data.formReview, '建议对照示范复核动作')
+  assert.equal(page.data.mainScore, 78)
+  assert.equal(page.data.countValue, 3)
+  assert.equal(page.data.feedbackHtml, '<p>保持节奏</p>')
+  page.normalizePayload({ ...video, result: { ...video.result, success: false } })
+  assert.equal(page.data.formReview, '')
+  page.normalizePayload({ ...video, result: { success: true, summary, form_review: review } })
+  assert.equal(page.data.formReview, '')
+  page.normalizePayload(video)
   page.normalizePayload({ exerciseType: 'squat', uploadType: 'image', result: { score: 87.65 } })
+  assert.equal(page.data.formReview, '')
   assert.equal(page.data.showCount, false)
   assert.equal(page.data.scoreLabel, '单帧姿势得分')
   assert.equal(page.data.mainScore, 87.65)

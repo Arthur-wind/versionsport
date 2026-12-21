@@ -1,6 +1,7 @@
 const { getCoachBindingStatus, getCoachCards, getCoachDashboard, requestCoachBinding, respondCoachBinding } = require('../../services/coach.js')
 const { withAvatarUrl } = require('../../utils/media.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
+const { formReviewText } = require('../../utils/capture-view.js')
 const { buildScoreItems, formatMonthDayTime, getDetailedScores, markdownToHtml } = require('../../utils/analysis-result.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
@@ -27,6 +28,7 @@ Page({
     countValue: 0,
     showCount: false,
     feedbackHtml: '<p>暂无建议</p>',
+    formReview: '',
     scoreItems: [],
     analyzedImagePath: '',
     imageFramePaths: [],
@@ -273,6 +275,8 @@ Page({
       countValue: isHold ? countValue + ' 秒' : countValue,
       showCount: isVideo,
       feedbackHtml: markdownToHtml(feedbackText, this.data.text.empty),
+      formReview: isVideo && payload.uploadType === 'video' && result.success === true
+        ? formReviewText(result.summary.form_review) : '',
       scoreItems: buildScoreItems(detailedScores, mainScore, this.data.text.totalScore),
       analyzedImagePath,
       imageFramePaths
