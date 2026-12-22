@@ -8,7 +8,7 @@ import re
 from time import time
 from typing import NamedTuple
 
-from motion_scoring import WEIGHTS
+from motion_scoring import WEIGHTS, minimum_half_centiseconds
 
 
 MAX_RECEIPTS = 512  # 20 个动作 × 8 组，另留暂停、恢复的片段
@@ -25,6 +25,14 @@ def _signature(key, body):
 def _number(value, maximum):
     return (isinstance(value, Real) and not isinstance(value, bool)
             and 0 <= value <= maximum and isfinite(value))
+
+
+def credited_centiseconds(exercise, summary):
+    duration = int(round(summary["duration_seconds"] * 100))
+    if exercise == "plank":
+        # 1.999 秒虽显示为 2.00，若只确认 1 整秒，不能凭舍入多给一秒。
+        return min(duration, summary["final_count"] * 100 + 99)
+    return duration
 
 
 def issue_receipt(key: bytes, uid: int, plan_id: int, group_index: int, exercise_type: str,
@@ -45,14 +53,12 @@ def issue_receipt(key: bytes, uid: int, plan_id: int, group_index: int, exercise
         return None
 
     # 分析器时间和分数保留两位小数，签发时转为整数，跨片段相加不积累浮点误差。
-    duration = int(round(seconds * 100))
+    duration = credited_centiseconds(exercise_type, summary)
     points = int(round(score * 100))
     if hold:
-        if not count * 100 <= duration <= (count + 1) * 100:
+        if not count * 100 <= int(round(seconds * 100)) <= (count + 1) * 100:
             return None
-        # 1.999 秒显示为 2.00，若分析器只确认 1 整秒，不能凭舍入多给一秒。
-        duration = min(duration, count * 100 + 99)
-    elif duration < count * (16 if exercise_type == "jumping_jack" else 30):
+    elif duration < count * 2 * minimum_half_centiseconds(exercise_type):
         # 与 Repetitions._finish 的两个半周期采样下限一致。
         return None
     body = f"{uid}.{plan_id}.{group_index}.{exercise_type}.{stream_id}.{count}.{duration}.{points}.{int(time())}"

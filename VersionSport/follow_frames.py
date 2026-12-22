@@ -5,7 +5,8 @@ import struct
 import cv2
 import numpy as np
 
-from follow_scores import issue_receipt
+from follow_scores import credited_centiseconds, issue_receipt
+from motion_session import MotionSession, public_summary, trusted
 
 
 HEADER = struct.Struct("<4sHHIIIHBB")
@@ -33,8 +34,40 @@ class FollowStream:
         self.first_work_ms = None
         self.ready_frames = 0
         self.last_stable = None
+        self.session = MotionSession(analyzer, exercise)
+        self.deferred = False
+        self.final = None
+
+    def negotiate(self):
+        if self.first_work_ms is not None or not self.binding:
+            raise ValueError("请在定位阶段确认结算方式")
+        self.deferred = True
+
+    def _receipt(self, result):
+        if not trusted(result):
+            return None
+        plan, group = self.binding
+        return issue_receipt(self.key, self.uid, plan, group, self.exercise, self.stream_id, result["summary"])
+
+    def _credits(self, summary):
+        return credited_centiseconds(self.exercise, summary) / 100 if summary else None
+
+    def finish(self, seq):
+        if not self.deferred or type(seq) is not int or seq != self.seq:
+            raise ValueError("末帧未确认，请重新定位")
+        if self.final is None:
+            result = self.session.finish()
+            self.final = {
+                "type": "final_result", "seq": seq, "capture_ms": self.ms,
+                "work": self.first_work_ms is not None, "summary": public_summary(result["summary"]),
+                "credited_seconds": self._credits(result["summary"]),
+                "result_quality": result["result_quality"], "receipt": self._receipt(result),
+            }
+        return self.final
 
     def process(self, data):
+        if self.final is not None:
+            raise ValueError("当前组已结算")
         w, h, seq, ms, plan, group, work = decode_header(data)
         if self.binding is None:
             self.limit_ms = self.read_duration(self.uid, plan, group, self.exercise) * 1000
@@ -45,13 +78,16 @@ class FollowStream:
             if self.last_stable is None or ms - self.last_stable > 800:
                 raise ValueError("起始姿势已变化，请重新定位")
             self.first_work_ms = ms
-            self.analyzer.begin_work(ms / 1000)
+            # 定位仅授权开始。不能将准备期的最高点、滤波历史或关节轨迹带到工作段。
+            self.analyzer.reset()
+            self.analyzer.detector.reset_tracking()
         if self.first_work_ms is not None and (not work or ms - self.first_work_ms > self.limit_ms + 250):
             raise ValueError("当前组已结束，请检查跟练进度")
 
         yuv = np.frombuffer(data, np.uint8, offset=HEADER.size).reshape(h * 3 // 2, w)
         image = cv2.cvtColor(yuv, cv2.COLOR_YUV2BGR_I420)
-        result = self.analyzer.analyze(image, draw=False, timestamp=ms / 1000)
+        result = (self.session.process(image, ms) if work else
+                  self.analyzer.analyze(image, draw=False, timestamp=ms / 1000))
         if not work:
             if ms - self.ms > 500 or not result.get("capture_ready"):
                 self.ready_frames = 0
@@ -63,7 +99,8 @@ class FollowStream:
         self.seq, self.ms = seq, ms
         # No images or landmarks in responses, score receipts or storage.
         summary = result.get("summary") if work else None
-        receipt = issue_receipt(self.key, self.uid, plan, group, self.exercise, self.stream_id, summary)
+        # 老版本可保存已确认的可信前缀。协商后只在 finish 时签一次，预览不能用于打卡。
+        receipt = self._receipt(result) if work and not self.deferred else None
         return {
             "type": "analysis_result", "seq": seq, "capture_ms": ms, "work": work,
             "stage": result.get("stage", ""), "feedback": result.get("feedback", ""),
@@ -72,6 +109,8 @@ class FollowStream:
             "capture_quality": result.get("capture_quality"),
             "form_review": result.get("form_review") if work else None,
             "capture_hint": result.get("capture_hint", ""), "pose_detected": bool(result.get("pose_detected")),
-            "summary": {k: summary[k] for k in ("final_count", "avg_score", "duration_seconds")} if receipt else None,
+            "supports_finish": True, "result_quality": result.get("result_quality"),
+            "credited_seconds": self._credits(summary),
+            "summary": public_summary(summary) if self.deferred or receipt else None,
             "receipt": receipt,
         }

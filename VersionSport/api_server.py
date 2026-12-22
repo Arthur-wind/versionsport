@@ -2,7 +2,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 from http.client import HTTPConnection
 from http.client import HTTPException as HTTPExceptionFromClient
-from typing import Any, Dict, Optional
+from typing import Annotated, Any, Dict, Optional
 import asyncio
 import base64
 import hashlib
@@ -42,7 +42,7 @@ import cv2
 import mysql.connector
 import numpy as np
 from dotenv import dotenv_values, load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -52,6 +52,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from mysql.connector import Error
 
 from file_analyzer import FileAnalyzer
+from live_scores import confirm_legacy, forget_previous, issue_live, verify_live
+from motion_session import MotionSession, record_seconds, trusted
 from motion_scoring import WEIGHTS
 from admin_support import AdminFeatureSet
 from privacy import register_privacy_routes
@@ -438,6 +440,7 @@ def require_app_admin(session: Dict[str, Any] = Depends(require_app_session)) ->
 CHAT_MEDIA_DIR = UPLOAD_DIR / 'coach_media'
 MEDIA_SIGNING_KEY = os.getenv('MEDIA_SIGNING_KEY', '').encode('utf-8') or secrets.token_bytes(32)
 FOLLOW_SIGNING_KEY = hmac.digest(MEDIA_SIGNING_KEY, b'versionsport:camera-scores:v1', 'sha256')
+LIVE_SIGNING_KEY = hmac.digest(MEDIA_SIGNING_KEY, b'versionsport:live-scores:v1', 'sha256')
 MEDIA_URL_PREFIX = '/static/uploads/'
 
 
@@ -5376,7 +5379,11 @@ def _analyze_camera_frame(
         image = cv2.imdecode(pixels, cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError('无法解码相机画面')
-    result = analyzer.analyze(image, draw=preview, timestamp=timestamp)
+    if isinstance(analyzer, MotionSession):
+        result = analyzer.process(image, round(timestamp * 1000) if timestamp is not None else None, preview)
+    else:
+        # 独立单帧接口没有训练时钟。带时钟的内部回放同样按毫秒取样。
+        result = analyzer.analyze(image, draw=preview, timestamp=round(timestamp, 3) if timestamp is not None else 0)
     payload = {
         'count': result.get('count', 0),
         'feedback': result.get('feedback', ''),
@@ -5387,6 +5394,7 @@ def _analyze_camera_frame(
         'capture_hint': result.get('capture_hint', ''),
         'capture_ready': result.get('capture_ready', False),
         'capture_quality': result.get('capture_quality'),
+        'result_quality': result.get('result_quality'),
         'form_review': result.get('form_review'),
         'summary': result.get('summary'),
         'angles': result.get('angles', {}),
@@ -5462,11 +5470,16 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
     loop = asyncio.get_running_loop()
     next_session_check = loop.time() + 20
     last_capture_ms = -1
+    live = None
+    deferred_live = False
 
     try:
         session_analyzer = await run_in_threadpool(create_exercise_analyzer, exercise_type)
         stream = FollowStream(FOLLOW_SIGNING_KEY, session['user_id'], exercise_type,
                               session_analyzer, _follow_group_duration) if follow else None
+        if not follow:
+            forget_previous(*session_key)
+            live = MotionSession(session_analyzer, exercise_type)
         await websocket.accept()
         while True:
             now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -5485,7 +5498,7 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
             if stream is not None:
                 if data.get('type') == 'websocket.disconnect':
                     return
-                if not isinstance(data.get('bytes'), bytes) or active_session['reset_requested']:
+                if active_session['reset_requested']:
                     await websocket.close(code=1008)
                     return
                 if loop.time() >= next_session_check:
@@ -5494,6 +5507,19 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
                         return
                     next_session_check = loop.time() + 20
                 try:
+                    if not isinstance(data.get('bytes'), bytes):
+                        text = data.get('text')
+                        if not isinstance(text, str) or len(text) > 128:
+                            raise ValueError("无效的跟练请求")
+                        command = json.loads(text)
+                        if command == {"type": "settle_v1"}:
+                            stream.negotiate()
+                            continue
+                        if not isinstance(command, dict) or command.get("type") != "finish":
+                            raise ValueError("无效的跟练请求")
+                        await websocket.send_json(stream.finish(command.get("seq")))
+                        await websocket.close(code=1000)
+                        return
                     result = await run_in_threadpool(stream.process, data['bytes'])
                 except (ValueError, cv2.error) as exc:
                     await websocket.send_json({'type': 'error', 'message': str(exc) if isinstance(exc, ValueError)
@@ -5521,13 +5547,32 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
                 next_session_check = loop.time() + 20
             if message_type == 'ping':
                 await websocket.send_json({'type': 'pong'})
+            elif message_type == 'finish':
+                if (active_session['reset_requested'] or type(message.get('capture_ms')) is not int
+                        or last_capture_ms < 0 or message['capture_ms'] != last_capture_ms):
+                    await websocket.send_json({'type': 'error', 'message': '末帧未确认，请重新录制'})
+                    await websocket.close(code=1008)
+                    return
+                final = live.finish()
+                proof = issue_live(LIVE_SIGNING_KEY, *session_key, exercise_type, final)
+                await websocket.send_json({'type': 'final_result', 'capture_ms': last_capture_ms,
+                                           'record_seconds': record_seconds(exercise_type, final['summary'])
+                                           if final['summary'] else None,
+                                           'score_receipt': proof, **final})
+                await websocket.close(code=1000)
+                return
             elif message_type == 'reset':
                 session_analyzer.reset()
+                session_analyzer.detector.reset_tracking()
+                live = MotionSession(session_analyzer, exercise_type)
                 last_capture_ms = -1
                 await websocket.send_json({'type': 'reset_complete', 'status': 'reset_complete'})
             elif message_type == 'frame':
+                deferred_live |= message.get('settle_v1') is True
                 if active_session['reset_requested']:
                     session_analyzer.reset()
+                    session_analyzer.detector.reset_tracking()
+                    live = MotionSession(session_analyzer, exercise_type)
                     last_capture_ms = -1
                     active_session['reset_requested'] = False
                 try:
@@ -5556,21 +5601,26 @@ async def _serve_camera(websocket: WebSocket, session_id: str, exercise_type: st
                     capture_ms = message.get('capture_ms')
                     if capture_ms is not None and (type(capture_ms) is not int or not 0 <= capture_ms <= 86_400_000):
                         raise ValueError
-                    if i420_size and (capture_ms is None or capture_ms <= last_capture_ms):
+                    if (capture_ms is None and (i420_size or last_capture_ms >= 0)
+                            or capture_ms is not None and capture_ms <= last_capture_ms):
                         raise ValueError
-                    timestamp = capture_ms / 1000 if capture_ms is not None else loop.time()
+                    timestamp = capture_ms / 1000 if capture_ms is not None else None
                     result = await run_in_threadpool(
-                        _analyze_camera_frame, session_analyzer, exercise_type, contents, rgba_size,
+                        _analyze_camera_frame, live, exercise_type, contents, rgba_size,
                         message.get('preview') is not False, timestamp, i420_size,
                     )
                     if capture_ms is not None:
                         last_capture_ms = capture_ms
                     await websocket.send_json({'type': 'analysis_result', 'capture_ms': capture_ms,
-                                               'supports_i420': True, **result})
+                                               'record_seconds': record_seconds(exercise_type, result['summary'])
+                                               if result['summary'] else None,
+                                               'supports_i420': True, 'supports_finish': True, **result})
                 except (ValueError, cv2.error):
                     await websocket.send_json({'type': 'error', 'message': '无法分析相机画面'})
-    except WebSocketDisconnect:
-        pass
+    except WebSocketDisconnect as exc:
+        if (exc.code == 1000 and live and not deferred_live and live.final is None
+                and not active_session['reset_requested']):
+            confirm_legacy(*session_key, issue_live(LIVE_SIGNING_KEY, *session_key, exercise_type, live.finish()))
     except HTTPException:
         await websocket.close(code=1013)
     finally:
@@ -5796,9 +5846,14 @@ async def save_exercise_record_endpoint(
     feedback: Optional[str] = Query(None, max_length=1000),
     client_record_key: Optional[str] = Query(None, pattern=r'^[A-Za-z0-9_-]{1,100}$'),
     user_id: int = Depends(require_app_user),
+    score_receipt: Annotated[Optional[str], Header(alias="X-Score-Receipt", max_length=90)] = None,
 ):
     if exercise_type not in EXERCISE_INFO:
         raise HTTPException(status_code=400, detail='不支持此训练动作')
+    if not verify_live(LIVE_SIGNING_KEY, user_id, client_record_key, exercise_type,
+                       count, duration, score, score_receipt):
+        return _json_response(content={"success": False, "record_saved": False,
+                                       "message": "成绩未经确认或已过期，请重新录制"})
     ok = save_exercise_record(user_id, exercise_type, score, count, duration, feedback=feedback, client_record_key=client_record_key)
     return _json_response(status_code=200 if ok else 503, content={"success": ok, "message": "训练记录已保存" if ok else "保存训练记录失败"})
 
@@ -6222,6 +6277,10 @@ async def analyze_video_file(
         if not result.get("success"):
             return _json_response(status_code=400, content=result)
 
+        if not trusted(result):
+            result["record_saved"] = False
+            return _json_response(content=result)
+
         result["ai_feedback"] = await run_in_threadpool(generate_ai_feedback, exercise_type, result, allow_cloud)
 
         summary = result.get("summary", {})
@@ -6230,8 +6289,7 @@ async def analyze_video_file(
             exercise_type=exercise_type,
             score=summary.get("avg_score", 0),
             count=summary.get("final_count", 0),
-            duration=(summary["final_count"] if exercise_type == "plank"
-                      else max(1, int(float(summary["duration_seconds"]) + .5))),
+            duration=record_seconds(exercise_type, summary),
             feedback=summary.get("most_common_feedback", ""),
             client_record_key=client_record_key,
             record_source='video',

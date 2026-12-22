@@ -131,6 +131,20 @@ test('开发环境与游客不发送埋点，业务方法仍正常执行', async
   assert.deepEqual(events(), [])
 })
 
+test('试做校准不记训练或试做操作事件，不上传计数和机位提示', async () => {
+  const page = createRealtimePage()
+  page.onLoad({ exerciseType: 'squat' })
+  page.onShow()
+  await page.startTrial(interaction())
+  socket.open()
+  cameraFrame()
+  socket.receive({ type: 'analysis_result', capture_ms: 0, pose_detected: true,
+    feedback: 'private-feedback', summary: { final_count: 1 } })
+  page.stopTrial(interaction())
+  page.onUnload()
+  assert.deepEqual(eventNames(), [page.route])
+})
+
 test('连续相机帧和 WebSocket 消息仅记一次开始、结束和成功保存，失败重试不重复', async () => {
   const page = createRealtimePage()
   page.onShow()

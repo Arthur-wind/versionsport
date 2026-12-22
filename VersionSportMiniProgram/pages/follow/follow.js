@@ -2,6 +2,7 @@ const { getTrainingPlanHome, finishFollow } = require('../../services/training.j
 const session = require('../../core/session.js')
 const { buildRoutine, clock, initialState, advance, timerView } = require('../../utils/follow.js')
 const { emptyCapture, captureMethods, resultView } = require('../../utils/follow-capture.js')
+const { canCalibrate } = require('../../utils/motion-calibration.js')
 
 // 进度仅随本次小程序会话保留。重新打开时仍需向服务端核对计划归属、状态和组序列。
 function draftsFor(token, userId) {
@@ -15,9 +16,10 @@ function draftsFor(token, userId) {
 
 Page({
   ...captureMethods,
+  manualUsageActions: ['openTrial'],
   data: {
     ...emptyCapture,
-    loading: false, error: '', title: '', movements: [], count: 0,
+    loading: false, error: '', title: '', movements: [], trialOptions: [], count: 0,
     plannedTime: '', totalTime: '', hasMatches: false, phase: 'ready',
     saving: false, saveError: '', saved: false, replayed: false, earned: 0
   },
@@ -66,6 +68,8 @@ Page({
         ...(this.state.phase === 'review' && restored && restored.mode && restored.mode.aiUsed
           ? resultView(routine, this.segments) : {}),
         title: plan.title, movements: routine.movements, count: routine.groups.length,
+        trialOptions: routine.movements.filter((item, i, all) =>
+          canCalibrate(item.id) && all.findIndex(other => other.id === item.id) === i),
         plannedTime: clock(routine.active), totalTime: clock(routine.total),
         hasMatches: !!(plan.matching_records && plan.matching_records.length),
         ...timerView(routine, this.state)
@@ -98,7 +102,7 @@ Page({
     this.state = null
     this.segments = []
     this.closeCamera()
-    this.setData({ ...emptyCapture, loading: false, error: '登录状态已变更，请重新进入。', title: '', movements: [], current: null })
+    this.setData({ ...emptyCapture, loading: false, error: '登录状态已变更，请重新进入。', title: '', movements: [], trialOptions: [], current: null })
   },
   stopTimer() {
     if (this.interval == null) return
@@ -120,9 +124,9 @@ Page({
     this.state = next
     if (next.tickAt === null) {
       this.stopTimer()
-      const { ai, aiUsed, position } = this.data
+      const { ai, aiUsed, position, qualityNotes } = this.data
       this.drafts[this.id] = { signature: this.routine.signature, state: next,
-        mode: { ai, aiUsed, position }, segments: this.segments }
+        mode: { ai, aiUsed, position, qualityNotes }, segments: this.segments }
     } else if (this.interval == null) {
       if (wx.setKeepScreenOn) wx.setKeepScreenOn({ keepScreenOn: true })
       this.interval = setInterval(() => this.transition('tick'), 200)
@@ -144,6 +148,16 @@ Page({
     if (next.phase === 'review' && this.data.aiUsed && !this.data.draining) {
       this.setData(resultView(this.routine, this.segments))
     }
+  },
+
+  openTrial(event) {
+    if (!this.current() || !this.visible || this.data.phase !== 'ready' || this.data.authorizing ||
+        this.data.loading || this.data.error || this.confirming) return
+    const id = event.currentTarget.dataset.id
+    if (!this.data.trialOptions.some(item => item.id === id)) return
+    wx.navigateTo({
+      url: '/pages/realtime/realtime?trialOnly=1&exerciseType=' + id + '&lens=' + this.data.position
+    })
   },
 
   start() {
@@ -186,7 +200,7 @@ Page({
   },
 
   submitTimeOnly() {
-    if (!this.data.receiptError || this.data.saving) return
+    if ((!this.data.receiptError && !this.data.qualityNotes.length) || this.data.saving || this.data.draining) return
     wx.showModal({
       title: '仅保存计时？', content: '本次训练将保留时长，不保存识别次数和评分。',
       confirmText: '仅存计时', confirmColor: '#175744',

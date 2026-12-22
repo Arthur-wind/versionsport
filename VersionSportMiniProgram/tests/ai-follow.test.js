@@ -61,6 +61,132 @@ async function start() {
   return devices[0]
 }
 
+test('跟练准备页仅为计划内支持的动作提供试做，返回后不启动计时，也不继承试做成绩', async () => {
+  calls.navigations.length = 0
+  const open = id => p.openTrial({ currentTarget: { dataset: { id } } })
+  assert.deepEqual(p.data.trialOptions.map(item => item.id), ['squat'])
+  open('plank')
+  open('pushup')
+  assert.equal(calls.navigations.length, 0)
+  p.chooseLens()
+  open('squat')
+  assert.equal(calls.navigations[0].opts.url, '/pages/realtime/realtime?trialOnly=1&exerciseType=squat&lens=back')
+  p.onHide()
+  p.onShow()
+  assert.equal(p.state.phase, 'ready')
+  assert.deepEqual(p.segments, [])
+  assert.equal(devices.length, 0)
+  const a = await start()
+  open('squat')
+  assert.equal(calls.navigations.length, 1)
+  assert.equal(a.working, false)
+  assert.equal(p.data.groupCount, 0)
+  a.onResult({ work: false, pose_detected: false, capture_status: 'missing', capture_ms: 0,
+    capture_quality: { required: 4, visible: 3, missing: ['髋部'], reason: 'occluded' } })
+  assert.match(p.data.captureHint, /髋部.*移开遮挡/)
+})
+
+test('跟练新协议只存已确认的片段，降级保留原因，旧高分或迟到凭证不进入打卡', async () => {
+  const first = await start()
+  const ready = { ...stable, supports_finish: true }
+  const preview = { ...rep(null), result_quality: { status: 'trusted', reasons: [] } }
+  first.onResult(ready)
+  first.onResult(preview)
+  assert.equal(p.data.groupCount, 1)
+  assert.equal(p.segments.length, 0)
+  tick(1000)
+  p.pause()
+  first.onResult({ ...preview, type: 'final_result', receipt: 'valid' })
+  first.drained()
+  await settle()
+  p.resume()
+  p.cameraReady()
+  const again = devices[1]
+  again.onResult(ready)
+  again.onResult(preview)
+  p.pause()
+  again.onResult({ ...preview, type: 'final_result', result_quality: { status: 'review', reasons: ['occlusion'] } })
+  again.drained()
+  await settle()
+  again.onResult({ ...preview, type: 'final_result', receipt: 'late' })
+  assert.match(p.data.qualityNotes.join(''), /遮挡/)
+  assert.equal(p.data.groupCount, 1)
+  p.useTimer()
+  tick(3000)
+  p.skipRest()
+  tick(2000)
+  const save = p.submit()
+  const request = calls.requests.at(-1)
+  assert.deepEqual(request.data.receipts, ['valid'])
+  request.success({ statusCode: 200, data: { success: true, follow_status: 'saved' } })
+  await save
+})
+
+test('跟练未收到正式结算则本段不评级，暂停后可改计时，恢复草稿可见原因', async () => {
+  const first = await start()
+  first.onResult({ ...stable, supports_finish: true })
+  first.onResult({ ...rep(null), result_quality: { status: 'trusted', reasons: [] } })
+  p.pause()
+  first.drained()
+  await settle()
+  assert.equal(p.data.groupScore, '—')
+  assert.equal(p.segments.length, 0)
+  p.onUnload()
+  await load()
+  assert.match(p.data.qualityNotes.join(''), /未确认/)
+  p.useTimer()
+  assert.equal(p.data.ai, false)
+})
+
+test('平板支撑按后端确认的有效秒数显示，跨秒舍入不会多算，结算后可核对延迟', async () => {
+  const first = await start()
+  first.onResult(stable)
+  for (let i = 0; i < 4; i++) {
+    first.onResult(rep('one'))
+    tick(1000)
+  }
+  first.drained()
+  await settle()
+  p.skipRest()
+  p.cameraReady()
+  const camera = devices[1]
+  camera.onResult({ ...stable, supports_finish: true })
+  const preview = { ...rep(null), credited_seconds: 1.99,
+    summary: { final_count: 1, duration_seconds: 2, avg_score: 81.23 },
+    result_quality: { status: 'trusted', reasons: [], observations: { effective_fps: 8 } } }
+  for (const ms of [40, 130]) {
+    camera.onLatency(ms)
+    camera.onResult(preview)
+    assert.equal(p.data.groupCount, 1)
+    assert.equal(p.data.groupScore, '81.23')
+    tick(1000)
+  }
+  camera.onResult({ ...preview, type: 'final_result', receipt: 'hold' })
+  camera.drained()
+  await settle()
+  assert.match(p.data.results[1], /^1 秒有效支撑/)
+  assert.match(p.data.results[1], /81\.23 分/)
+  assert.match(p.data.qualityDetails, /有效 8 帧.*40\/130 毫秒/)
+  assert.equal(p.data.autoPauses, 0)
+})
+
+test('迟到的定位回包不能开启工作计时，过时的工作帧不能延后自动暂停', async () => {
+  const first = await start()
+  first.onResult({ ...stable, supports_finish: true }, 900)
+  tick(300)
+  assert.equal(first.working, false)
+  assert.equal(p.state.remaining, 4000)
+  first.onResult(stable, 80)
+  assert.equal(first.working, true)
+  tick(1100)
+  first.onResult({ ...rep(null), result_quality: { status: 'review', reasons: ['occlusion'] } }, 1090)
+  tick(200)
+  assert.equal(p.data.paused, true)
+  assert.equal(p.data.autoPauses, 1)
+  assert.equal(p.data.draining, false)
+  assert.match(p.data.qualityNotes[0], /遮挡/)
+})
+
 test('拒绝或取消相机授权不传帧，纯计时跟练仍可开始', async () => {
   setConsent('camera', false)
   const pending = p.enableAI()
@@ -183,6 +309,7 @@ test('持续丢失自动暂停，重连须再次定位，已完成的片段保�
   assert.equal(p.data.paused, true)
   assert.ok(first.closed)
   assert.match(p.data.captureProblem, /暂停/)
+  assert.equal(p.data.autoPauses, 1)
   const remaining = p.state.remaining
   p.resume()
   p.cameraReady()

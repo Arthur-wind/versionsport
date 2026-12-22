@@ -2,6 +2,7 @@ const { getTrainingPlanHome } = require('../../services/training.js')
 const { requestConsent } = require('../../utils/privacy.js')
 const { getToken: getSessionToken } = require('../../core/session.js')
 const { analyzeImage, analyzeVideo } = require('../../services/analysis.js')
+const { qualityIssue, retryAdvice, qualityFacts } = require('../../utils/capture-view.js')
 const { exerciseOptions, exerciseGuideMap } = require('../../utils/exercises.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
@@ -368,7 +369,7 @@ Page({
         ? await analyzeVideo(filePath, currentExercise, this.uploadRequest.key)
         : await analyzeImage(filePath, currentExercise, this.uploadRequest.key)
     } catch (error) {
-      result = { success: false, error: error.message }
+      result = { success: false, error: error.message, result_quality: error.response && error.response.result_quality }
     } finally {
       wx.hideLoading()
       this.setData({ isUploading: false })
@@ -380,7 +381,9 @@ Page({
       this.toAnalysisResultPage(result, uploadType)
       this.closeUploadModal()
     } else {
-      const content = (result && (result.error || result.message)) || '请重新拍摄后再试'
+      const issue = uploadType === 'video' && qualityIssue(result && result.result_quality)
+      const content = issue ? [retryAdvice(issue), result.error, qualityFacts(result.result_quality)].filter(Boolean).join('\n')
+        : (result && (result.error || result.message)) || '请重新拍摄后再试'
       wx.showModal({ title: '分析未完成', content, showCancel: false, confirmText: '知道了' })
     }
   },

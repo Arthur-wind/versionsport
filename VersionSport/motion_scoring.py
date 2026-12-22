@@ -37,6 +37,11 @@ BRIEF_DROPOUT = .32   # 只允许一帧关节缺失，前后两个实测点还�
 SUPPORTED_GAP = .43  # 躯干始终清晰的局部遮挡，含恢复实测帧的最大间隔。
 
 
+def minimum_half_centiseconds(exercise):
+    """计次和凭证下限共用同一单位，避免重复维护秒与百分秒阈值。"""
+    return 8 if exercise == "jumping_jack" else 15
+
+
 def score(exercise, details):
     weights = WEIGHTS[exercise]
     total = sum(weights[k] for k in details)
@@ -56,6 +61,7 @@ class Observation:
     support: dict | None = None
     phase: float | None = None
     front: bool = False
+    knee_support: bool = False
 
 
 class Summary:
@@ -243,7 +249,7 @@ class Repetitions:
             self.interrupt()
         if self.start and (now - self.start_time > 15 or self.sides.isdisjoint(pose.sides)):
             self.interrupt()
-        if self.start and self.start.front != pose.front:
+        if self.start and (self.start.front != pose.front or self.start.knee_support != pose.knee_support):
             self.interrupt()
         progress = self._progress(pose)
         if self.depth and pose.support:
@@ -258,7 +264,7 @@ class Repetitions:
                     self.rejected = "请保持双手支撑稳定" if pose.front else "请保持双脚位置稳定"
                     return None
             progress, corroborated = strength_motion.progress(
-                pose, self.reference, progress, self.depth, self.exercise == 'squat')
+                pose, self.reference, progress, self.depth, self.exercise == 'squat', self.peak)
             pose.phase = progress
             pose.peak_ok = corroborated if pose.front else (pose.peak_ok or corroborated)
         if self.previous:
@@ -299,7 +305,7 @@ class Repetitions:
         inbound = now - self.peak_time
         jump = self.exercise == "jumping_jack"
         # 拒绝瞬间跳变。这里是采样防抖阈值，不是处方节奏。
-        if min(outbound, inbound) < (.08 if jump else .15):
+        if min(outbound, inbound) < minimum_half_centiseconds(self.exercise) / 100:
             return None
         duration = outbound + inbound
         # 使用起点区的边界，避免不同帧率下回位时越过阈值的角度差影响幅度得分。

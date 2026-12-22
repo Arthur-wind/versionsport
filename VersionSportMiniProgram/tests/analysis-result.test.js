@@ -112,3 +112,24 @@ test('上传结果与实时成绩保留相同精度，平板显示有效整秒�
   assert.equal(page.data.scoreLabel, '单帧姿势得分')
   assert.equal(page.data.mainScore, 87.65)
 })
+
+test('视频需复核或不可判时不显示正常高分，给出重录指引', () => {
+  require('./helpers/wx-env.js').installWxStub()
+  const { captured } = require('./helpers/miniprogram-runtime.js').installMiniProgramRuntime()
+  delete require.cache[require.resolve('../pages/analysis/analysis.js')]
+  require('../pages/analysis/analysis.js')
+  const page = { ...captured.pages[0], setData(patch) { Object.assign(this.data, patch) } }
+  for (const status of ['review', 'unavailable']) {
+    page.normalizePayload({ exerciseType: 'squat', uploadType: 'video', result: {
+      success: true, summary: { avg_score: 99, final_count: 3 }, ai_feedback: '高分',
+      result_quality: { status, reasons: ['frequent_loss'], observations: { effective_fps: 2 } }
+    } })
+    assert.equal(page.data.mainScore, '—')
+    assert.deepEqual(page.data.scoreItems, [])
+    assert.match(page.data.feedbackHtml, /丢失.*重录/)
+    assert.doesNotMatch(page.data.feedbackHtml, /高分/)
+    assert.match(page.data.qualityDetails, /有效 2 帧/)
+    assert.equal(page.data.showCount, status === 'review')
+    assert.equal(page.data.recordSaved, false)
+  }
+})

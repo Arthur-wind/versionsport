@@ -1,0 +1,210 @@
+diff --git a/VersionSport/exercise_analyzers.py b/VersionSport/exercise_analyzers.py
+index 043b2b8..58405a0 100644
+--- a/VersionSport/exercise_analyzers.py
++++ b/VersionSport/exercise_analyzers.py
+@@ -334,7 +334,7 @@ class PushupAnalyzer(BaseRepAnalyzer):
+                         return Observation(mean(elbows.values()), details, _side_angles("elbow", elbows),
+                                            "正面仅评估屈伸，侧拍可检查躯干", front=True, support=support)
+         # 斜侧拍近景可能裁掉脚踝。膝关节仍清晰时单独核验肩髋膝，不推断脚踝位置。
+-        # 连续跟踪期间固定参照，不能在半程或同一次回位时混算两套高度。
++        # 一次往返固定同一套支点，不能中途用膝替换踝，或将两套高度混算。
+         knee = start.knee_support if start else (
+             self.reps.depth is not None and
+             not any(chain_visibility(points, (27+s,)) >= JOINT_THRESHOLD for s in (0, 1)) and
+@@ -357,12 +357,11 @@ class PushupAnalyzer(BaseRepAnalyzer):
+             return None
+         elbow, line = mean(elbows.values()), mean(body.values())
+         if knee:
+-            # 没有踝部佐证，不能仅凭肘角变化计次，须由两条实测高度共同确认转折。
+             return Observation(elbow, _details(elbows, mean(_angle(a, 90, 12) for a in elbows.values())),
+                                {**_side_angles("elbow", elbows), "shoulder_hip_knee": round(line, 2)},
+                                "仅评估上肢屈伸，拉远镜头可检查全身", sides=frozenset(elbows),
+                                support=measure_support(img, points, elbows, False, knee_support=True),
+-                               knee_support=True, peak_ok=False)
++                               knee_support=True)
+         details = _details(elbows, mean(_angle(a, 90, 12) for a in elbows.values()),
+                            alignment=_angle(line, 180, 10))
+         hint = "保持肩、髋和脚踝一线" if line < 155 else "请展示下放位置" if elbow > 110 else "保持躯干稳定"
+diff --git a/VersionSport/strength_motion.py b/VersionSport/strength_motion.py
+index 62d84ae..9503278 100644
+--- a/VersionSport/strength_motion.py
++++ b/VersionSport/strength_motion.py
+@@ -64,11 +64,6 @@ def measure_support(image, points, sides, squat, *, knee_support=False):
+         # 相机距离随分辨率变化时仍以起势躯干为单位，避免用屈身时缩短的躯干作分母。
+         height = (base[1]-hip[1] if squat else wrist[1]-shoulder[1]) / scale
+         lower = math.dist(points[(25 if squat else 13)+side][1:3], base if squat else wrist)
+-        if knee_support:
+-            # 膝部随身体一起移动，不能充当固定支点。改看肩、髋相对手腕的同步下降。
+-            out[side] = Support(torso, height, (wrist[1]-hip[1])/scale,
+-                                wrist[0]/scale, wrist[1]/scale, height*scale/max(1., lower))
+-            continue
+         out[side] = Support(torso, height, (base[1]-shoulder[1]) / scale,
+                             base[0]/scale, base[1]/scale, height*scale/max(1., lower))
+     return out
+@@ -166,11 +161,6 @@ def progress(pose, reference, angular, target, squat, peak=None):
+     if change is None:
+         return angular, False
+     limb, body, foot = change
+-    if pose.knee_support:
+-        if top and limb < .20 and body < .20:
+-            return min(0., angular), False
+-        down = (pose.primary <= 110 and limb >= target and body >= .15 and foot <= .20)
+-        return max(.01, angular, min(limb/target, 1.25 if down else .9)), down
+     if pose.front:
+         # 脚踝被自己挡住时，须同时看到两侧屈肘、双手稳定支撑和相对肩宽的下放。
+         if top and limb < .24:
+diff --git a/VersionSportMiniProgram/pages/realtime/realtime.js b/VersionSportMiniProgram/pages/realtime/realtime.js
+index 8c89b1c..ec5e3f1 100644
+--- a/VersionSportMiniProgram/pages/realtime/realtime.js
++++ b/VersionSportMiniProgram/pages/realtime/realtime.js
+@@ -2,7 +2,7 @@ const { saveExerciseRecord } = require('../../services/records.js')
+ const { openExerciseSocket } = require('../../utils/websocket.js')
+ const { exerciseGuideMap, exerciseLabelMap, scoreLabelMap, scoreOrder } = require('../../utils/exercises.js')
+ const { encodeI420 } = require('../../utils/follow-camera.js')
+-const { TRIAL_MS, canCalibrate, cycleCue, captureAdvice, retryCue, trialView } = require('../../utils/motion-calibration.js')
++const { TRIAL_MS, canCalibrate, cycleCue, captureAdvice, trialView } = require('../../utils/motion-calibration.js')
+ const {
+   SETTLE_MS, frameInterval, adaptStream, qualityIssue, retryAdvice, recordLatency, qualityFacts,
+   samplingView, visibilityLabel, angleLabel, liveFormReview, clearReviewTimer, STALE_FRAME_MS
+@@ -312,7 +312,6 @@ Page({
+     }
+     this.setData({ starting: false, training: true, liveConnected: true, liveStatus: '等待相机画面' })
+     if (session.trial) {
+-      session.trialDeadline = Date.now() + TRIAL_MS
+       session.trialTimer = setTimeout(() => {
+         if (this.session === session) this.finishTraining('试做已到 30 秒')
+       }, TRIAL_MS)
+@@ -329,7 +328,6 @@ Page({
+   sendFrame(session, frame) {
+     const now = Date.now()
+     if (this.session !== session || this.data.finishing || !this.checkOwner() || !this.checkCameraConsent()) return
+-    if (session.trial && now >= session.trialDeadline) return this.finishTraining('试做已到 30 秒')
+     if (session.pending.length >= (session.compact ? 2 : 1)) return
+     if (session.lastSentAt !== null && now - session.lastSentAt < session.frameInterval) return
+     // 与跟练一致，相机第一张送出画面的采集回调为零点，排除等待相机启动的时间。
+@@ -365,7 +363,6 @@ Page({
+   onSocketMessage(session, message) {
+     if (this.session !== session || !this.checkOwner() || !message) return
+     if (session.trial && !this.checkCameraConsent()) return
+-    if (session.trial && Date.now() >= session.trialDeadline) return this.finishTraining('试做已到 30 秒')
+     if (session.deadline && Date.now() > session.deadline) return this.finishTraining('末帧反馈超时，训练已结束')
+     if (message.type === 'final_result') {
+       if (session.settling && message.capture_ms === session.lastCaptureMs) this.finishTraining('训练已结束', message)
+@@ -378,9 +375,6 @@ Page({
+     if (message.type !== 'analysis_result' || !session.pending.length) return
+     // 可同时有两帧在途。乱序时释放对应位置，不允许较早的累计摘要覆盖新帧。
+     const legacy = !session.compact && !session.supportsFinish && !message.supports_finish && message.capture_ms == null
+-    if (session.trial && legacy) {
+-      return this.endTrial({ liveStatus: '试做不可用', feedback: '当前服务无法核对采集时间，可以跳过试做。' })
+-    }
+     const index = legacy ? 0 : session.pending.indexOf(message.capture_ms)
+     if (index < 0) return
+     const [ms] = session.pending.splice(index, 1)
+@@ -492,11 +486,10 @@ Page({
+     this.cleanup()
+     if (!summary || issue) {
+       this.savedSummary = null
+-      const cue = retryCue(this.data.exerciseType, final ? final.result_quality : session.quality)
+       this.setData({
+         ...emptyResult(), starting: false, training: false, liveConnected: false, liveStatus: status,
+         qualityWarning: issue, qualityDetails,
+-        feedback: issue ? (cue ? issue + '。' + cue + '请调整后重录。' : retryAdvice(issue))
++        feedback: issue ? retryAdvice(issue)
+           : plank ? '有效支撑不足 1 秒，本次没有可保存的成绩' : '尚未完成一次完整动作，本次没有可保存的成绩'
+       })
+       return
+diff --git a/VersionSportMiniProgram/utils/follow-capture.js b/VersionSportMiniProgram/utils/follow-capture.js
+index 884cd8a..98550ab 100644
+--- a/VersionSportMiniProgram/utils/follow-capture.js
++++ b/VersionSportMiniProgram/utils/follow-capture.js
+@@ -1,7 +1,7 @@
+ const { hasConsent, setConsent } = require('./privacy.js')
+ const { openFollowCamera } = require('./follow-camera.js')
+ const { exerciseGuideMap } = require('./exercises.js')
+-const { captureAdvice, retryCue } = require('./motion-calibration.js')
++const { captureAdvice } = require('./motion-calibration.js')
+ const {
+   samplingView, visibilityLabel, liveFormReview, clearReviewTimer, STALE_FRAME_MS, qualityIssue, recordLatency, qualityFacts
+ } = require('./capture-view.js')
+@@ -268,8 +268,7 @@ const captureMethods = {
+       : this.data.qualityDetails
+     const qualityNotes = this.data.qualityNotes.slice()
+     if (issue && this.state && this.current()) {
+-      const advice = retryCue(a.group.id, a.quality)
+-      const note = a.group.name + '第 ' + a.group.number + ' 组有片段未计分，' + issue + (advice ? '。' + advice : '')
++      const note = a.group.name + '第 ' + a.group.number + ' 组有片段未计分，' + issue
+       if (!qualityNotes.includes(note)) qualityNotes.push(note)
+       const draft = this.drafts[this.id]
+       if (draft && draft.mode) draft.mode.qualityNotes = qualityNotes
+diff --git a/VersionSportMiniProgram/utils/motion-calibration.js b/VersionSportMiniProgram/utils/motion-calibration.js
+index 5640193..62f1099 100644
+--- a/VersionSportMiniProgram/utils/motion-calibration.js
++++ b/VersionSportMiniProgram/utils/motion-calibration.js
+@@ -9,20 +9,6 @@ function cycleCue(id) {
+     : '从站直开始，下蹲再站直，肩、髋、膝、脚踝全程入镜。'
+ }
+ 
+-function retryCue(id, quality) {
+-  if (!canCalibrate(id) || !quality || !Array.isArray(quality.reasons)) return ''
+-  const reasons = quality.reasons
+-  if (reasons.includes('frequent_loss') || reasons.includes('occlusion')) {
+-    return id === 'pushup'
+-      ? '请固定手机，从侧面拍摄，确认撑起和下放时手腕与脚踝都在画面内。'
+-      : '请固定手机，侧拍全身，站直和下蹲时都要看清肩、髋、膝和脚踝。'
+-  }
+-  if (reasons.includes('low_fps') || reasons.includes('long_gap')) {
+-    return '画面不连贯，请检查网络，移到信号稳定的位置。'
+-  }
+-  return reasons.includes('incomplete') || reasons.includes('no_complete_motion') ? cycleCue(id) : ''
+-}
+-
+ function missingCue(id, quality) {
+   if (quality.reason === 'no_person') return '请回到画面中央，面向光源，避开逆光。'
+   if (!Array.isArray(quality.missing) || !quality.missing.length) return ''
+@@ -43,17 +29,13 @@ function captureAdvice(source, id, message, ms, latency) {
+   if (!canCalibrate(id)) return ''
+   if (latency >= STALE_FRAME_MS) return '画面延迟较高，请先检查网络，等反馈恢复再做动作。'
+   const q = message.capture_quality || {}
+-  if (message.capture_status === 'adjust') {
+-    source.lostSince = source.unfinishedSince = null
+-    return message.capture_hint || cycleCue(id)
+-  }
+   const lost = !message.pose_detected || ['missing', 'unstable'].includes(message.capture_status)
+   if (lost) {
+     source.unfinishedSince = null
+     if (source.lostSince == null) source.lostSince = ms
+     const missing = missingCue(id, q)
+     if (ms - source.lostSince >= STALE_FRAME_MS) {
+-      return '持续看不清动作，请先固定手机。' + (missing || '调整光线，侧身回到画面中央。')
++      return '持续跟丢，请先固定手机。' + (missing || '调整光线，侧身回到画面中央。')
+     }
+     return missing || (message.capture_status === 'unstable' ? '请固定手机，回到起始姿势再试。' : '')
+   }
+@@ -79,7 +61,7 @@ function trialView(source, id, message, ms, slow, latency) {
+   const fresh = latency >= 0 && latency < STALE_FRAME_MS && message.capture_ms === ms
+   if (fresh && Number.isSafeInteger(count) && count > source.trialCount) source.trialCount = Math.min(2, count)
+   const visible = fresh && message.pose_detected && Number.isInteger(q.required) &&
+-    q.required > 0 && q.visible === q.required && !['missing', 'unstable', 'adjust'].includes(message.capture_status)
++    q.required > 0 && q.visible === q.required && !['missing', 'unstable'].includes(message.capture_status)
+   const done = source.trialCount === 2
+   const clear = done && visible && !slow && quality.status === 'trusted' && !reasons.length
+   let feedback = advice || (!visible && message.capture_hint) || cycleCue(id)
+@@ -88,7 +70,11 @@ function trialView(source, id, message, ms, slow, latency) {
+       ? '已识别两次上肢动作。若要观察全身，请改为侧拍，手脚都留在画面内。'
+       : '已识别两次完整动作。请保持当前机位，正式训练将重新计次。'
+     else if (!advice) {
+-      feedback = retryCue(id, quality) || '画面质量尚未确认，请固定手机，侧身完整入镜后重新试做。'
++      if (reasons.includes('low_fps') || reasons.includes('long_gap')) {
++        feedback = '画面不连贯，请检查网络，在信号稳定处重新试做。'
++      } else {
++        feedback = '画面质量尚未确认，请固定手机，侧身完整入镜后重新试做。'
++      }
+     }
+   }
+   return {
+@@ -97,4 +83,4 @@ function trialView(source, id, message, ms, slow, latency) {
+   }
+ }
+ 
+-module.exports = { TRIAL_MS, canCalibrate, cycleCue, captureAdvice, retryCue, trialView }
++module.exports = { TRIAL_MS, canCalibrate, cycleCue, captureAdvice, trialView }

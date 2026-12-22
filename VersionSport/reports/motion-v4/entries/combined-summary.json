@@ -1,0 +1,717 @@
+{
+  "baseline_rechecked": [
+    [
+      "native",
+      "subject_006_push_up_good_front"
+    ],
+    [
+      "work",
+      "subject_006_push_up_good_front"
+    ],
+    [
+      "native",
+      "stu9_64"
+    ],
+    [
+      "offline",
+      "stu9_64"
+    ],
+    [
+      "native",
+      "stu8_71"
+    ],
+    [
+      "work",
+      "stu8_71"
+    ]
+  ],
+  "v3": {
+    "native": {
+      "comparison": {
+        "clips": 34,
+        "comparable": 10,
+        "within_1": 7,
+        "same": 4,
+        "all_zero": 3,
+        "all_correct": 1,
+        "positive": 5,
+        "positive_within_1": 2,
+        "score_spread": 2.714,
+        "outside_1": [
+          "stu10_48",
+          "stu8_71",
+          "stu8_45"
+        ]
+      },
+      "upload": {
+        "all": {
+          "clips": 15,
+          "truth": 57,
+          "count": 21,
+          "exact": 2,
+          "within_1": 6,
+          "zero": 8,
+          "mae": 2.4,
+          "errors": 36
+        },
+        "eligible": {
+          "clips": 1,
+          "truth": 4,
+          "count": 3,
+          "exact": 0,
+          "within_1": 1,
+          "zero": 0,
+          "mae": 1,
+          "errors": 1
+        },
+        "review": 4,
+        "unavailable": 10,
+        "skipped": [
+          "stu9_64",
+          "stu9_52",
+          "stu9_48",
+          "stu6_63",
+          "stu5_47",
+          "stu8_70",
+          "stu4_64",
+          "stu5_62",
+          "stu4_63",
+          "stu4_46",
+          "stu9_47",
+          "stu10_43",
+          "stu6_42",
+          "stu6_65",
+          "stu5_68",
+          "stu6_39",
+          "stu4_68",
+          "stu8_46",
+          "stu4_47"
+        ]
+      },
+      "live": {
+        "all": {
+          "clips": 34,
+          "truth": 467,
+          "count": 257,
+          "exact": 7,
+          "within_1": 14,
+          "zero": 12,
+          "mae": 6.3529,
+          "errors": 216
+        },
+        "eligible": {
+          "clips": 1,
+          "truth": 4,
+          "count": 3,
+          "exact": 0,
+          "within_1": 1,
+          "zero": 0,
+          "mae": 1,
+          "errors": 1
+        },
+        "review": 12,
+        "unavailable": 21,
+        "skipped": []
+      },
+      "follow": {
+        "all": {
+          "clips": 28,
+          "truth": 391,
+          "count": 229,
+          "exact": 1,
+          "within_1": 7,
+          "zero": 8,
+          "mae": 5.8571,
+          "errors": 164
+        },
+        "eligible": {
+          "clips": 1,
+          "truth": 4,
+          "count": 1,
+          "exact": 0,
+          "within_1": 0,
+          "zero": 0,
+          "mae": 3,
+          "errors": 3
+        },
+        "review": 10,
+        "unavailable": 17,
+        "skipped": [
+          "stu8_42",
+          "stu9_52",
+          "stu4_69",
+          "test2315",
+          "test2320",
+          "train2659"
+        ]
+      }
+    },
+    "work": {
+      "comparison": {
+        "clips": 15,
+        "comparable": 10,
+        "within_1": 10,
+        "same": 9,
+        "all_zero": 5,
+        "all_correct": null,
+        "positive": 5,
+        "positive_within_1": 5,
+        "score_spread": 0.464,
+        "outside_1": []
+      }
+    },
+    "offline": {
+      "comparison": {
+        "clips": 19,
+        "comparable": 18,
+        "within_1": 9,
+        "same": 6,
+        "all_zero": 3,
+        "all_correct": 0,
+        "positive": 15,
+        "positive_within_1": 6,
+        "score_spread": 2.864,
+        "outside_1": [
+          "stu9_64",
+          "stu9_48",
+          "stu5_62",
+          "stu4_63",
+          "stu4_46",
+          "stu10_43",
+          "stu6_65",
+          "stu8_46",
+          "stu4_47"
+        ]
+      },
+      "file": {
+        "all": {
+          "clips": 19,
+          "truth": 410,
+          "count": 219,
+          "exact": 2,
+          "within_1": 6,
+          "zero": 4,
+          "mae": 10.4737,
+          "errors": 199
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 7,
+        "unavailable": 11,
+        "skipped": []
+      }
+    }
+  },
+  "pair": {
+    "upload": {
+      "pairs": 15,
+      "lower": [],
+      "higher": [],
+      "unchanged": 15,
+      "mae_change": 0,
+      "newly_available": [],
+      "no_longer_available": []
+    },
+    "live": {
+      "pairs": 34,
+      "lower": [
+        "stu4_47"
+      ],
+      "higher": [
+        "stu9_64"
+      ],
+      "unchanged": 32,
+      "mae_change": 0,
+      "newly_available": [],
+      "no_longer_available": []
+    },
+    "follow": {
+      "pairs": 28,
+      "lower": [
+        "stu9_64"
+      ],
+      "higher": [],
+      "unchanged": 27,
+      "mae_change": -0.0357,
+      "newly_available": [],
+      "no_longer_available": []
+    }
+  },
+  "adjusted_pushup": {
+    "v3": {
+      "upload": {
+        "all": {
+          "clips": 6,
+          "truth": 32,
+          "count": 10,
+          "exact": 0,
+          "within_1": 1,
+          "zero": 3,
+          "mae": 3.6667,
+          "errors": 22
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 1,
+        "unavailable": 5,
+        "skipped": [
+          "stu9_52",
+          "stu9_48",
+          "stu5_47",
+          "stu4_46",
+          "stu9_47",
+          "stu10_43",
+          "stu6_42",
+          "stu6_39",
+          "stu8_46",
+          "stu4_47"
+        ]
+      },
+      "live": {
+        "all": {
+          "clips": 16,
+          "truth": 303,
+          "count": 170,
+          "exact": 3,
+          "within_1": 7,
+          "zero": 5,
+          "mae": 8.6875,
+          "errors": 139
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 4,
+        "unavailable": 12,
+        "skipped": []
+      },
+      "follow": {
+        "all": {
+          "clips": 13,
+          "truth": 236,
+          "count": 154,
+          "exact": 0,
+          "within_1": 4,
+          "zero": 2,
+          "mae": 6.4615,
+          "errors": 84
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 4,
+        "unavailable": 9,
+        "skipped": [
+          "stu8_42",
+          "stu9_52",
+          "train2659"
+        ]
+      },
+      "comparison": {
+        "clips": 16,
+        "comparable": 4,
+        "within_1": 2,
+        "same": 1,
+        "all_zero": 1,
+        "all_correct": 0,
+        "positive": 3,
+        "positive_within_1": 1,
+        "score_spread": 2.97,
+        "outside_1": [
+          "stu10_48",
+          "stu8_45"
+        ]
+      }
+    },
+    "candidate": {
+      "upload": {
+        "all": {
+          "clips": 6,
+          "truth": 32,
+          "count": 10,
+          "exact": 0,
+          "within_1": 1,
+          "zero": 3,
+          "mae": 3.6667,
+          "errors": 22
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 1,
+        "unavailable": 5,
+        "skipped": [
+          "stu9_52",
+          "stu9_48",
+          "stu5_47",
+          "stu4_46",
+          "stu9_47",
+          "stu10_43",
+          "stu6_42",
+          "stu6_39",
+          "stu8_46",
+          "stu4_47"
+        ]
+      },
+      "live": {
+        "all": {
+          "clips": 16,
+          "truth": 303,
+          "count": 172,
+          "exact": 3,
+          "within_1": 7,
+          "zero": 5,
+          "mae": 8.5625,
+          "errors": 137
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 4,
+        "unavailable": 12,
+        "skipped": []
+      },
+      "follow": {
+        "all": {
+          "clips": 13,
+          "truth": 236,
+          "count": 156,
+          "exact": 0,
+          "within_1": 4,
+          "zero": 2,
+          "mae": 6.3077,
+          "errors": 82
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 5,
+        "unavailable": 8,
+        "skipped": [
+          "stu8_42",
+          "stu9_52",
+          "train2659"
+        ]
+      },
+      "comparison": {
+        "clips": 16,
+        "comparable": 4,
+        "within_1": 2,
+        "same": 1,
+        "all_zero": 1,
+        "all_correct": 0,
+        "positive": 3,
+        "positive_within_1": 1,
+        "score_spread": 3.1233,
+        "outside_1": [
+          "stu10_48",
+          "stu8_45"
+        ]
+      }
+    },
+    "release": {
+      "upload": {
+        "all": {
+          "clips": 6,
+          "truth": 32,
+          "count": 10,
+          "exact": 0,
+          "within_1": 1,
+          "zero": 3,
+          "mae": 3.6667,
+          "errors": 22
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 1,
+        "unavailable": 5,
+        "skipped": [
+          "stu9_52",
+          "stu9_48",
+          "stu5_47",
+          "stu4_46",
+          "stu9_47",
+          "stu10_43",
+          "stu6_42",
+          "stu6_39",
+          "stu8_46",
+          "stu4_47"
+        ]
+      },
+      "live": {
+        "all": {
+          "clips": 16,
+          "truth": 303,
+          "count": 171,
+          "exact": 3,
+          "within_1": 7,
+          "zero": 5,
+          "mae": 8.625,
+          "errors": 138
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 4,
+        "unavailable": 12,
+        "skipped": []
+      },
+      "follow": {
+        "all": {
+          "clips": 13,
+          "truth": 236,
+          "count": 154,
+          "exact": 0,
+          "within_1": 4,
+          "zero": 2,
+          "mae": 6.4615,
+          "errors": 84
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 5,
+        "unavailable": 8,
+        "skipped": [
+          "stu8_42",
+          "stu9_52",
+          "train2659"
+        ]
+      },
+      "comparison": {
+        "clips": 16,
+        "comparable": 4,
+        "within_1": 2,
+        "same": 1,
+        "all_zero": 1,
+        "all_correct": 0,
+        "positive": 3,
+        "positive_within_1": 1,
+        "score_spread": 3.1233,
+        "outside_1": [
+          "stu10_48",
+          "stu8_45"
+        ]
+      }
+    }
+  },
+  "source": {
+    "candidate_squat": 39,
+    "release_pushup": 34,
+    "changed_in_release": [
+      {
+        "mode": "native",
+        "id": "stu4_47",
+        "changed_columns": [
+          "live_count",
+          "live_error",
+          "live_avg",
+          "live_seconds",
+          "follow_count",
+          "follow_error",
+          "follow_avg",
+          "follow_seconds"
+        ]
+      },
+      {
+        "mode": "offline",
+        "id": "stu4_47",
+        "changed_columns": [
+          "spread",
+          "upload_count",
+          "upload_error",
+          "upload_avg",
+          "upload_seconds",
+          "live_count",
+          "live_error",
+          "live_avg",
+          "live_seconds",
+          "follow_count",
+          "follow_error",
+          "follow_avg",
+          "follow_seconds"
+        ]
+      }
+    ]
+  },
+  "combined_v4": {
+    "native": {
+      "comparison": {
+        "clips": 34,
+        "comparable": 10,
+        "within_1": 7,
+        "same": 4,
+        "all_zero": 3,
+        "all_correct": 1,
+        "positive": 5,
+        "positive_within_1": 2,
+        "score_spread": 2.796,
+        "outside_1": [
+          "stu10_48",
+          "stu8_71",
+          "stu8_45"
+        ]
+      },
+      "upload": {
+        "all": {
+          "clips": 15,
+          "truth": 57,
+          "count": 21,
+          "exact": 2,
+          "within_1": 6,
+          "zero": 8,
+          "mae": 2.4,
+          "errors": 36
+        },
+        "eligible": {
+          "clips": 1,
+          "truth": 4,
+          "count": 3,
+          "exact": 0,
+          "within_1": 1,
+          "zero": 0,
+          "mae": 1,
+          "errors": 1
+        },
+        "review": 4,
+        "unavailable": 10,
+        "skipped": [
+          "stu9_64",
+          "stu9_52",
+          "stu9_48",
+          "stu6_63",
+          "stu5_47",
+          "stu8_70",
+          "stu4_64",
+          "stu5_62",
+          "stu4_63",
+          "stu4_46",
+          "stu9_47",
+          "stu10_43",
+          "stu6_42",
+          "stu6_65",
+          "stu5_68",
+          "stu6_39",
+          "stu4_68",
+          "stu8_46",
+          "stu4_47"
+        ]
+      },
+      "live": {
+        "all": {
+          "clips": 34,
+          "truth": 467,
+          "count": 259,
+          "exact": 6,
+          "within_1": 14,
+          "zero": 12,
+          "mae": 6.3529,
+          "errors": 216
+        },
+        "eligible": {
+          "clips": 2,
+          "truth": 18,
+          "count": 18,
+          "exact": 0,
+          "within_1": 2,
+          "zero": 0,
+          "mae": 1,
+          "errors": 2
+        },
+        "review": 11,
+        "unavailable": 21,
+        "skipped": []
+      },
+      "follow": {
+        "all": {
+          "clips": 28,
+          "truth": 391,
+          "count": 230,
+          "exact": 1,
+          "within_1": 8,
+          "zero": 8,
+          "mae": 5.8214,
+          "errors": 163
+        },
+        "eligible": {
+          "clips": 2,
+          "truth": 18,
+          "count": 14,
+          "exact": 0,
+          "within_1": 1,
+          "zero": 0,
+          "mae": 2,
+          "errors": 4
+        },
+        "review": 10,
+        "unavailable": 16,
+        "skipped": [
+          "stu8_42",
+          "stu9_52",
+          "stu4_69",
+          "test2315",
+          "test2320",
+          "train2659"
+        ]
+      }
+    },
+    "work": {
+      "comparison": {
+        "clips": 15,
+        "comparable": 10,
+        "within_1": 10,
+        "same": 9,
+        "all_zero": 5,
+        "all_correct": null,
+        "positive": 5,
+        "positive_within_1": 5,
+        "score_spread": 0.492,
+        "outside_1": []
+      }
+    },
+    "offline": {
+      "comparison": {
+        "clips": 19,
+        "comparable": 18,
+        "within_1": 10,
+        "same": 6,
+        "all_zero": 3,
+        "all_correct": 0,
+        "positive": 15,
+        "positive_within_1": 7,
+        "score_spread": 2.886,
+        "outside_1": [
+          "stu9_64",
+          "stu9_48",
+          "stu5_62",
+          "stu4_46",
+          "stu10_43",
+          "stu6_65",
+          "stu8_46",
+          "stu4_47"
+        ]
+      },
+      "file": {
+        "all": {
+          "clips": 19,
+          "truth": 410,
+          "count": 220,
+          "exact": 2,
+          "within_1": 6,
+          "zero": 4,
+          "mae": 10.4211,
+          "errors": 198
+        },
+        "eligible": {
+          "clips": 0
+        },
+        "review": 7,
+        "unavailable": 11,
+        "skipped": []
+      }
+    }
+  }
+}

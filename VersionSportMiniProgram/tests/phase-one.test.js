@@ -167,6 +167,19 @@ test('未同意或切号时不上传；只在单独授权后允许云端点评',
   assert.equal(uploads.length, 2)
 })
 
+test('无有效动作的视频上传失败也提示质量原因和调整方式', async () => {
+  const p = page(2)
+  p.onShow()
+  global.getCurrentPages = () => [p]
+  p.setData({ showUploadModal: true, uploadedFile: { tempFilePath: 'synthetic.mp4' }, uploadType: 'video' })
+  privacy.setConsent('upload', true)
+  env.wx.uploadFile = opts => opts.success({ statusCode: 400, data: {
+    success: false, error: '未完成', result_quality: { status: 'unavailable', reasons: ['no_complete_motion'] }
+  } })
+  await p.confirmUpload()
+  assert.match(env.calls.modals.at(-1).content, /完整动作.*重录/)
+})
+
 test('教练对话每次读取当前授权，不附带昵称或个人资料', async () => {
   const p = page(3)
   await p.onShow()

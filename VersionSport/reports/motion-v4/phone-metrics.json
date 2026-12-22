@@ -1,0 +1,248 @@
+{
+  "clean/all": {
+    "all": {
+      "clips": 39,
+      "share": 1.0,
+      "exact": 10,
+      "off_over_one": 25,
+      "zero": 8,
+      "mae": 5.25641,
+      "truth": 493,
+      "count": 288
+    },
+    "trusted": {
+      "clips": 10,
+      "share": 0.25641,
+      "exact": 6,
+      "off_over_one": 1,
+      "zero": 0,
+      "mae": 0.6,
+      "truth": 133,
+      "count": 127
+    },
+    "review": {
+      "clips": 15,
+      "share": 0.38462,
+      "exact": 3,
+      "off_over_one": 12,
+      "zero": 0,
+      "mae": 4.6,
+      "truth": 190,
+      "count": 121
+    },
+    "unavailable": {
+      "clips": 14,
+      "share": 0.35897,
+      "exact": 1,
+      "off_over_one": 12,
+      "zero": 8,
+      "mae": 9.28571,
+      "truth": 170,
+      "count": 40
+    }
+  },
+  "clean/squat": {
+    "all": {
+      "clips": 20,
+      "share": 1.0,
+      "exact": 6,
+      "off_over_one": 13,
+      "zero": 4,
+      "mae": 4.35,
+      "truth": 238,
+      "count": 151
+    },
+    "trusted": {
+      "clips": 4,
+      "share": 0.2,
+      "exact": 3,
+      "off_over_one": 0,
+      "zero": 0,
+      "mae": 0.25,
+      "truth": 44,
+      "count": 43
+    },
+    "review": {
+      "clips": 11,
+      "share": 0.55,
+      "exact": 2,
+      "off_over_one": 9,
+      "zero": 0,
+      "mae": 4.27273,
+      "truth": 150,
+      "count": 103
+    },
+    "unavailable": {
+      "clips": 5,
+      "share": 0.25,
+      "exact": 1,
+      "off_over_one": 4,
+      "zero": 4,
+      "mae": 7.8,
+      "truth": 44,
+      "count": 5
+    }
+  },
+  "clean/pushup": {
+    "all": {
+      "clips": 19,
+      "share": 1.0,
+      "exact": 4,
+      "off_over_one": 12,
+      "zero": 4,
+      "mae": 6.21053,
+      "truth": 255,
+      "count": 137
+    },
+    "trusted": {
+      "clips": 6,
+      "share": 0.31579,
+      "exact": 3,
+      "off_over_one": 1,
+      "zero": 0,
+      "mae": 0.83333,
+      "truth": 89,
+      "count": 84
+    },
+    "review": {
+      "clips": 4,
+      "share": 0.21053,
+      "exact": 1,
+      "off_over_one": 3,
+      "zero": 0,
+      "mae": 5.5,
+      "truth": 40,
+      "count": 18
+    },
+    "unavailable": {
+      "clips": 9,
+      "share": 0.47368,
+      "exact": 0,
+      "off_over_one": 8,
+      "zero": 4,
+      "mae": 10.11111,
+      "truth": 126,
+      "count": 35
+    }
+  },
+  "masked/all": {
+    "all": {
+      "clips": 39,
+      "share": 1.0,
+      "exact": 5,
+      "off_over_one": 31,
+      "zero": 6,
+      "mae": 6.10256,
+      "truth": 493,
+      "count": 255
+    },
+    "trusted": {
+      "clips": 6,
+      "share": 0.15385,
+      "exact": 2,
+      "off_over_one": 3,
+      "zero": 0,
+      "mae": 1.33333,
+      "truth": 89,
+      "count": 81
+    },
+    "review": {
+      "clips": 19,
+      "share": 0.48718,
+      "exact": 2,
+      "off_over_one": 15,
+      "zero": 0,
+      "mae": 5.68421,
+      "truth": 234,
+      "count": 126
+    },
+    "unavailable": {
+      "clips": 14,
+      "share": 0.35897,
+      "exact": 1,
+      "off_over_one": 13,
+      "zero": 6,
+      "mae": 8.71429,
+      "truth": 170,
+      "count": 48
+    }
+  },
+  "masked/squat": {
+    "all": {
+      "clips": 20,
+      "share": 1.0,
+      "exact": 2,
+      "off_over_one": 16,
+      "zero": 2,
+      "mae": 6.05,
+      "truth": 238,
+      "count": 117
+    },
+    "trusted": {
+      "clips": 0,
+      "share": 0.0
+    },
+    "review": {
+      "clips": 16,
+      "share": 0.8,
+      "exact": 1,
+      "off_over_one": 13,
+      "zero": 0,
+      "mae": 5.8125,
+      "truth": 204,
+      "count": 111
+    },
+    "unavailable": {
+      "clips": 4,
+      "share": 0.2,
+      "exact": 1,
+      "off_over_one": 3,
+      "zero": 2,
+      "mae": 7.0,
+      "truth": 34,
+      "count": 6
+    }
+  },
+  "masked/pushup": {
+    "all": {
+      "clips": 19,
+      "share": 1.0,
+      "exact": 3,
+      "off_over_one": 15,
+      "zero": 4,
+      "mae": 6.15789,
+      "truth": 255,
+      "count": 138
+    },
+    "trusted": {
+      "clips": 6,
+      "share": 0.31579,
+      "exact": 2,
+      "off_over_one": 3,
+      "zero": 0,
+      "mae": 1.33333,
+      "truth": 89,
+      "count": 81
+    },
+    "review": {
+      "clips": 3,
+      "share": 0.15789,
+      "exact": 1,
+      "off_over_one": 2,
+      "zero": 0,
+      "mae": 5.0,
+      "truth": 30,
+      "count": 15
+    },
+    "unavailable": {
+      "clips": 10,
+      "share": 0.52632,
+      "exact": 0,
+      "off_over_one": 10,
+      "zero": 4,
+      "mae": 9.4,
+      "truth": 136,
+      "count": 42
+    }
+  }
+}

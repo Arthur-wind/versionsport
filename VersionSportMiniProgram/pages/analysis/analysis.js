@@ -1,7 +1,7 @@
 const { getCoachBindingStatus, getCoachCards, getCoachDashboard, requestCoachBinding, respondCoachBinding } = require('../../services/coach.js')
 const { withAvatarUrl } = require('../../utils/media.js')
 const { exerciseLabelMap } = require('../../utils/exercises.js')
-const { formReviewText } = require('../../utils/capture-view.js')
+const { formReviewText, qualityIssue, retryAdvice, qualityFacts } = require('../../utils/capture-view.js')
 const { buildScoreItems, formatMonthDayTime, getDetailedScores, markdownToHtml } = require('../../utils/analysis-result.js')
 const { ROOT_ROUTES, openRootPage } = require('../../utils/root-nav.js')
 
@@ -22,6 +22,7 @@ Page({
       viewHistory: '查看训练记录'
     },
     recordSaved: false,
+    qualityWarning: '', qualityDetails: '',
     mainScore: 0,
     exerciseLabel: '--',
     resultTypeLabel: '--',
@@ -243,6 +244,9 @@ Page({
   normalizePayload(payload) {
     const result = payload.result || {}
     const isVideo = !!result.summary
+    const quality = payload.uploadType === 'video' && result.result_quality
+    const issue = qualityIssue(quality)
+    const referenceOnly = issue && quality.status === 'review'
     const mainScore = Number(isVideo ? result.summary.avg_score : result.score) || 0
     const isHold = isVideo && (result.summary.score_basis === 'hold' || payload.exerciseType === 'plank')
     const countValue = isVideo ? ((result.summary && result.summary.final_count) || 0) : (result.count || 0)
@@ -266,18 +270,20 @@ Page({
     wx.setNavigationBarTitle({ title: '动作评估' })
     this.setData({
       pageMode: 'result',
-      recordSaved: result.record_saved === true,
-      mainScore,
+      recordSaved: !issue && result.record_saved === true,
+      qualityWarning: issue,
+      qualityDetails: qualityFacts(quality),
+      mainScore: issue ? '—' : mainScore,
       exerciseLabel: exerciseLabelMap[payload.exerciseType] || payload.exerciseType || '--',
       resultTypeLabel,
-      scoreLabel: !isVideo ? '单帧姿势得分' : isHold ? '有效支撑均分' : '已完成动作均分',
-      countLabel: isHold ? '有效支撑时长' : '完成次数',
+      scoreLabel: issue ? (referenceOnly ? '需复核' : '不可判') : !isVideo ? '单帧姿势得分' : isHold ? '有效支撑均分' : '已完成动作均分',
+      countLabel: referenceOnly ? (isHold ? '参考时长' : '参考次数') : isHold ? '有效支撑时长' : '完成次数',
       countValue: isHold ? countValue + ' 秒' : countValue,
-      showCount: isVideo,
-      feedbackHtml: markdownToHtml(feedbackText, this.data.text.empty),
-      formReview: isVideo && payload.uploadType === 'video' && result.success === true
+      showCount: isVideo && (!issue || referenceOnly),
+      feedbackHtml: markdownToHtml(issue ? retryAdvice(issue) : feedbackText, this.data.text.empty),
+      formReview: !issue && isVideo && payload.uploadType === 'video' && result.success === true
         ? formReviewText(result.summary.form_review) : '',
-      scoreItems: buildScoreItems(detailedScores, mainScore, this.data.text.totalScore),
+      scoreItems: issue ? [] : buildScoreItems(detailedScores, mainScore, this.data.text.totalScore),
       analyzedImagePath,
       imageFramePaths
     })

@@ -1,0 +1,4 @@
+id,exercise,mode,frames,last_ms,count,quality,status,feedback,issued,legacy,saved
+stu8_71,squat,realtime,66,6500,2,trusted,试做完成,已识别两次完整动作。请保持当前机位，正式训练将重新计次。,0,0,0
+stu10_48,pushup,from-plan,121,12012,2,unavailable,建议重试,从撑起开始，下放再撑起，肩、肘、手腕全程入镜。,0,0,0
+stu8_42,pushup,realtime,150,14900,0,unavailable,已停止试做,请侧身展示俯卧撑，确保肩、肘、手腕、髋和脚踝入镜,0,0,0

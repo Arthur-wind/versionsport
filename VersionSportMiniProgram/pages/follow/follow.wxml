@@ -28,6 +28,12 @@
           <button class="lens" bindtap="chooseLens">{{position === 'front' ? '前置' : '后置'}}镜头 ⇄</button>
         </view>
         <view class="timing">画面发往服务器实时识别，完整动作才计次，平板支撑记录有效秒数。请只让自己入镜。</view>
+        <block wx:if="{{trialOptions.length}}">
+          <view class="timing">可先试做 2 次校准机位，不占用计划时间，不保存成绩。</view>
+          <view class="row trials">
+            <button class="lens" wx:for="{{trialOptions}}" wx:key="id" bindtap="openTrial" data-id="{{item.id}}" disabled="{{authorizing}}">试做{{item.name}} ›</button>
+          </view>
+        </block>
         <button class="primary" bindtap="enableAI" loading="{{authorizing}}" disabled="{{authorizing}}">开始 AI 跟练<view class="play"></view></button>
         <button class="text-btn" bindtap="start" disabled="{{authorizing}}">仅计时跟练 · 不开相机</button>
         <block wx:if="{{captureProblem}}">
@@ -39,9 +45,13 @@
     <block wx:elif="{{!saved}}">
       <view class="description">打卡后记为一场训练，定位、准备、休息和暂停不计入运动时长。{{aiUsed ? '训练时长按计时统计，次数和评分按识别结果统计。' : '本次跟练没有动作评分。'}}</view>
       <view wx:if="{{hasMatches}}" class="notice">本次跟练将单独记录，保留之前的实练。</view>
+      <view wx:if="{{qualityNotes.length}}" class="notice">
+        <view wx:for="{{qualityNotes}}" wx:key="*this">{{item}}</view>
+        只统计已确认的成绩，也可以仅保存计时。
+      </view>
       <view wx:if="{{saveError}}" class="notice">{{saveError}}</view>
       <button class="primary" bindtap="submit" loading="{{saving || draining}}" disabled="{{saving || draining}}">{{draining ? '正在核对最后一组' : saving ? '正在打卡' : saveError ? '重新提交' : '确认完成并打卡'}}</button>
-      <button class="text-btn" wx:if="{{receiptError}}" bindtap="submitTimeOnly">放弃识别成绩，仅保存计时</button>
+      <button class="text-btn" wx:if="{{receiptError || qualityNotes.length}}" bindtap="submitTimeOnly" disabled="{{saving || draining}}">放弃识别成绩，仅保存计时</button>
       <view class="footnote">未打卡的进度临时保留，退出账号或小程序关闭后会丢失。</view>
     </block>
     <block wx:else>
@@ -53,8 +63,9 @@
       <button class="primary" bindtap="back">完成</button>
     </block>
     <view class="sheet" wx:if="{{phase === 'review' && aiUsed && !draining}}">
-      <view class="row"><view class="strong">AI 动作均分</view><text class="course-score">{{courseScore}}</text></view>
-      <view class="timing">{{scoredGroups}} / {{count}} 组有有效成绩，未识别的组不参与平均。</view>
+      <view class="row"><view class="strong">{{saved ? 'AI 动作均分' : 'AI 动作均分预览'}}</view><text class="course-score">{{courseScore}}</text></view>
+      <view class="timing">{{scoredGroups}} / {{count}} 组有已确认成绩，无成绩的组不参与平均。</view>
+      <view class="timing" wx:if="{{qualityDetails}}">{{qualityDetails}} · 本页自动暂停 {{autoPauses}} 次</view>
     </view>
     <view class="sheet">
       <view class="heading">{{phase === 'ready' ? '动作顺序' : '训练明细'}}</view>
@@ -92,15 +103,16 @@
           <view class="signal {{stable ? 'locked' : ''}}"><view></view>{{captureLabel}}</view>
           <view class="timing">{{current.id === 'plank' ? '有效支撑（秒）' : '本组完成（次）'}}</view>
           <view class="value">{{groupCount}}</view>
-          <view class="timing">本组均分</view>
+          <view class="timing">本组均分预览</view>
           <view class="value small">{{groupScore}}</view>
           <view wx:if="{{visibility}}" class="timing">{{visibility}}</view>
           <view wx:if="{{sampleRate !== null}}" class="timing">采样约 {{sampleRate}} 帧/秒</view>
         </view>
       </view>
       <view class="cue {{stable ? 'good' : ''}}">{{captureHint}}</view>
+      <view wx:if="{{qualityPreview}}" class="timing warn">{{qualityPreview}}，本段暂不计分。</view>
       <view wx:if="{{formReview}}" class="timing">近期动作参考 · {{formReview}}</view>
-      <view class="timing {{slowSampling ? 'warn' : ''}}">{{slowSampling ? '画面回传偏慢，快速动作可能漏计，请检查网络。' : waiting ? framing : preview}}</view>
+      <view class="timing {{slowSampling ? 'warn' : ''}}">{{slowSampling ? '画面回传偏慢，快速动作可能漏计，请移到网络信号稳定的位置再试。' : waiting ? framing : preview}}</view>
     </view>
     <view class="demonstration" wx:else>
       <image class="example" src="{{current.image}}" mode="aspectFit"/>
@@ -111,6 +123,10 @@
       </view>
     </view>
     <view class="notice" wx:if="{{paused && captureProblem}}">{{captureProblem}}</view>
+    <view class="timing" wx:if="{{qualityDetails && (paused || phase === 'rest')}}">{{qualityDetails}} · 本页自动暂停 {{autoPauses}} 次</view>
+    <view class="notice" wx:if="{{qualityNotes.length && (paused || phase === 'rest')}}">
+      <view>{{qualityNotes[qualityNotes.length - 1]}}</view>请调整后继续，或暂停改用计时。
+    </view>
     <view class="controls">
       <button class="secondary" wx:if="{{phase === 'rest' && !paused}}" bindtap="skipRest" disabled="{{draining}}">跳过休息</button>
       <button class="primary" wx:if="{{paused}}" bindtap="resume">继续跟练<view class="play"></view></button>

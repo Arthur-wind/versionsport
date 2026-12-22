@@ -1,10 +1,12 @@
 import base64
+import math
 import os
 import tempfile
 from typing import Any, Dict, Optional
 
 import cv2
 import numpy as np
+from motion_session import MotionSession, VideoClock, target_fps
 
 from exercise_analyzers import (
     BicepCurlAnalyzer,
@@ -116,17 +118,16 @@ class FileAnalyzer:
 
             total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
             fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
-            duration_seconds = (total_frames / fps) if fps > 0 else 0
-            if max_duration_seconds and duration_seconds > max_duration_seconds:
-                return {
-                    "error": f"视频时长超过 {max_duration_seconds} 秒，请裁剪后再上传",
-                    "success": False,
-                }
+            fps = fps if math.isfinite(fps) and fps > 0 else 0
+            clock = VideoClock(fps)
+            if max_duration_seconds and fps and total_frames / fps > max_duration_seconds:
+                return {"error": f"视频时长超过 {max_duration_seconds} 秒，请裁剪后再上传", "success": False}
 
             analyzer = self.analyzer_factories[exercise_type]()
+            work = MotionSession(analyzer, exercise_type)
             frame_interval = self._choose_frame_interval(total_frames)
             # 与跟练的低帧率提示一致。长视频不能仅因帧数多就丢掉快速动作的峰值。
-            min_fps = 6 if exercise_type == "jumping_jack" else 4
+            min_fps = target_fps(exercise_type)
             frame_interval = min(frame_interval, max(1, int(fps / min_fps))) if fps > 0 else 1
             last_sample_index = max(total_frames - 1, 0) // frame_interval
             summary_indices = {
@@ -138,36 +139,34 @@ class FileAnalyzer:
             raw_frame_index = -1
             analyzed_frames = 0
             summary_frames = []
-            summary = None
             review = None
             last_hint = ""
+            pending = None
 
             while True:
                 ret, frame = cap.read()
-                if not ret:
+                if ret:
+                    raw_frame_index += 1
+                    ms = clock.read(raw_frame_index, cap.get(cv2.CAP_PROP_POS_MSEC))
+                    if ms is None:
+                        break
+                    if max_duration_seconds and ms >= max_duration_seconds * 1000:
+                        return {"error": f"视频时长超过 {max_duration_seconds} 秒，请裁剪后再上传",
+                                "success": False, "result_quality": work.quality(truncated=True)}
+                    # 文件声明的帧数未必准确。只保留最后一张未采样帧到下一次读取。
+                    if raw_frame_index % frame_interval:
+                        pending = (frame, ms)
+                        continue
+                elif pending is not None:
+                    frame, ms = pending
+                else:
                     break
-                raw_frame_index += 1
-
-                frame_timestamp = (
-                    raw_frame_index / fps
-                    if fps > 0
-                    else max(0, cap.get(cv2.CAP_PROP_POS_MSEC)) / 1000
-                )
-                if max_duration_seconds and frame_timestamp >= max_duration_seconds:
-                    return {
-                        "error": f"视频时长超过 {max_duration_seconds} 秒，请裁剪后再上传",
-                        "success": False,
-                    }
-                # 最后一帧可能正好回到起点，即使不在抽样间隔上也要分析。
-                if raw_frame_index % frame_interval != 0 and raw_frame_index != total_frames - 1:
-                    continue
-
-                result = analyzer.analyze(frame, draw=True, timestamp=frame_timestamp)
+                pending = None
+                result = work.process(frame, ms, draw=True)
                 review = result.get("form_review")
                 if not result["pose_detected"]:
                     last_hint = result["feedback"]
                     continue
-                summary = result["summary"]
 
                 if video_cover is None:
                     _, cover_buffer = cv2.imencode(".jpg", result["img"], [cv2.IMWRITE_JPEG_QUALITY, 80])
@@ -188,18 +187,25 @@ class FileAnalyzer:
                         }
                     )
 
+            final = work.finish(truncated=total_frames > raw_frame_index + 1, missing_clock=clock.broken)
+            summary = final["summary"]
+            failure = {"success": False, "result_quality": final["result_quality"]}
             if raw_frame_index < 0:
-                return {"error": "无法从视频中提取可分析帧", "success": False}
+                return {**failure, "error": "无法从视频中提取可分析帧"}
+            if clock.broken:
+                return {**failure, "error": "视频时间戳异常，请重新录制"}
             if analyzed_frames == 0:
-                return {"error": last_hint or "未识别到清晰的动作，请重新拍摄", "success": False}
+                return {**failure, "error": last_hint or "未识别到清晰的动作，请重新拍摄"}
             if not summary:
                 reason = ("有效支撑不足 1 秒，请保持姿势并确保全身入镜" if exercise_type == "plank"
                           else "未识别到完整动作，请从起始姿势开始，完成动作后回到起始姿势")
-                return {"error": reason, "success": False}
+                return {**failure, "error": reason}
 
-            duration_seconds = (raw_frame_index + 1) / fps if fps > 0 else frame_timestamp
+            duration_seconds = clock.last / 1000 + (1 / fps if fps else 0)
             return {
                 "success": True,
+                "result_quality": final["result_quality"],
+                "timestamp_source": clock.source,
                 "exercise_type": exercise_type,
                 "summary": {
                     **summary,

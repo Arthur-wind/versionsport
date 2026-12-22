@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; connect-src 'none'">
+<title>逐次计数复盘 · VersionSport</title>
+<style>
+[hidden]{display:none!important}
+:root{font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#163332;background:#f3f6f5;font-size:15px;line-height:1.6;--line:#d6e1df;--dark:#133b38;--green:#00796b;--red:#b13b2d;--gold:#925700}
+*{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:24px}header,.bar,.filters,.legend,details section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}small,.muted{color:#4a6662;font-size:13px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:1px}h2{font-size:19px}header strong{font-weight:700;color:var(--green);letter-spacing:1.5px}.panel{padding:20px 24px;border:1px solid var(--line);border-radius:14px;background:white;margin:16px 0}.metrics{display:grid;grid-template-columns:repeat(6,1fr);border-radius:10px;background:var(--dark);padding:18px 0;margin:20px 0;color:#ebf8f5}.metrics div{padding-left:22px;border-left:1px solid #35605a}.metrics div:first-child{border-left:0}.metrics b{display:block;font-size:28px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}.metrics span{font-size:13px}.metrics .missed{color:#ffb09c}.metrics .extra{color:#ffcf81}.metrics .matched{color:#79e4c1}
+button,select,input,.button{font:inherit;border:1px solid #b4c9c5;border-radius:7px;padding:6px 12px;color:var(--dark);background:white;cursor:pointer;max-width:100%}button:hover,.button:hover,select:hover{background:#ebf7f2}select{margin-left:5px}button:disabled{cursor:default;opacity:.5}input[type=number]{width:100px;cursor:text}input[type=text]{width:170px;cursor:text}.primary{border-color:var(--green);color:white;background:var(--green)}.primary:hover{background:#005f52}.filters{margin-top:16px;gap:17px}.chip{display:inline-block;border-radius:5px;background:#ecf2f1;padding:3px 9px;font-size:13px}.matched{color:var(--green)}.extra{color:var(--gold)}.missed{color:var(--red)}.chip.matched{background:#e4f6ef}.chip.extra{background:#fff2d8}.chip.missed{background:#ffebe5}
+#timeline{width:100%;display:block;height:114px;cursor:pointer;margin-top:10px}.legend{font-size:13px;gap:16px}.legend i{display:inline-block;background:currentColor;height:10px;width:11px;margin-right:5px;border-radius:2px}.legend .extra i{transform:rotate(45deg)}.legend .missed i{background:white;border:2px dashed currentColor}svg text{font:13px "Segoe UI","Microsoft YaHei",sans-serif;fill:#4a6662}#seek{color:var(--green);font-variant-numeric:tabular-nums}#warn{color:var(--red)}#media{max-width:100%;max-height:40vh;margin:12px auto;background:var(--dark)}#media:not([hidden]){display:block}
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}summary{cursor:pointer}details section{margin:10px 0}#notes{padding-left:20px}#notes button{padding:1px 9px;margin-left:8px}#noteStatus,#videoStatus{overflow-wrap:anywhere}.scroll{overflow:auto;max-height:510px;border-radius:8px;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid #e4eeea;white-space:nowrap}th{position:sticky;top:0;background:#f1f6f5;font-weight:500;color:#45625f;z-index:1}tbody tr{cursor:pointer}tbody tr:hover,tbody tr.current{background:#effaf6}tbody tr.current{box-shadow:inset 3px 0 var(--green)}td:last-child{white-space:normal;min-width:170px}td button{padding:2px 7px;font-size:13px}footer{padding:0 6px 24px}footer p{margin-top:6px}
+@media(max-width:850px){body{padding:12px}.metrics{grid-template-columns:repeat(3,1fr);row-gap:16px}.metrics div{padding-left:14px}.panel{padding:16px}.filters{gap:9px}header strong{display:none}#timeline{height:98px}.bar{gap:9px}#clip{max-width:215px}}
+@media(max-width:470px){h1{font-size:24px}.metrics b{font-size:22px}.legend{gap:9px}button,select,input,.button{font-size:14px;padding:6px 8px}#clip{max-width:185px}.panel{padding:12px}.filters label{display:block;max-width:100%}.metrics{margin-top:14px}.metrics span{font-size:12px}}
+</style>
+<header><h1>逐次计数复盘</h1><strong>VersionSport</strong></header>
+<p id="intro" class="muted"></p>
+<div class="filters">
+<label id="views">画面<select id="view"><option value="clean">原片</option><option value="masked">模拟遮挡</option></select></label>
+<label>动作<select id="exercise"><option value="">全部动作</option><option value="squat">深蹲</option><option value="pushup">俯卧撑</option></select></label>
+<label id="kinds">计次结果<select id="kind"><option value="">全部结果</option><option value="missed">漏计</option><option value="extra">额外计次</option><option value="matched">匹配</option></select></label>
+<label>窗口证据<select id="signal"><option value="">全部状态</option></select></label>
+<button id="reset">清除筛选</button>
+</div>
+<div class="metrics" id="metrics"></div>
+<div id="empty" class="panel" hidden>没有符合当前条件的片段。请清除筛选，或选择其他条件。</div>
+<main id="detail">
+<div class="panel">
+<div class="bar"><div><h2 id="heading"></h2><p class="muted" id="quality"></p></div>
+<div><button id="prev" aria-label="上一段">‹</button><select id="clip" aria-label="选择片段"></select> <button id="next" aria-label="下一段">›</button></div></div>
+<p id="warn"></p>
+<svg id="timeline" role="img" aria-label="参考周期和预测峰值的时间分布"></svg>
+<div class="bar"><div class="legend" id="legend"><span class="matched"><i></i>已匹配</span><span class="missed"><i></i>漏计</span><span class="extra"><i></i>额外计次</span><span>● 预测峰值</span></div><span id="seek"></span></div>
+<video id="media" controls hidden preload="metadata"></video>
+<div class="filters" id="videoTools"><button id="openVideo">选择本地原片</button><input hidden type="file" id="file" accept="video/*"><small id="videoStatus" role="status"></small></div>
+<details><summary>人工复核标注</summary>
+<p class="muted">按原片时间标记完整周期或休息区间。草稿仅在本页内存中，关闭前请导出。导入按片段合并，原始评测保持不变。</p>
+<section><select id="tag" aria-label="人工标注类别"><option>完整周期</option><option>休息</option><option>画外中断</option><option>待复核</option></select>
+<label>开始秒 <input id="start" type="number" min="0" step="0.001"></label><button id="takeStart">取当前起点</button>
+<label>结束秒 <input id="end" type="number" min="0" step="0.001"></label><button id="takeEnd">取当前终点</button>
+<input id="memo" type="text" maxlength="120" placeholder="备注，可选" aria-label="备注"><button id="save" class="primary">添加标注</button></section>
+<ol id="notes"></ol>
+<section><button id="export">导出本段 JSON</button><button id="import">导入本段 JSON</button><input hidden id="jsonFile" type="file" accept=".json"><small id="noteStatus" role="status"></small></section>
+</details>
+</div>
+<div class="panel">
+<div class="bar"><h2>逐次记录 <small id="visible"></small></h2><small>点击一行定位到预测峰值，漏计定位到参考起点</small></div>
+<div class="scroll"><table><thead><tr><th>结果</th><th>参考周期（秒）</th><th>预测峰值（秒）</th><th>回位（秒）</th><th>有效帧</th><th>窗口证据</th><th>不可用帧与缺失关节</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">参考窗口包含两端，边界采样可能同时出现在相邻窗口。无参考窗口的预测仅统计峰值帧。证据描述窗口内观察到的现象，无法单独确定漏计或额外计次的原因。</p>
+</div>
+</main>
+<footer class="muted"><p id="scope"></p><p>仅使用本地轨迹。未包含视频、原始关节坐标和用户身份信息。页面不会上传视频或人工标注。</p></footer>
+<script id="payload" type="application/json"><!--DATA--></script>
+<script>
+'use strict'
+const {dataset, clips} = JSON.parse(document.getElementById('payload').textContent)
+const $ = id => document.getElementById(id)
+const development = dataset === 'development'
+const local = dataset === 'local'
+const unlabelled = local && clips[0].truth == null
+const names = {squat:'深蹲',pushup:'俯卧撑',trusted:'可信',review:'需复核',unavailable:'不可判',
+  matched:'匹配',missed:'漏计',extra:'额外计次',unlabelled:'无逐次参考',occluded:'关节不可见',no_person:'未检出人体',
+  unstable:'不稳定',out_of_frame:'画外',adjust:'需调整',no_complete_motion:'没有完整周期',incomplete:'完成证据不足',
+  low_fps:'有效帧率低',frequent_loss:'频繁中断',occlusion:'遮挡或连续丢失',long_gap:'采样间隔长'}
+const label = key => names[key] || key
+const sec = value => value == null ? '—' : value.toFixed(3)
+const summary = obj => Object.entries(obj).map(([k,n]) => label(k)+' × '+n).join('、')
+const shown = row => (!$('kind').value || row.kind === $('kind').value) && (!$('signal').value || row.signal === $('signal').value)
+const text = (tag, content, cls='') => {
+  const node = document.createElement(tag)
+  node.textContent = content
+  node.className = cls
+  return node
+}
+let active, selected, subset, cursor=0, mediaUrl, uploadId=0
+const drafts = new Map()
+$('intro').textContent = development ? 'MM-Fit 验证分区 · 仅有组总数，逐次命中、漏计和额外计次均未评估' :
+  'RepCount A · 固定检测轨迹 · 总览按画面和动作统计，计次结果与窗口证据仅筛选下方片段和记录'
+$('scope').textContent = development ? '开发集时间为局部工作窗口相对秒数。' :
+  '以原片帧号除以标称帧率确定标注边界。每个预测峰值与参考周期最多匹配一次，共享边界时先给较早周期。额外计次也可能来自时间偏差。模拟遮挡与原片配对，不能当作额外独立样本。'
+$('views').hidden = !clips.some(c=>c.view==='masked')
+if(local) {
+  $('intro').textContent = unlabelled ? '本地视频 · 未提供逐次参考，暂不判定漏计或额外计次。选择原片后可逐次标注并导出。' :
+    '本地视频 · 以指定的整段复核记录为参考，按预测峰值逐次匹配。'
+  $('scope').textContent = '以视频首帧为零点。只有完整周期参与匹配，其他区间的预测仍计入整段评测。'
+  $('exercise').parentElement.hidden = true
+}
+$('kinds').hidden = $('legend').hidden = development || unlabelled
+$('videoTools').hidden = development
+for (const s of new Set(clips.flatMap(c=>c.events.map(e=>e.signal)))) $('signal').add(new Option(s,s))
+function filter(){
+  const group = clips.filter(c=>c.view===$('view').value && (!$('exercise').value || c.exercise===$('exercise').value))
+  const all = group.flatMap(c=>c.events)
+  const total = key => group.reduce((s,c)=>s+c[key],0)
+  const stats = [['片段',group.length],['标注次数',total('truth')],['预测次数',total('count')]]
+  if(unlabelled) {
+    stats[1][1]='—'
+    const obs=clips[0].quality.observations
+    stats.push(['已采样帧',obs.frames],['有效帧',obs.valid_frames],['有效帧率',obs.effective_fps])
+  } else if(development) stats.push(['总数相同',group.filter(c=>c.truth===c.count).length],['整段计零',group.filter(c=>!c.count).length],['可入账',group.filter(c=>c.quality.status==='trusted').length])
+  else for(const k of ['matched','missed','extra']) stats.push([label(k),all.filter(e=>e.kind===k).length,k])
+  $('metrics').replaceChildren(...stats.map(([name,n,cls])=>{
+    const item = text('div','',cls)
+    item.append(text('b',n),text('span',name))
+    return item
+  }))
+  subset = group.filter(c=>(!$('kind').value && !$('signal').value) || c.events.some(shown))
+  $('clip').replaceChildren(...subset.map((c,i)=>new Option((i+1)+'/'+subset.length+'　'+c.id,i)))
+  $('empty').hidden = !!subset.length
+  $('detail').hidden = !subset.length
+  showClip(Math.max(0,subset.indexOf(active)))
+}
+function showClip(i){
+  const c = subset[i]
+  if(active!==c){
+    clearVideo()
+    active = c
+    selected = null
+    cursor = 0
+    for(const id of ['start','end','memo']) $(id).value=''
+    $('noteStatus').textContent=''
+  }
+  if(!c) return
+  $('clip').selectedIndex = i
+  $('prev').disabled = i===0
+  $('next').disabled = i===subset.length-1
+  $('heading').textContent = [label(c.exercise),c.id,unlabelled?'未提供逐次参考':'标注 '+c.truth+' 次','预测 '+c.count+' 次'].join('　')
+  const q = c.quality, obs=q.observations
+  $('quality').textContent = [label(q.status),...q.reasons.map(label),'有效 '+obs.valid_frames+'/'+obs.frames+' 帧',sec(c.duration_s)+' 秒'].join(' · ')
+  $('warn').textContent = c.id==='stu6_68' ? '该片段的原始周期边界单位存疑，已保留原始帧号，请独立复核。' : ''
+  if(!mediaUrl) $('videoStatus').textContent = (local?'本地视频':c.id+'.mp4')+' · 选择后校验原片 SHA-256'+(c.view==='masked'?'，原片不含模拟遮罩':'')
+  $('seek').textContent='当前 '+sec(cursor)+' 秒'
+  if(selected && !shown(selected)) selected=null
+  renderRows()
+  draw()
+  renderDraft()
+}
+function renderRows(){
+  const rows = active.events.filter(shown)
+  $('visible').textContent = rows.length+' / '+active.events.length
+  $('rows').replaceChildren(...rows.map(e=>{
+    const row = text('tr','',selected===e?'current':'')
+    const focus = ()=>choose(e)
+    row.onclick=focus
+    const badge=text('button',label(e.kind),'chip '+e.kind)
+    row.insertCell().append(badge)
+    const trace=[summary(e.issues),summary(e.joints)].filter(Boolean).join(' · ')
+    const range=e.ref?'#'+e.ref+'　'+sec(e.start_s)+' – '+sec(e.end_s):'—'
+    const peak=e.prediction?'#'+e.prediction+'　'+sec(e.peak_s):'—'
+    for(const v of [range,peak,sec(e.return_s),e.valid+'/'+e.frames,e.signal,trace||'—']) row.insertCell().textContent=v
+    return row
+  }))
+  $('rows').parentNode.parentNode.scrollTop=0
+}
+function draw(){
+  if(!active) return
+  const svg=$('timeline'), width=svg.clientWidth, height=svg.clientHeight
+  const left=44, span=width-left-18, x=t=>left+span*t/active.duration_s
+  svg.replaceChildren()
+  const shape=(tag,attrs,txt='')=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag)
+    for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,v)
+    node.textContent=txt
+    svg.append(node)
+    return node
+  }
+  const steps=Math.max(2,Math.floor(span/100))
+  for(let i=0;i<=steps;i++){
+    const t=active.duration_s*i/steps
+    shape('line',{x1:x(t),x2:x(t),y1:9,y2:height-24,stroke:'#e1eae6'})
+    shape('text',{x:x(t),y:height-6,'text-anchor':'middle'},t.toFixed(1))
+  }
+  if(!development && !unlabelled) shape('text',{x:0,y:31},'参考')
+  shape('text',{x:0,y:65},'预测')
+  shape('line',{x1:left,x2:left+span,y1:60,y2:60,stroke:'#b8c9c6'})
+  for(const e of active.events){
+    const opacity=shown(e)?1:.18
+    const mark = node=>{if(shown(e)) node.onclick=ev=>{ev.stopPropagation();choose(e,true)}}
+    if(e.ref) mark(shape('rect',{x:x(e.start_s),y:16,width:Math.max(1,x(e.end_s)-x(e.start_s)-1.5),height:20,rx:2,opacity,
+      fill:e.kind==='matched'?'#278572':'#ffede7',stroke:e.kind==='missed'?'#b13b2d':'none','stroke-dasharray':'3 2'}))
+    if(e.peak_s!=null){
+      const p=x(e.peak_s)
+      mark(e.kind==='extra'?shape('rect',{x:p-4,y:56,width:8,height:8,fill:'#a66200',opacity,transform:'rotate(45 '+p+' 60)'}):
+        shape('circle',{cx:p,cy:60,r:4,fill:'#00796b',opacity}))
+    }
+  }
+  shape('line',{id:'pointer',x1:x(cursor),x2:x(cursor),y1:5,y2:height-23,stroke:'#122b37','stroke-width':2,'pointer-events':'none'})
+  svg.onclick=ev=>seek((ev.clientX-svg.getBoundingClientRect().left-left)/span*active.duration_s)
+}
+function seek(t, sync=true){
+  cursor=Math.max(0,Math.min(t,active.duration_s))
+  if(sync && mediaUrl && $('media').readyState>=1) $('media').currentTime=cursor
+  $('seek').textContent='当前 '+sec(cursor)+' 秒'
+  const x=44+($('timeline').clientWidth-62)*cursor/active.duration_s
+  for(const k of ['x1','x2']) $('pointer').setAttribute(k,x)
+}
+function choose(e,scroll=false){
+  selected=e
+  seek(e.peak_s??e.start_s)
+  const rows=active.events.filter(shown)
+  Array.from($('rows').rows).forEach((tr,i)=>tr.classList.toggle('current',rows[i]===e))
+  if(scroll) $('rows').querySelector('.current')?.scrollIntoView({block:'nearest'})
+}
+function clearVideo(){
+  uploadId++
+  const v=$('media')
+  if(mediaUrl){
+    v.pause()
+    v.removeAttribute('src')
+    v.load()
+    URL.revokeObjectURL(mediaUrl)
+  }
+  v.hidden=true
+  mediaUrl=null
+}
+$('openVideo').onclick=()=>$('file').click()
+$('file').onchange=async ev=>{
+  const file=ev.target.files[0]
+  if(!file) return
+  ev.target.value=''
+  clearVideo()
+  const id=uploadId
+  $('videoStatus').textContent='正在核对原片…'
+  try{
+    const raw=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+    if(uploadId!==id) return
+    const hash=Array.from(new Uint8Array(raw),n=>n.toString(16).padStart(2,'0')).join('')
+    if(hash!==active.source_sha256){ $('videoStatus').textContent='原片校验不一致，请选择与当前片段对应的文件。'; return }
+    mediaUrl=URL.createObjectURL(file)
+    const v=$('media')
+    v.hidden=false
+    v.onloadedmetadata=()=>{if(uploadId===id) seek(cursor)}
+    v.onerror=()=>{if(uploadId===id) $('videoStatus').textContent='视频无法解码，请在支持该格式的浏览器打开。'}
+    v.src=mediaUrl
+    $('videoStatus').textContent='已核对原片 · '+file.name+(active.view==='masked'?' · 播放原片，不含模拟遮罩':'')
+  }catch(err){if(uploadId===id) $('videoStatus').textContent='本地校验不可用，请用新版 Edge 或 Chrome 打开。'}
+}
+$('media').ontimeupdate=()=>{if(mediaUrl && active && $('media').readyState>=1) seek($('media').currentTime,false)}
+const key = c=>[dataset,c.id,c.source_sha256].join('/')
+function draft(){
+  const id=key(active)
+  if(!drafts.has(id)) drafts.set(id,[])
+  return drafts.get(id)
+}
+function renderDraft(){
+  $('notes').replaceChildren(...draft().map((r,i)=>{
+    const li=text('li',r.type+'　'+sec(r.start_s)+' – '+sec(r.end_s)+' 秒　'+r.note)
+    const go=text('button','定位'), remove=text('button','删除')
+    go.onclick=()=>seek(r.start_s)
+    remove.onclick=()=>{draft().splice(i,1);renderDraft();$('noteStatus').textContent='草稿已更新'}
+    li.append(go,remove)
+    return li
+  }))
+  $('export').disabled=!draft().length
+}
+function merge(rows){
+  const combined=draft().slice()
+  for(const r of rows){
+    const {start_s:a,end_s:b,type,note}=r
+    if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||a>=b||b>Math.ceil(active.duration_s*1000)/1000||
+       !Array.from($('tag').options).some(o=>o.value===type)||typeof note!=='string'||note.length>120)
+      throw Error('请检查标注类别、备注、起止顺序与片段时长。')
+    if(combined.some(s=>s.start_s===a && s.end_s===b && s.type===type && s.note===note)) continue
+    if(type==='完整周期' && combined.some(s=>s.type===type && a<s.end_s && b>s.start_s)) throw Error('完整周期存在重叠，请复核边界。')
+    combined.push({type,start_s:a,end_s:b,note})
+  }
+  drafts.set(key(active),combined.sort((a,b)=>a.start_s-b.start_s))
+  renderDraft()
+  $('noteStatus').textContent='当前草稿共 '+combined.length+' 条，关闭前请导出。'
+}
+$('takeStart').onclick=()=>{$('start').value=sec(cursor)}
+$('takeEnd').onclick=()=>{$('end').value=sec(cursor)}
+$('save').onclick=()=>{
+  try{
+    merge([{start_s:$('start').valueAsNumber,end_s:$('end').valueAsNumber,type:$('tag').value,note:$('memo').value}])
+    $('start').value=$('end').value
+    $('end').value=$('memo').value=''
+  }catch(e){$('noteStatus').textContent=e.message}
+}
+$('export').onclick=()=>{
+  const source={schema:'vs-review-1',dataset,id:active.id,source_sha256:active.source_sha256,intervals:draft()}
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(source,null,2)],{type:'application/json'}))
+  a.download=active.id+'-review.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('import').onclick=()=>$('jsonFile').click()
+$('jsonFile').onchange=async ev=>{
+  const f=ev.target.files[0], clip=active
+  ev.target.value=''
+  if(!f) return
+  try{
+    const src=JSON.parse(await f.text())
+    if(clip!==active) return
+    if(src.schema!=='vs-review-1'||src.id!==active.id||src.dataset!==dataset||src.source_sha256!==active.source_sha256||!Array.isArray(src.intervals))
+      throw Error('标注与当前片段或数据版本不匹配。')
+    merge(src.intervals)
+  }catch(e){if(active===clip) $('noteStatus').textContent='导入未完成。'+e.message}
+}
+for(const id of ['view','exercise','kind','signal']) $(id).onchange=filter
+$('reset').onclick=()=>{for(const id of ['view','exercise','kind','signal']) $(id).selectedIndex=0;filter()}
+$('clip').onchange=()=>showClip($('clip').selectedIndex)
+$('prev').onclick=()=>showClip($('clip').selectedIndex-1)
+$('next').onclick=()=>showClip($('clip').selectedIndex+1)
+window.addEventListener('resize',draw)
+filter()
+</script>
+</html>

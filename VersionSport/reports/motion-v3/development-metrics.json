@@ -1,0 +1,104 @@
+{
+  "clean/all": {
+    "all": {
+      "clips": 18,
+      "share": 1.0,
+      "exact": 15,
+      "off_over_one": 2,
+      "zero": 0,
+      "mae": 0.5,
+      "truth": 177,
+      "count": 168
+    },
+    "trusted": {
+      "clips": 12,
+      "share": 0.66667,
+      "exact": 12,
+      "off_over_one": 0,
+      "zero": 0,
+      "mae": 0.0,
+      "truth": 117,
+      "count": 117
+    },
+    "review": {
+      "clips": 6,
+      "share": 0.33333,
+      "exact": 3,
+      "off_over_one": 2,
+      "zero": 0,
+      "mae": 1.5,
+      "truth": 60,
+      "count": 51
+    },
+    "unavailable": {
+      "clips": 0,
+      "share": 0.0
+    }
+  },
+  "clean/squat": {
+    "all": {
+      "clips": 9,
+      "share": 1.0,
+      "exact": 9,
+      "off_over_one": 0,
+      "zero": 0,
+      "mae": 0.0,
+      "truth": 90,
+      "count": 90
+    },
+    "trusted": {
+      "clips": 9,
+      "share": 1.0,
+      "exact": 9,
+      "off_over_one": 0,
+      "zero": 0,
+      "mae": 0.0,
+      "truth": 90,
+      "count": 90
+    },
+    "review": {
+      "clips": 0,
+      "share": 0.0
+    },
+    "unavailable": {
+      "clips": 0,
+      "share": 0.0
+    }
+  },
+  "clean/pushup": {
+    "all": {
+      "clips": 9,
+      "share": 1.0,
+      "exact": 6,
+      "off_over_one": 2,
+      "zero": 0,
+      "mae": 1.0,
+      "truth": 87,
+      "count": 78
+    },
+    "trusted": {
+      "clips": 3,
+      "share": 0.33333,
+      "exact": 3,
+      "off_over_one": 0,
+      "zero": 0,
+      "mae": 0.0,
+      "truth": 27,
+      "count": 27
+    },
+    "review": {
+      "clips": 6,
+      "share": 0.66667,
+      "exact": 3,
+      "off_over_one": 2,
+      "zero": 0,
+      "mae": 1.5,
+      "truth": 60,
+      "count": 51
+    },
+    "unavailable": {
+      "clips": 0,
+      "share": 0.0
+    }
+  }
+}

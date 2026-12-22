@@ -125,7 +125,7 @@
   <view class="result-section">
     <view class="score-display">
       <view class="vs-eyebrow">{{scoreLabel}}</view>
-      <view class="score-value">{{mainScore}}<text class="score-unit">分</text></view>
+      <view class="score-value">{{mainScore}}<text wx:if="{{!qualityWarning}}" class="score-unit">分</text></view>
     </view>
 
     <view class="info-grid">
@@ -144,7 +144,9 @@
     </view>
 
   </view>
-  <view class="record-status {{recordSaved ? '' : 'unsaved'}}">{{recordSaved ? showCount ? '已同步到训练记录' : '已保存为照片快评，不计入训练场次和均分' : '本次结果未保存'}}</view>
+  <view class="record-status unsaved" wx:if="{{qualityWarning}}">{{qualityWarning}}，本次不计入训练成绩。</view>
+  <view class="record-status {{recordSaved ? '' : 'unsaved'}}" wx:else>{{recordSaved ? showCount ? '已同步到训练记录' : '已保存为照片快评，不计入训练场次和均分' : '本次结果未保存'}}</view>
+  <view wx:if="{{qualityDetails}}" class="record-status">{{qualityDetails}}</view>
 
   <view class="image-preview" wx:if="{{analyzedImagePath}}">
     <image class="preview-img" src="{{analyzedImagePath}}" mode="widthFix" show-menu-by-longpress="true"></image>
@@ -171,7 +173,7 @@
 
   <view class="control-section">
     <view class="action-controls">
-      <button class="control-btn reset" bindtap="onBack">{{text.back}}</button>
+      <button class="control-btn reset" bindtap="onBack">{{qualityWarning ? '返回重录' : text.back}}</button>
       <button wx:if="{{recordSaved}}" class="control-btn start" bindtap="openHistory">{{text.viewHistory}}</button>
     </view>
   </view>

@@ -48,6 +48,8 @@ button::after { border: 0; }
 .camera-intro .heading { margin: 0; }
 .lens { width: auto; height: 64rpx; margin: 0; padding: 0 20rpx; background: #e2eee6; color: var(--vs-action); font-size: 25rpx; }
 .camera-intro .timing { margin-top: 14rpx; }
+.trials { margin-top: 16rpx; justify-content: flex-start; }
+.trials .lens + .lens { margin-left: 18rpx; }
 .compact { padding: 24rpx 30rpx; }
 .compact .clock { font-size: 115rpx; line-height: 126rpx; margin: 4rpx 0; }
 .compact .clock.long { font-size: 88rpx; }

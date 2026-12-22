@@ -15,7 +15,7 @@
 </view>
 <view wx:else class="assessment live-page">
   <view class="camera-section">
-    <camera wx:if="{{cameraEnabled}}" device-position="{{cameraPosition}}" flash="off" frame-size="small" binderror="onCameraError" class="camera">
+    <camera wx:if="{{cameraEnabled}}" device-position="{{cameraPosition}}" flash="off" frame-size="{{trialOnly ? 'medium' : 'small'}}" binderror="onCameraError" class="camera">
       <cover-view class="camera-overlay">
         <cover-view class="guide-text {{captureLost ? 'warning' : ''}}">{{name}} · {{training ? liveStatus : framing}}</cover-view>
         <cover-view class="guide-frame {{horizontal ? 'horizontal' : ''}} {{captureLost ? 'lost' : (visibility ? 'tracking' : '')}}"></cover-view>
@@ -24,10 +24,20 @@
     </camera>
   </view>
 
-  <view class="result-section">
+  <view class="result-section" wx:if="{{trial || trialDone || trialOnly}}">
     <view class="score-display">
       <view>
-        <view class="vs-eyebrow">{{hasResult ? '本次平均得分' : (showPoseScore || exerciseType === 'plank' ? '当前姿势得分' : '已完成动作均分')}}</view>
+        <view class="vs-eyebrow">{{name}} · 机位校准</view>
+        <view class="score-value">{{trialCount}} / 2 次</view>
+      </view>
+      <view class="live-status {{liveConnected ? 'live-on' : ''}}">{{liveStatus}}</view>
+    </view>
+    <view class="trial-note">试做最多 30 秒，抽样画面发往服务器识别。试做不计入训练，不保存成绩。</view>
+  </view>
+  <view class="result-section" wx:else>
+    <view class="score-display">
+      <view>
+        <view class="vs-eyebrow">{{qualityWarning ? '暂不评分' : hasResult ? '本次平均得分' : (showPoseScore || exerciseType === 'plank' ? '当前姿势得分' : '已完成动作均分')}}</view>
         <view class="score-value">{{currentScore}}</view>
       </view>
       <view class="live-status {{liveConnected ? 'live-on' : ''}}">
@@ -38,8 +48,8 @@
 
     <view class="info-grid">
       <view class="info-item">
-        <view class="info-label">{{exerciseType === 'plank' ? '有效支撑时长' : '完成次数'}}</view>
-        <view class="info-value">{{exerciseType === 'plank' ? holdTime + '秒' : count}}</view>
+        <view class="info-label">{{qualityWarning ? '参考记录' : exerciseType === 'plank' ? '有效支撑时长' : '完成次数'}}</view>
+        <view class="info-value">{{qualityWarning && !training ? '—' : exerciseType === 'plank' ? holdTime + '秒' : count}}</view>
       </view>
       <view class="info-item">
         <view class="info-label">动作阶段</view>
@@ -51,11 +61,14 @@
       </view>
     </view>
     <view wx:if="{{training && angle}}" class="angles">{{angle}}</view>
+    <view wx:if="{{qualityDetails}}" class="angles">{{qualityDetails}}</view>
   </view>
 
   <view class="live-feedback {{captureLost ? 'lost-feedback' : ''}}" wx:if="{{feedback}}" aria-label="动作反馈">
     {{feedback}}
-    <view wx:if="{{slowSampling}}" class="slow">回传帧率偏低，快速动作可能漏计。请检查网络。</view>
+    <view wx:if="{{trialAvailable && !trialOnly && !trial && !trialDone && !training && !starting && !hasResult}}" class="form-review">可直接开始训练，也可先试做。试做画面发往服务器识别，试做不保存成绩。</view>
+    <view wx:if="{{training && qualityWarning}}" class="slow">{{qualityWarning}}</view>
+    <view wx:if="{{slowSampling && !trial}}" class="slow">回传帧率偏低，快速动作可能漏计。请移到网络信号稳定的位置再试。</view>
     <view wx:if="{{formReview}}" class="form-review">近期动作参考 · {{formReview}}</view>
   </view>
   <view class="vs-panel" wx:if="{{scoreItems.length}}">
@@ -68,14 +81,19 @@
 
   <view class="control-section">
     <view class="camera-controls">
-      <button class="control-btn camera-btn" bindtap="switchCamera" disabled="{{starting || training || saving}}">切换镜头</button>
+      <button wx:if="{{!trialOnly}}" class="control-btn camera-btn" bindtap="switchCamera" disabled="{{starting || training || saving}}">切换镜头</button>
       <button class="control-btn camera-btn" bindtap="openPrivacy" disabled="{{starting || training || saving}}">隐私与数据</button>
     </view>
     <view class="action-controls">
-      <button class="control-btn {{training ? 'stop' : 'start'}}" bindtap="toggleAnalysis" disabled="{{starting || finishing || saving}}">
-        {{starting ? '连接中…' : (finishing ? '结算中…' : (training ? '结束训练' : '开始训练'))}}
-      </button>
-      <button wx:if="{{hasResult}}" class="control-btn reset" bindtap="saveTraining" loading="{{saving}}" disabled="{{saving || recordSaved}}">{{recordSaved ? '已保存' : '保存训练'}}</button>
+      <button wx:if="{{trial}}" class="control-btn stop" bindtap="stopTrial">停止试做</button>
+      <block wx:else>
+        <button wx:if="{{trialAvailable && !hasResult && !starting && !training}}" class="control-btn reset" bindtap="startTrial">{{trialDone ? '重新试做' : '试做 2 次校准'}}</button>
+        <button wx:if="{{trialOnly}}" class="control-btn" bindtap="leaveRealtime">{{trialDone ? '返回跟练' : '跳过并返回'}}</button>
+        <button wx:else class="control-btn {{training ? 'stop' : 'start'}}" bindtap="toggleAnalysis" disabled="{{starting || finishing || saving}}">
+          {{starting ? '连接中…' : (finishing ? '结算中…' : (training ? '结束训练' : qualityWarning ? '重新录制' : '开始训练'))}}
+        </button>
+        <button wx:if="{{hasResult}}" class="control-btn reset" bindtap="saveTraining" loading="{{saving}}" disabled="{{saving || recordSaved}}">{{recordSaved ? '已保存' : '保存训练'}}</button>
+      </block>
     </view>
   </view>
 </view>

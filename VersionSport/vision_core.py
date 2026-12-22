@@ -21,6 +21,12 @@ class PoseDetector:
     def close(self):
         self.pose.close()
 
+    def reset_tracking(self):
+        """新工作段不能沿用定位阶段的平滑和跟踪窗口。"""
+        if getattr(self, "pose", None) is not None:
+            self.pose.reset()
+        self.results = None
+
     def find_pose(self, img, draw=True):
         img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         self.results = self.pose.process(img_rgb)

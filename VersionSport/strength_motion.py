@@ -55,17 +55,22 @@ def front_support(image, points):
     return out
 
 
-def measure_support(image, points, sides, squat):
+def measure_support(image, points, sides, squat, *, knee_support=False):
     scale = max(image.shape[:2]) if hasattr(image, 'shape') else 1
     out = {}
     for side in sides:
-        shoulder, hip, wrist, ankle = [points[i+side][1:3] for i in (11, 23, 15, 27)]
+        shoulder, hip, wrist, base = [points[i+side][1:3] for i in (11, 23, 15, 25 if knee_support else 27)]
         torso = math.dist(shoulder, hip) / scale
         # 相机距离随分辨率变化时仍以起势躯干为单位，避免用屈身时缩短的躯干作分母。
-        height = (ankle[1]-hip[1] if squat else wrist[1]-shoulder[1]) / scale
-        lower = math.dist(points[(25 if squat else 13)+side][1:3], ankle if squat else wrist)
-        out[side] = Support(torso, height, (ankle[1]-shoulder[1]) / scale,
-                            ankle[0]/scale, ankle[1]/scale, height*scale/max(1., lower))
+        height = (base[1]-hip[1] if squat else wrist[1]-shoulder[1]) / scale
+        lower = math.dist(points[(25 if squat else 13)+side][1:3], base if squat else wrist)
+        if knee_support:
+            # 膝部随身体一起移动，不能充当固定支点。改看肩、髋相对手腕的同步下降。
+            out[side] = Support(torso, height, (wrist[1]-hip[1])/scale,
+                                wrist[0]/scale, wrist[1]/scale, height*scale/max(1., lower))
+            continue
+        out[side] = Support(torso, height, (base[1]-shoulder[1]) / scale,
+                            base[0]/scale, base[1]/scale, height*scale/max(1., lower))
     return out
 
 
@@ -96,12 +101,22 @@ class Stance:
 def top_position(pose, squat):
     """允许斜拍时伸直的手臂在画面中略屈，仍须能看清身体支撑。"""
     if squat:
-        return pose.primary >= 160
+        if pose.primary >= 160:
+            return True
+        # 斜拍造成左右膝投影不同时，要求双侧髋都展开，且两腿均有实测伸展。
+        return (pose.primary >= 145 and len(pose.support) == 2 and
+                min(pose.angles.get("left_hip", 0), pose.angles.get("right_hip", 0)) >= 160 and
+                min(pose.angles.get("left_knee", 0), pose.angles.get("right_knee", 0)) >= 125 and
+                all(p.extension >= 1.80 and p.height >= p.torso for p in pose.support.values()))
     if pose.front:
         return pose.primary >= 128 and all(p.height >= .80*p.torso for p in pose.support.values())
+    line = pose.angles.get("shoulder_hip_knee" if pose.knee_support else "body_line", 0)
+    # 斜拍时上臂会缩短。肩腕垂距和前臂长度之比接近 2，且躯干展开才采纳。
     return (pose.primary >= 155 or
-            (pose.primary >= 145 and pose.angles['body_line'] >= 145 and
-             all(p.height > .75*p.torso for p in pose.support.values())))
+            (pose.primary >= 145 and line >= 145 and
+             all(p.height > .75*p.torso for p in pose.support.values())) or
+            (pose.primary >= 135 and line >= 160 and
+             all(p.extension >= 1.8 and p.height >= 1.1*p.torso for p in pose.support.values())))
 
 
 def displacement(reference, current):
@@ -120,7 +135,27 @@ def displacement(reference, current):
             max(d[2] for d in drops))
 
 
-def progress(pose, reference, angular, target, squat):
+def _recovered(pose, reference, peak, change, squat):
+    """已经过实测转折，按同一侧支点核实是否回到了起势高度。"""
+    if not peak or not peak.support or pose.primary < (150 if squat else 135):
+        return False
+    common = reference.keys() & peak.support.keys() & pose.support.keys()
+    if not common or change[2] > .20 or pose.primary - peak.primary < 35:
+        return False
+    for side in common:
+        start, bottom, end = reference[side], peak.support[side], pose.support[side]
+        if end.extension < max(1.75, start.extension - .12):
+            return False
+        # 两条高度必须各自走过明确行程并恢复至少八成。不能用一侧抵消另一侧。
+        for key in ("height", "shoulder"):
+            travel = getattr(start, key) - getattr(bottom, key)
+            residual = getattr(start, key) - getattr(end, key)
+            if travel < (.40 if squat else .25)*start.torso or abs(residual) > .20*travel:
+                return False
+    return True
+
+
+def progress(pose, reference, angular, target, squat, peak=None):
     """返回判定进度及是否同时满足两条实测位移。不会补造缺帧。"""
     top = top_position(pose, squat)
     if pose.front and not top:
@@ -131,6 +166,11 @@ def progress(pose, reference, angular, target, squat):
     if change is None:
         return angular, False
     limb, body, foot = change
+    if pose.knee_support:
+        if top and limb < .20 and body < .20:
+            return min(0., angular), False
+        down = (pose.primary <= 110 and limb >= target and body >= .15 and foot <= .20)
+        return max(.01, angular, min(limb/target, 1.25 if down else .9)), down
     if pose.front:
         # 脚踝被自己挡住时，须同时看到两侧屈肘、双手稳定支撑和相对肩宽的下放。
         if top and limb < .24:
@@ -146,8 +186,16 @@ def progress(pose, reference, angular, target, squat):
                    body >= (.45 if squat else .19))
     if top and (depth < .20 or min(limb, body) < .09):
         return min(0., angular), False
+    if not top and _recovered(pose, reference, peak, change, squat):
+        return 0., False
     if foot >= .50 or min(limb, body) < .09:
         return angular, False
     # 两路高度同步变化才支持新峰值。浅幅时保留滞回区，回到高位才重新起势。
+    # 斜拍时膝角可能稍大。髋与肩同步下降，且小腿投影相对缩短，三者同时支持才接受。
+    if (squat and coordinated and foot < .20 and pose.primary <= 115 and
+            limb >= .45 and body >= .75 and
+            all(reference[s].extension - pose.support[s].extension >= .35
+                for s in reference.keys() & pose.support.keys())):
+        return max(1., angular, depth / target), True
     elevation = depth / target
     return max(angular, elevation if coordinated else min(.85, elevation)), coordinated and elevation >= 1

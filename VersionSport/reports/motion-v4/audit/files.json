@@ -1,0 +1,90 @@
+{
+  "VersionSport/exercise_analyzers.py": {
+    "before": "cd37227575c7a5a1314ec43829450451d52e44881defb1e28cc2dca342c892f2",
+    "after": "49aad9c51f603f4c6cd25113bc1ab5423d6f43773b2d63142a242228574db278"
+  },
+  "VersionSport/motion_scoring.py": {
+    "before": "226f0ce7ed59b062c63413c9a8f24d3fb176e9d2dcd4ac895a81010f072cd9b8",
+    "after": "544595ee145fef0d6f1aede62682a03ae5fe3014b210c4cdcbf36c2294754ed3"
+  },
+  "VersionSport/strength_motion.py": {
+    "before": "1022228c4cecc22e5fa68d0f34dfa576141d99fa224ee1ffcda7ab5296906873",
+    "after": "b20a59758314d2faa499f6ea33068e946abcd50b7df5170cfa567dca31c6b77e"
+  },
+  "VersionSport/test_motion_diagnose.py": {
+    "before": null,
+    "after": "3639a0baf3dad96e24baeb1131adbbf78e6c8cd2214bd52be8f5fa1821011323"
+  },
+  "VersionSport/test_motion_v4.py": {
+    "before": null,
+    "after": "c5bc3c4387df7a527785a6c73be529dd5ff5ec55b5f08ddba4ce96d50c520962"
+  },
+  "VersionSport/tools/check_motion_controls.py": {
+    "before": null,
+    "after": "8d7d98e03376a03e794795c4316740dc0e3eddcdd065689e5f90002a5f46b427"
+  },
+  "VersionSport/tools/motion_diagnose.html": {
+    "before": null,
+    "after": "50d6f37c63aa933bcedeab33bfd372c3aeeafc689f7ba9b6dfa29acdb92e15e6"
+  },
+  "VersionSport/tools/motion_diagnose.py": {
+    "before": null,
+    "after": "a7420039c3eefa080ea1262db6fd2d47617bee71642b55c37560525ecaaf92c0"
+  },
+  "VersionSportMiniProgram/docs/ai-follow.md": {
+    "before": "83abcad9f1931a5ae129b5758854485193f1e0e75fea25515aaafa87478ba2d6",
+    "after": "2897bd7e55cde687a57e6ebd041eefaf997db9d12996bf4eeab7ea5cbbfc6931"
+  },
+  "VersionSportMiniProgram/docs/motion-calibration.md": {
+    "before": null,
+    "after": "e4eecd6af52f29dc78016459bdc00bdfb6ee8095e3326cb571d93ef3a2a04ec9"
+  },
+  "VersionSportMiniProgram/pages/follow/follow.js": {
+    "before": "ca538d33a77ebe3ff4a865abe0149706ec948d0e533ca6d1956a86145ea2ada6",
+    "after": "7ba501f3d246736205d95e2a0482ab8441b5fa500f38bd902d481b48a39aa010"
+  },
+  "VersionSportMiniProgram/pages/follow/follow.wxml": {
+    "before": "bf276e08ff1122d33cc6f79f3ca95a9ba58a4ee74473cf9aa6d5b9c33f023373",
+    "after": "d6e7ce0e531ec6154787744bdc549641501c7666624b99c327cf6c920b4961ac"
+  },
+  "VersionSportMiniProgram/pages/follow/follow.wxss": {
+    "before": "2bf21b147f95ecf1a1c69bba94c66aa3b0da4a4c6c81ed19a3ecd6470a88c598",
+    "after": "1ac8488120987e1b9289fc2a85db5869af999bdc99ba15b5d7c977216c4206c3"
+  },
+  "VersionSportMiniProgram/pages/realtime/realtime.js": {
+    "before": "90375da98bd9420cedb84ada2eecaba69268e210585c3d5605a2eedb746269a2",
+    "after": "97a7eef61ed56060b853bdc41b6ce37fa2746666ee50e3d4e6c0e0436a3ce4d2"
+  },
+  "VersionSportMiniProgram/pages/realtime/realtime.wxml": {
+    "before": "dd1ea0a07a29943b7ddb077681973e011a0ddae47e602ea63e3b52fb4657e627",
+    "after": "5cc1c91fb0f463c85e88ee3793dcd9e44a696e6256be135689ee81158eb4e793"
+  },
+  "VersionSportMiniProgram/pages/realtime/realtime.wxss": {
+    "before": "dd1ae445d531932faa13c7b950397793f239b013c000224f967da17cc8937769",
+    "after": "403eb14313f16b94fa2b05343cde04b349fae7909c8eb5e9b513d706ecc6bd83"
+  },
+  "VersionSportMiniProgram/tests/ai-follow.test.js": {
+    "before": "8d742b42ba2d103222f444825c4a4d35bf2cf4e2195da2d589fe5afc88dbef18",
+    "after": "6fc0acca7571b1c4b31face558bc6af8494e650e230dace7f53c8e1969451749"
+  },
+  "VersionSportMiniProgram/tests/realtime-score.test.js": {
+    "before": "273ea77426801b17255c251f2f5818bde72b4b190fa904b71748d1adbff2a9d6",
+    "after": "889779d9742c970ea1361687dfb658cb195aa6572caa72fc49b72c74f3104d7f"
+  },
+  "VersionSportMiniProgram/tests/tracking.test.js": {
+    "before": "aa2b24394c275be84719038d81b85a16c419d3f2c919702daa1b3f505258ce29",
+    "after": "fe6dd51867d035b5f0315e3030b8110dcf4459ecdc594edbe3e66f65641104fc"
+  },
+  "VersionSportMiniProgram/utils/follow-capture.js": {
+    "before": "bfe13bcf1a81557e3617ca6186702f394430c89df217b2c0c082831db9ed1a74",
+    "after": "6c3305b7ce2de67c1752fa3be0fb42425fe1dfc823059f2b9a8f4170d1c40803"
+  },
+  "VersionSportMiniProgram/utils/motion-calibration.js": {
+    "before": null,
+    "after": "7f99cd3180ed772692e824701d41e80bc432dac97814916eb291759cf1b657fe"
+  },
+  "VersionSportMiniProgram/utils/privacy.js": {
+    "before": "ee72e44416d43bc67c41fc9f13d08e2a5d12e9e6142355014e2df6c311636eef",
+    "after": "c93ad1a2991df9a2aa8d94ce551603a4b40ee4b07ebfb82c87b8bc9308c4dcb6"
+  }
+}

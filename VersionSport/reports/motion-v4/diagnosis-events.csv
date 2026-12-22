@@ -1,0 +1,965 @@
+id,view,exercise,status,kind,ref,prediction,start_frame,end_frame,start_s,end_s,peak_s,return_s,frames,valid,signal,issues,joints
+stu8_42,clean,pushup,unavailable,missed,1,,0,42,0.0,1.4,,,11,3,部分帧不可用,"{""adjust"": 7, ""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_42,clean,pushup,unavailable,missed,2,,42,88,1.4,2.933333,,,12,5,部分帧不可用,"{""adjust"": 1, ""no_person"": 3, ""occluded"": 3}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 3, ""脚踝"": 6, ""髋部"": 3}"
+stu8_42,clean,pushup,unavailable,missed,3,,88,142,2.933333,4.733333,,,14,0,无有效帧,"{""adjust"": 4, ""no_person"": 2, ""out_of_frame"": 8}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 10, ""髋部"": 2}"
+stu8_42,clean,pushup,unavailable,missed,4,,142,199,4.733333,6.633333,,,14,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 13}","{""脚踝"": 14}"
+stu8_42,clean,pushup,unavailable,missed,5,,199,253,6.633333,8.433333,,,14,0,无有效帧,"{""out_of_frame"": 14}","{""脚踝"": 14}"
+stu8_42,clean,pushup,unavailable,missed,6,,253,317,8.433333,10.566667,,,16,0,无有效帧,"{""out_of_frame"": 16}","{""脚踝"": 16}"
+stu8_42,masked,pushup,unavailable,missed,1,,0,42,0.0,1.4,,,11,2,部分帧不可用,"{""adjust"": 8, ""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_42,masked,pushup,unavailable,missed,2,,42,88,1.4,2.933333,,,12,3,部分帧不可用,"{""adjust"": 3, ""no_person"": 3, ""occluded"": 3}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 3, ""脚踝"": 6, ""髋部"": 3}"
+stu8_42,masked,pushup,unavailable,missed,3,,88,142,2.933333,4.733333,,,14,0,无有效帧,"{""adjust"": 3, ""no_person"": 3, ""out_of_frame"": 8}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 3, ""脚踝"": 11, ""髋部"": 3}"
+stu8_42,masked,pushup,unavailable,missed,4,,142,199,4.733333,6.633333,,,14,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 13}","{""脚踝"": 14}"
+stu8_42,masked,pushup,unavailable,missed,5,,199,253,6.633333,8.433333,,,14,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 12}","{""脚踝"": 14}"
+stu8_42,masked,pushup,unavailable,missed,6,,253,317,8.433333,10.566667,,,16,0,无有效帧,"{""out_of_frame"": 16}","{""脚踝"": 16}"
+train2737,clean,pushup,review,matched,1,1,5,142,0.166833,4.738067,0.9342666666666667,1.4681333333333333,34,34,观察到转折状态,{},{}
+train2737,clean,pushup,review,matched,2,2,142,255,4.738067,8.5085,6.006,6.539866666666667,28,28,观察到转折状态,{},{}
+train2737,clean,pushup,review,missed,3,,256,299,8.541867,9.976633,,,11,11,观察到转折状态,{},{}
+train2737,masked,pushup,review,matched,1,1,5,142,0.166833,4.738067,1.0677333333333334,1.4681333333333333,34,34,观察到转折状态,{},{}
+train2737,masked,pushup,review,matched,2,2,142,255,4.738067,8.5085,6.006,6.539866666666667,28,28,观察到转折状态,{},{}
+train2737,masked,pushup,review,missed,3,,256,299,8.541867,9.976633,,,11,11,观察到转折状态,{},{}
+val1244,clean,squat,unavailable,missed,1,,5,109,0.2,4.36,,,31,28,部分帧不可用,"{""unstable"": 3}",{}
+val1244,masked,squat,unavailable,missed,1,,5,109,0.2,4.36,,,31,29,部分帧不可用,"{""unstable"": 2}",{}
+val1257,clean,squat,unavailable,missed,1,,5,112,0.166667,3.733333,,,27,3,部分帧不可用,"{""occluded"": 20, ""unstable"": 4}","{""脚踝"": 8, ""膝盖"": 20}"
+val1257,clean,squat,unavailable,missed,2,,112,246,3.733333,8.2,,,34,12,部分帧不可用,"{""occluded"": 22}","{""膝盖"": 22}"
+val1257,masked,squat,unavailable,missed,1,,5,112,0.166667,3.733333,,,27,3,部分帧不可用,"{""occluded"": 20, ""unstable"": 4}","{""脚踝"": 10, ""膝盖"": 20}"
+val1257,masked,squat,unavailable,missed,2,,112,246,3.733333,8.2,,,34,12,部分帧不可用,"{""occluded"": 22}","{""膝盖"": 22}"
+stu7_45,clean,pushup,unavailable,missed,1,,46,140,1.83457,5.583473,,,29,14,部分帧不可用,"{""adjust"": 12, ""occluded"": 2, ""unstable"": 1}","{""脚踝"": 2}"
+stu7_45,clean,pushup,unavailable,missed,2,,140,251,5.583473,10.010369,,,34,23,部分帧不可用,"{""adjust"": 11}",{}
+stu7_45,clean,pushup,unavailable,missed,3,,535,623,21.336843,24.846454,,,27,0,无有效帧,"{""adjust"": 27}",{}
+stu7_45,masked,pushup,unavailable,missed,1,,46,140,1.83457,5.583473,,,29,13,部分帧不可用,"{""adjust"": 15, ""unstable"": 1}",{}
+stu7_45,masked,pushup,unavailable,missed,2,,140,251,5.583473,10.010369,,,34,24,部分帧不可用,"{""adjust"": 10}",{}
+stu7_45,masked,pushup,unavailable,missed,3,,535,623,21.336843,24.846454,,,27,0,无有效帧,"{""adjust"": 27}",{}
+stu9_64,clean,squat,trusted,matched,1,1,61,126,2.033333,4.2,2.8,3.7333333333333334,16,16,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,2,2,127,203,4.233333,6.766667,5.333333333333333,6.133333333333334,19,19,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,3,3,203,273,6.766667,9.1,7.866666666666666,8.666666666666666,18,18,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,4,4,273,345,9.1,11.5,10.266666666666667,11.066666666666666,18,18,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,5,5,345,426,11.5,14.2,12.8,13.6,20,20,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,6,6,426,515,14.2,17.166667,15.466666666666667,16.4,22,22,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,7,7,515,594,17.166667,19.8,18.133333333333333,19.2,20,20,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,8,8,594,670,19.8,22.333333,20.933333333333334,21.733333333333334,19,19,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,9,9,670,761,22.333333,25.366667,23.733333333333334,24.666666666666668,23,23,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,10,10,761,847,25.366667,28.233333,26.533333333333335,27.466666666666665,21,21,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,11,11,847,927,28.233333,30.9,29.2,30.4,20,20,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,12,12,927,1008,30.9,33.6,32.13333333333333,33.06666666666667,21,21,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,13,13,1008,1093,33.6,36.433333,34.93333333333333,36.0,22,22,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,matched,14,14,1093,1169,36.433333,38.966667,37.46666666666667,38.4,19,19,观察到转折状态,{},{}
+stu9_64,clean,squat,trusted,extra,,15,,,,,40.13333333333333,40.93333333333333,1,1,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,1,1,61,126,2.033333,4.2,2.8,3.7333333333333334,16,16,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,2,2,127,203,4.233333,6.766667,5.333333333333333,6.133333333333334,19,19,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,3,3,203,273,6.766667,9.1,7.866666666666666,8.666666666666666,18,18,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,4,4,273,345,9.1,11.5,10.266666666666667,11.2,18,18,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,5,5,345,426,11.5,14.2,12.8,13.6,20,20,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,6,6,426,515,14.2,17.166667,15.466666666666667,16.4,22,22,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,7,7,515,594,17.166667,19.8,18.133333333333333,19.333333333333332,20,20,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,8,8,594,670,19.8,22.333333,20.933333333333334,21.733333333333334,19,19,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,9,9,670,761,22.333333,25.366667,23.733333333333334,24.666666666666668,23,23,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,10,10,761,847,25.366667,28.233333,26.533333333333335,27.6,21,21,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,11,11,847,927,28.233333,30.9,29.2,30.4,20,20,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,12,12,927,1008,30.9,33.6,32.13333333333333,33.06666666666667,21,21,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,13,13,1008,1093,33.6,36.433333,35.06666666666667,35.86666666666667,22,22,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,matched,14,14,1093,1169,36.433333,38.966667,37.46666666666667,38.4,19,19,观察到转折状态,{},{}
+stu9_64,masked,squat,trusted,extra,,15,,,,,40.13333333333333,40.93333333333333,1,1,观察到转折状态,{},{}
+stu9_52,clean,pushup,unavailable,missed,1,,5,22,0.166833,0.734067,,,4,0,无有效帧,"{""no_person"": 2, ""out_of_frame"": 2}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 4, ""髋部"": 2}"
+stu9_52,clean,pushup,unavailable,missed,2,,22,41,0.734067,1.368033,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 2, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,3,,41,58,1.368033,1.935267,,,4,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 3}","{""手腕"": 2, ""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,4,,58,76,1.935267,2.535867,,,5,0,无有效帧,"{""occluded"": 3, ""out_of_frame"": 2}","{""手肘"": 1, ""手腕"": 1, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,5,,76,93,2.535867,3.1031,,,5,0,无有效帧,"{""occluded"": 3, ""out_of_frame"": 2}","{""手肘"": 2, ""手腕"": 2, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,6,,93,111,3.1031,3.7037,,,4,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 3}","{""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,7,,111,127,3.7037,4.237567,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""脚踝"": 4, ""髋部"": 1}"
+stu9_52,clean,pushup,unavailable,missed,8,,128,146,4.270933,4.871533,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 1, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,clean,pushup,unavailable,missed,9,,146,162,4.871533,5.4054,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""脚踝"": 4, ""髋部"": 2}"
+stu9_52,clean,pushup,unavailable,missed,10,,162,179,5.4054,5.972633,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 1, ""肩部"": 1, ""脚踝"": 4, ""髋部"": 4}"
+stu9_52,clean,pushup,unavailable,missed,11,,179,197,5.972633,6.573233,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 4, ""肩部"": 1, ""脚踝"": 5, ""髋部"": 5}"
+stu9_52,clean,pushup,unavailable,missed,12,,197,213,6.573233,7.1071,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4, ""髋部"": 4}"
+stu9_52,clean,pushup,unavailable,missed,13,,213,231,7.1071,7.7077,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4, ""髋部"": 4}"
+stu9_52,clean,pushup,unavailable,missed,14,,231,248,7.7077,8.274933,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5, ""髋部"": 5}"
+stu9_52,clean,pushup,unavailable,missed,15,,249,266,8.3083,8.875533,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4, ""髋部"": 4}"
+stu9_52,clean,pushup,unavailable,missed,16,,266,282,8.875533,9.4094,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 2, ""手腕"": 4, ""脚踝"": 4, ""髋部"": 2}"
+stu9_52,clean,pushup,unavailable,missed,17,,282,301,9.4094,10.043367,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 3, ""手腕"": 5, ""脚踝"": 5, ""髋部"": 2}"
+stu9_52,clean,pushup,unavailable,missed,18,,301,319,10.043367,10.643967,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 1, ""手腕"": 3, ""脚踝"": 4, ""髋部"": 1}"
+stu9_52,clean,pushup,unavailable,missed,19,,319,334,10.643967,11.144467,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 2, ""手腕"": 4, ""脚踝"": 4, ""髋部"": 2}"
+stu9_52,clean,pushup,unavailable,missed,20,,334,351,11.144467,11.7117,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 4, ""髋部"": 3}"
+stu9_52,clean,pushup,unavailable,missed,21,,351,369,11.7117,12.3123,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 4, ""脚踝"": 5, ""髋部"": 5}"
+stu9_52,clean,pushup,unavailable,missed,22,,369,385,12.3123,12.846167,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4, ""髋部"": 3}"
+stu9_52,clean,pushup,unavailable,missed,23,,385,403,12.846167,13.446767,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4, ""髋部"": 4}"
+stu9_52,clean,pushup,unavailable,missed,24,,403,421,13.446767,14.047367,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5, ""髋部"": 5}"
+stu9_52,clean,pushup,unavailable,missed,25,,421,438,14.047367,14.6146,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4, ""髋部"": 3}"
+stu9_52,clean,pushup,unavailable,missed,26,,438,457,14.6146,15.248567,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""肩部"": 1, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,clean,pushup,unavailable,missed,27,,457,475,15.248567,15.849167,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,28,,475,494,15.849167,16.483133,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 2, ""手腕"": 4, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,29,,494,511,16.483133,17.050367,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 3, ""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,30,,511,531,17.050367,17.7177,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手肘"": 2, ""手腕"": 6, ""脚踝"": 6}"
+stu9_52,clean,pushup,unavailable,missed,31,,531,548,17.7177,18.284933,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 3, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,32,,548,566,18.284933,18.885533,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,33,,567,585,18.9189,19.5195,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 3, ""手腕"": 4, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,34,,586,601,19.552867,20.053367,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,35,,601,620,20.053367,20.687333,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,36,,620,637,20.687333,21.254567,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,37,,637,656,21.254567,21.888533,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,38,,656,676,21.888533,22.555867,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,39,,676,694,22.555867,23.156467,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,40,,694,710,23.156467,23.690333,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4}"
+stu9_52,clean,pushup,unavailable,missed,41,,710,729,23.690333,24.3243,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,42,,729,747,24.3243,24.9249,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,43,,747,766,24.9249,25.558867,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,44,,766,784,25.558867,26.159467,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,45,,784,803,26.159467,26.793433,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,46,,803,824,26.793433,27.494133,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手腕"": 6, ""脚踝"": 6}"
+stu9_52,clean,pushup,unavailable,missed,47,,824,844,27.494133,28.161467,,,5,0,无有效帧,"{""no_person"": 1, ""out_of_frame"": 4}","{""手肘"": 1, ""手腕"": 5, ""肩部"": 1, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,clean,pushup,unavailable,missed,48,,844,865,28.161467,28.862167,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 4, ""脚踝"": 5}"
+stu9_52,clean,pushup,unavailable,missed,49,,865,887,28.862167,29.596233,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手腕"": 6, ""脚踝"": 6}"
+stu9_52,clean,pushup,unavailable,missed,50,,887,911,29.596233,30.397033,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手腕"": 7, ""脚踝"": 7}"
+stu9_52,clean,pushup,unavailable,missed,51,,911,935,30.397033,31.197833,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手腕"": 7, ""脚踝"": 7}"
+stu9_52,clean,pushup,unavailable,missed,52,,935,959,31.197833,31.998633,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手腕"": 7, ""脚踝"": 7}"
+stu9_52,clean,pushup,unavailable,missed,53,,959,982,31.998633,32.766067,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手腕"": 5, ""脚踝"": 6}"
+stu9_52,clean,pushup,unavailable,missed,54,,982,1007,32.766067,33.600233,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手肘"": 1, ""手腕"": 7, ""脚踝"": 7}"
+stu9_52,clean,pushup,unavailable,missed,55,,1007,1034,33.600233,34.501133,,,7,0,无有效帧,"{""no_person"": 1, ""out_of_frame"": 6}","{""手肘"": 1, ""手腕"": 7, ""肩部"": 1, ""脚踝"": 7, ""髋部"": 2}"
+stu9_52,clean,pushup,unavailable,missed,56,,1034,1061,34.501133,35.402033,,,7,0,无有效帧,"{""no_person"": 6, ""occluded"": 1}","{""手肘"": 6, ""手腕"": 7, ""肩部"": 6, ""脚踝"": 7, ""髋部"": 6}"
+stu9_52,clean,pushup,unavailable,missed,57,,1061,1095,35.402033,36.5365,,,9,0,无有效帧,"{""no_person"": 4, ""out_of_frame"": 5}","{""手肘"": 4, ""手腕"": 9, ""肩部"": 4, ""脚踝"": 9, ""髋部"": 7}"
+stu9_52,masked,pushup,unavailable,missed,1,,5,22,0.166833,0.734067,,,4,0,无有效帧,"{""no_person"": 2, ""out_of_frame"": 2}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 4, ""髋部"": 2}"
+stu9_52,masked,pushup,unavailable,missed,2,,22,41,0.734067,1.368033,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 3, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,3,,41,58,1.368033,1.935267,,,4,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 3}","{""手腕"": 3, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,4,,58,76,1.935267,2.535867,,,5,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 3}","{""手肘"": 1, ""手腕"": 1, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,5,,76,93,2.535867,3.1031,,,5,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 3}","{""手肘"": 1, ""手腕"": 4, ""肩部"": 1, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,6,,93,111,3.1031,3.7037,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""脚踝"": 4, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,7,,111,127,3.7037,4.237567,,,4,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 3}","{""手腕"": 1, ""脚踝"": 4, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,8,,128,146,4.270933,4.871533,,,5,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 3}","{""脚踝"": 5, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,9,,146,162,4.871533,5.4054,,,4,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 2}","{""手肘"": 1, ""手腕"": 2, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,10,,162,179,5.4054,5.972633,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""脚踝"": 4, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,11,,179,197,5.972633,6.573233,,,5,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 4}","{""手腕"": 2, ""脚踝"": 5, ""髋部"": 2}"
+stu9_52,masked,pushup,unavailable,missed,12,,197,213,6.573233,7.1071,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 3, ""脚踝"": 4, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,13,,213,231,7.1071,7.7077,,,4,0,无有效帧,"{""no_person"": 1, ""out_of_frame"": 3}","{""手肘"": 1, ""手腕"": 3, ""肩部"": 1, ""脚踝"": 4, ""髋部"": 2}"
+stu9_52,masked,pushup,unavailable,missed,14,,231,248,7.7077,8.274933,,,5,0,无有效帧,"{""no_person"": 1, ""occluded"": 2, ""out_of_frame"": 2}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,15,,249,266,8.3083,8.875533,,,4,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 2}","{""手腕"": 2, ""肩部"": 1, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,16,,266,282,8.875533,9.4094,,,4,0,无有效帧,"{""occluded"": 3, ""out_of_frame"": 1}","{""手肘"": 1, ""手腕"": 3, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,17,,282,301,9.4094,10.043367,,,5,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 3}","{""手腕"": 3, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,18,,301,319,10.043367,10.643967,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 1, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,19,,319,334,10.643967,11.144467,,,4,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 3}","{""手腕"": 1, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,20,,334,351,11.144467,11.7117,,,4,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 3}","{""手腕"": 2, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,21,,351,369,11.7117,12.3123,,,5,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,22,,369,385,12.3123,12.846167,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,23,,385,403,12.846167,13.446767,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 2, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,24,,403,421,13.446767,14.047367,,,5,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 4}","{""手腕"": 3, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,25,,421,438,14.047367,14.6146,,,4,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 3}","{""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,26,,438,457,14.6146,15.248567,,,5,0,无有效帧,"{""occluded"": 1, ""out_of_frame"": 4}","{""手腕"": 3, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,27,,457,475,15.248567,15.849167,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 4, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,28,,475,494,15.849167,16.483133,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,29,,494,511,16.483133,17.050367,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 5, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,30,,511,531,17.050367,17.7177,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手肘"": 2, ""手腕"": 4, ""脚踝"": 6}"
+stu9_52,masked,pushup,unavailable,missed,31,,531,548,17.7177,18.284933,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 4, ""手腕"": 5, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,32,,548,566,18.284933,18.885533,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 4, ""手腕"": 4, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,33,,567,585,18.9189,19.5195,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 2, ""手腕"": 3, ""脚踝"": 5, ""髋部"": 2}"
+stu9_52,masked,pushup,unavailable,missed,34,,586,601,19.552867,20.053367,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,35,,601,620,20.053367,20.687333,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 2, ""手腕"": 5, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,36,,620,637,20.687333,21.254567,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 3, ""脚踝"": 4, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,37,,637,656,21.254567,21.888533,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 3, ""手腕"": 5, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,38,,656,676,21.888533,22.555867,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 5, ""脚踝"": 5, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,39,,676,694,22.555867,23.156467,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手肘"": 2, ""手腕"": 4, ""脚踝"": 4}"
+stu9_52,masked,pushup,unavailable,missed,40,,694,710,23.156467,23.690333,,,4,0,无有效帧,"{""out_of_frame"": 4}","{""手腕"": 3, ""脚踝"": 4, ""髋部"": 1}"
+stu9_52,masked,pushup,unavailable,missed,41,,710,729,23.690333,24.3243,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 2, ""手腕"": 5, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,42,,729,747,24.3243,24.9249,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 5, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,43,,747,766,24.9249,25.558867,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 2, ""手腕"": 5, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,44,,766,784,25.558867,26.159467,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 4, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,45,,784,803,26.159467,26.793433,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手肘"": 1, ""手腕"": 5, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,46,,803,824,26.793433,27.494133,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手肘"": 4, ""手腕"": 6, ""脚踝"": 6}"
+stu9_52,masked,pushup,unavailable,missed,47,,824,844,27.494133,28.161467,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,48,,844,865,28.161467,28.862167,,,5,0,无有效帧,"{""out_of_frame"": 5}","{""手腕"": 5, ""脚踝"": 5}"
+stu9_52,masked,pushup,unavailable,missed,49,,865,887,28.862167,29.596233,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手腕"": 6, ""脚踝"": 6}"
+stu9_52,masked,pushup,unavailable,missed,50,,887,911,29.596233,30.397033,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手腕"": 7, ""脚踝"": 7}"
+stu9_52,masked,pushup,unavailable,missed,51,,911,935,30.397033,31.197833,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手腕"": 7, ""脚踝"": 7}"
+stu9_52,masked,pushup,unavailable,missed,52,,935,959,31.197833,31.998633,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手肘"": 1, ""手腕"": 7, ""脚踝"": 7}"
+stu9_52,masked,pushup,unavailable,missed,53,,959,982,31.998633,32.766067,,,6,0,无有效帧,"{""out_of_frame"": 6}","{""手腕"": 6, ""脚踝"": 6}"
+stu9_52,masked,pushup,unavailable,missed,54,,982,1007,32.766067,33.600233,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手腕"": 7, ""脚踝"": 7}"
+stu9_52,masked,pushup,unavailable,missed,55,,1007,1034,33.600233,34.501133,,,7,0,无有效帧,"{""out_of_frame"": 7}","{""手肘"": 1, ""手腕"": 7, ""脚踝"": 7}"
+stu9_52,masked,pushup,unavailable,missed,56,,1034,1061,34.501133,35.402033,,,7,0,无有效帧,"{""no_person"": 5, ""out_of_frame"": 2}","{""手肘"": 7, ""手腕"": 7, ""肩部"": 5, ""脚踝"": 7, ""髋部"": 6}"
+stu9_52,masked,pushup,unavailable,missed,57,,1061,1095,35.402033,36.5365,,,9,0,无有效帧,"{""no_person"": 4, ""out_of_frame"": 5}","{""手肘"": 6, ""手腕"": 9, ""肩部"": 4, ""脚踝"": 9, ""髋部"": 7}"
+stu9_48,clean,pushup,unavailable,matched,1,1,18,71,0.6,2.366667,1.6,2.2666666666666666,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,2,2,71,116,2.366667,3.866667,3.2,3.7333333333333334,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,3,3,116,163,3.866667,5.433333,4.8,5.333333333333333,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,4,4,163,206,5.433333,6.866667,6.266666666666667,6.8,11,11,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,5,5,206,256,6.866667,8.533333,7.866666666666666,8.4,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,6,6,256,302,8.533333,10.066667,9.466666666666667,10.0,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,7,7,302,372,10.066667,12.4,11.6,12.266666666666667,18,18,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,8,8,372,417,12.4,13.9,13.2,13.733333333333333,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,9,9,417,463,13.9,15.433333,14.8,15.333333333333334,11,11,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,10,10,463,505,15.433333,16.833333,16.266666666666666,16.933333333333334,11,11,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,11,11,505,562,16.833333,18.733333,17.866666666666667,18.4,14,14,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,12,12,562,610,18.733333,20.333333,19.466666666666665,20.0,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,13,13,610,653,20.333333,21.766667,21.066666666666666,21.6,11,11,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,14,14,653,700,21.766667,23.333333,22.666666666666668,23.333333333333332,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,15,15,700,751,23.333333,25.033333,24.266666666666666,24.8,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,16,16,751,799,25.033333,26.633333,25.866666666666667,26.533333333333335,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,17,17,799,851,26.633333,28.366667,27.6,28.266666666666666,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,18,18,851,903,28.366667,30.1,29.333333333333332,30.0,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,missed,19,,1063,1114,35.433333,37.133333,,,13,11,部分帧不可用,"{""adjust"": 2}",{}
+stu9_48,clean,pushup,unavailable,matched,20,19,1115,1166,37.166667,38.866667,37.6,38.53333333333333,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,21,20,1166,1212,38.866667,40.4,39.733333333333334,40.13333333333333,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,22,21,1212,1262,40.4,42.066667,41.333333333333336,41.86666666666667,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,23,22,1262,1313,42.066667,43.766667,43.06666666666667,43.6,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,24,23,1517,1567,50.566667,52.233333,51.6,52.13333333333333,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,25,24,1567,1614,52.233333,53.8,52.93333333333333,53.6,12,12,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,26,25,1614,1658,53.8,55.266667,54.666666666666664,55.2,11,11,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,matched,27,26,1659,1710,55.3,57.0,56.4,56.8,13,13,观察到转折状态,{},{}
+stu9_48,clean,pushup,unavailable,extra,,27,,,,,57.86666666666667,58.53333333333333,1,1,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,1,1,18,71,0.6,2.366667,1.6,2.2666666666666666,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,2,2,71,116,2.366667,3.866667,3.2,3.7333333333333334,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,3,3,116,163,3.866667,5.433333,4.8,5.333333333333333,12,11,部分帧不可用,"{""unstable"": 1}",{}
+stu9_48,masked,pushup,unavailable,matched,4,4,163,206,5.433333,6.866667,6.266666666666667,6.8,11,11,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,5,5,206,256,6.866667,8.533333,7.866666666666666,8.4,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,6,6,256,302,8.533333,10.066667,9.466666666666667,10.0,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,7,7,302,372,10.066667,12.4,11.6,12.266666666666667,18,18,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,8,8,372,417,12.4,13.9,13.2,13.733333333333333,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,9,9,417,463,13.9,15.433333,14.8,15.333333333333334,11,11,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,10,10,463,505,15.433333,16.833333,16.266666666666666,16.8,11,11,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,11,11,505,562,16.833333,18.733333,17.866666666666667,18.4,14,14,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,12,12,562,610,18.733333,20.333333,19.466666666666665,20.0,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,13,13,610,653,20.333333,21.766667,21.066666666666666,21.733333333333334,11,11,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,14,14,653,700,21.766667,23.333333,22.666666666666668,23.333333333333332,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,15,15,700,751,23.333333,25.033333,24.266666666666666,24.8,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,16,16,751,799,25.033333,26.633333,25.866666666666667,26.533333333333335,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,17,17,799,851,26.633333,28.366667,27.6,28.266666666666666,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,18,18,851,903,28.366667,30.1,29.333333333333332,30.0,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,missed,19,,1063,1114,35.433333,37.133333,,,13,10,部分帧不可用,"{""adjust"": 3}",{}
+stu9_48,masked,pushup,unavailable,missed,20,,1115,1166,37.166667,38.866667,,,13,11,部分帧不可用,"{""adjust"": 2}",{}
+stu9_48,masked,pushup,unavailable,matched,21,19,1166,1212,38.866667,40.4,39.733333333333334,40.13333333333333,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,22,20,1212,1262,40.4,42.066667,41.2,41.86666666666667,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,23,21,1262,1313,42.066667,43.766667,43.06666666666667,43.6,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,24,22,1517,1567,50.566667,52.233333,51.46666666666667,52.0,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,25,23,1567,1614,52.233333,53.8,53.06666666666667,53.6,12,12,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,26,24,1614,1658,53.8,55.266667,54.666666666666664,55.2,11,11,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,matched,27,25,1659,1710,55.3,57.0,56.4,56.8,13,13,观察到转折状态,{},{}
+stu9_48,masked,pushup,unavailable,extra,,26,,,,,58.0,58.53333333333333,1,1,观察到转折状态,{},{}
+stu10_48,clean,pushup,unavailable,matched,1,1,244,322,8.141467,10.744067,9.6096,10.276933333333334,20,20,观察到转折状态,{},{}
+stu10_48,clean,pushup,unavailable,matched,2,2,322,368,10.744067,12.278933,11.478133333333334,12.012,12,12,观察到转折状态,{},{}
+stu10_48,clean,pushup,unavailable,matched,3,3,368,422,12.278933,14.080733,13.079733333333333,13.6136,14,14,观察到转折状态,{},{}
+stu10_48,clean,pushup,unavailable,matched,4,4,738,798,24.6246,26.6266,25.7257,26.259566666666668,15,15,观察到转折状态,{},{}
+stu10_48,clean,pushup,unavailable,matched,5,5,798,853,26.6266,28.461767,27.460766666666668,28.1281,14,14,观察到转折状态,{},{}
+stu10_48,masked,pushup,unavailable,matched,1,1,244,322,8.141467,10.744067,9.6096,10.276933333333334,20,20,观察到转折状态,{},{}
+stu10_48,masked,pushup,unavailable,matched,2,2,322,368,10.744067,12.278933,11.344666666666667,12.012,12,12,观察到转折状态,{},{}
+stu10_48,masked,pushup,unavailable,matched,3,3,368,422,12.278933,14.080733,13.079733333333333,13.747066666666667,14,14,观察到转折状态,{},{}
+stu10_48,masked,pushup,unavailable,matched,4,4,738,798,24.6246,26.6266,25.7257,26.259566666666668,15,15,观察到转折状态,{},{}
+stu10_48,masked,pushup,unavailable,matched,5,5,798,853,26.6266,28.461767,27.59423333333333,28.1281,14,14,观察到转折状态,{},{}
+stu6_63,clean,squat,review,missed,1,,2,59,0.066733,1.968635,,,14,12,部分帧不可用,"{""adjust"": 2}",{}
+stu6_63,clean,squat,review,missed,2,,66,128,2.202202,4.270938,,,16,14,部分帧不可用,"{""adjust"": 2}",{}
+stu6_63,clean,squat,review,matched,3,1,133,237,4.437771,7.907908,6.2729396062729395,7.607607607607608,26,26,观察到转折状态,{},{}
+stu6_63,clean,squat,review,missed,4,,240,282,8.008008,9.409409,,,11,8,部分帧不可用,"{""adjust"": 3}",{}
+stu6_63,clean,squat,review,missed,5,,286,342,9.542876,11.411411,,,14,13,部分帧不可用,"{""adjust"": 1}",{}
+stu6_63,clean,squat,review,missed,6,,347,405,11.578245,13.513514,,,15,13,部分帧不可用,"{""adjust"": 2}",{}
+stu6_63,clean,squat,review,matched,7,2,411,474,13.713714,15.815816,14.948281614948282,15.482148815482148,16,16,观察到转折状态,{},{}
+stu6_63,clean,squat,review,missed,8,,487,537,16.249583,17.917918,,,13,11,部分帧不可用,"{""adjust"": 2}",{}
+stu6_63,clean,squat,review,matched,9,3,543,593,18.118118,19.786453,19.052385719052385,19.71971971971972,13,13,观察到转折状态,{},{}
+stu6_63,clean,squat,review,missed,10,,614,656,20.487154,21.888555,,,11,9,部分帧不可用,"{""adjust"": 2}",{}
+stu6_63,clean,squat,review,matched,11,4,668,710,22.288956,23.690357,23.05638972305639,23.590256923590257,10,10,观察到转折状态,{},{}
+stu6_63,clean,squat,review,missed,12,,727,775,24.257591,25.859193,,,13,9,部分帧不可用,"{""adjust"": 4}",{}
+stu6_63,clean,squat,review,missed,13,,785,829,26.19286,27.660994,,,11,8,部分帧不可用,"{""adjust"": 3}",{}
+stu6_63,clean,squat,review,missed,14,,844,890,28.161495,29.696363,,,11,8,部分帧不可用,"{""adjust"": 3}",{}
+stu6_63,clean,squat,review,missed,15,,901,943,30.063397,31.464798,,,11,8,部分帧不可用,"{""adjust"": 3}",{}
+stu6_63,clean,squat,review,missed,16,,961,1002,32.065399,33.433433,,,10,8,部分帧不可用,"{""adjust"": 2}",{}
+stu6_63,clean,squat,review,missed,17,,1018,1060,33.967301,35.368702,,,11,10,部分帧不可用,"{""adjust"": 1}",{}
+stu6_63,masked,squat,unavailable,missed,1,,2,59,0.066733,1.968635,,,14,12,部分帧不可用,"{""adjust"": 2}",{}
+stu6_63,masked,squat,unavailable,missed,2,,66,128,2.202202,4.270938,,,16,9,部分帧不可用,"{""adjust"": 3, ""unstable"": 4}",{}
+stu6_63,masked,squat,unavailable,missed,3,,133,237,4.437771,7.907908,,,26,14,部分帧不可用,"{""unstable"": 12}",{}
+stu6_63,masked,squat,unavailable,missed,4,,240,282,8.008008,9.409409,,,11,5,部分帧不可用,"{""adjust"": 3, ""unstable"": 3}",{}
+stu6_63,masked,squat,unavailable,missed,5,,286,342,9.542876,11.411411,,,14,7,部分帧不可用,"{""adjust"": 3, ""unstable"": 4}",{}
+stu6_63,masked,squat,unavailable,missed,6,,347,405,11.578245,13.513514,,,15,8,部分帧不可用,"{""adjust"": 2, ""unstable"": 5}",{}
+stu6_63,masked,squat,unavailable,missed,7,,411,474,13.713714,15.815816,,,16,9,部分帧不可用,"{""unstable"": 7}",{}
+stu6_63,masked,squat,unavailable,missed,8,,487,537,16.249583,17.917918,,,13,7,部分帧不可用,"{""adjust"": 2, ""unstable"": 4}",{}
+stu6_63,masked,squat,unavailable,missed,9,,543,593,18.118118,19.786453,,,13,7,部分帧不可用,"{""unstable"": 6}",{}
+stu6_63,masked,squat,unavailable,missed,10,,614,656,20.487154,21.888555,,,11,5,部分帧不可用,"{""unstable"": 6}",{}
+stu6_63,masked,squat,unavailable,missed,11,,668,710,22.288956,23.690357,,,10,5,部分帧不可用,"{""unstable"": 5}",{}
+stu6_63,masked,squat,unavailable,missed,12,,727,775,24.257591,25.859193,,,13,5,部分帧不可用,"{""adjust"": 2, ""unstable"": 6}",{}
+stu6_63,masked,squat,unavailable,missed,13,,785,829,26.19286,27.660994,,,11,4,部分帧不可用,"{""adjust"": 2, ""unstable"": 5}",{}
+stu6_63,masked,squat,unavailable,missed,14,,844,890,28.161495,29.696363,,,11,4,部分帧不可用,"{""adjust"": 2, ""unstable"": 5}",{}
+stu6_63,masked,squat,unavailable,missed,15,,901,943,30.063397,31.464798,,,11,4,部分帧不可用,"{""adjust"": 3, ""unstable"": 4}",{}
+stu6_63,masked,squat,unavailable,missed,16,,961,1002,32.065399,33.433433,,,10,5,部分帧不可用,"{""adjust"": 3, ""unstable"": 2}",{}
+stu6_63,masked,squat,unavailable,missed,17,,1018,1060,33.967301,35.368702,,,11,8,部分帧不可用,"{""adjust"": 3}",{}
+stu4_69,clean,squat,unavailable,missed,1,,16,93,0.533333,3.1,,,20,12,部分帧不可用,"{""occluded"": 8}","{""脚踝"": 6, ""膝盖"": 2}"
+stu4_69,clean,squat,unavailable,missed,2,,120,211,4.0,7.033333,,,23,16,部分帧不可用,"{""occluded"": 5, ""out_of_frame"": 2}","{""脚踝"": 7}"
+stu4_69,masked,squat,unavailable,missed,1,,16,93,0.533333,3.1,,,20,14,部分帧不可用,"{""occluded"": 4, ""out_of_frame"": 2}","{""脚踝"": 5, ""膝盖"": 1}"
+stu4_69,masked,squat,unavailable,missed,2,,120,211,4.0,7.033333,,,23,5,部分帧不可用,"{""occluded"": 13, ""out_of_frame"": 5}","{""脚踝"": 18}"
+stu5_47,clean,pushup,unavailable,missed,1,,0,52,0.0,1.735067,,,14,2,部分帧不可用,"{""no_person"": 1, ""occluded"": 11}","{""手肘"": 12, ""手腕"": 10, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu5_47,clean,pushup,unavailable,missed,2,,52,112,1.735067,3.737067,,,16,8,部分帧不可用,"{""adjust"": 6, ""occluded"": 2}","{""脚踝"": 2}"
+stu5_47,clean,pushup,unavailable,missed,3,,112,174,3.737067,5.8058,,,16,0,无有效帧,"{""occluded"": 16}","{""脚踝"": 16}"
+stu5_47,clean,pushup,unavailable,missed,4,,174,245,5.8058,8.174833,,,18,0,无有效帧,"{""no_person"": 3, ""occluded"": 1, ""out_of_frame"": 14}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 8, ""脚踝"": 18, ""髋部"": 7}"
+stu5_47,clean,pushup,unavailable,missed,5,,245,300,8.174833,10.01,,,14,0,无有效帧,"{""out_of_frame"": 14}","{""肩部"": 4, ""脚踝"": 14, ""髋部"": 1}"
+stu5_47,clean,pushup,unavailable,missed,6,,300,354,10.01,11.8118,,,14,6,部分帧不可用,"{""out_of_frame"": 8}","{""肩部"": 5, ""脚踝"": 8}"
+stu5_47,clean,pushup,unavailable,missed,7,,354,424,11.8118,14.147467,,,18,3,部分帧不可用,"{""adjust"": 2, ""occluded"": 11, ""out_of_frame"": 2}","{""肩部"": 1, ""脚踝"": 13, ""髋部"": 1}"
+stu5_47,clean,pushup,unavailable,missed,8,,424,490,14.147467,16.349667,,,17,0,无有效帧,"{""occluded"": 16, ""out_of_frame"": 1}","{""脚踝"": 17, ""髋部"": 1}"
+stu5_47,clean,pushup,unavailable,missed,9,,490,552,16.349667,18.4184,,,16,0,无有效帧,"{""occluded"": 16}","{""脚踝"": 16}"
+stu5_47,clean,pushup,unavailable,matched,10,1,587,619,19.586233,20.653967,20.1201,20.653966666666665,9,9,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,11,2,619,651,20.653967,21.7217,21.3213,21.7217,9,9,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,12,3,651,683,21.7217,22.789433,22.255566666666667,22.655966666666668,9,9,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,13,4,683,717,22.789433,23.9239,23.456766666666667,23.857166666666668,9,9,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,14,5,717,767,23.9239,25.592233,24.657966666666667,25.458766666666666,13,13,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,15,6,767,831,25.592233,27.7277,26.9269,27.59423333333333,17,17,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,16,7,831,892,27.7277,29.763067,28.79543333333333,29.596233333333334,16,16,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,17,8,908,989,30.296933,32.999633,32.1321,32.9329,20,20,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,18,9,989,1060,32.999633,35.368667,34.40103333333333,35.20183333333333,18,18,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,19,10,1060,1130,35.368667,37.704333,36.80343333333333,37.47076666666667,17,17,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,20,11,1131,1177,37.7377,39.272567,38.405033333333336,39.07236666666667,12,12,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,missed,21,,1177,1215,39.272567,40.5405,,,10,10,未见已确认转折,{},{}
+stu5_47,clean,pushup,unavailable,missed,22,,1215,1261,40.5405,42.075367,,,12,12,未见已确认转折,{},{}
+stu5_47,clean,pushup,unavailable,matched,23,12,1261,1309,42.075367,43.676967,42.9429,43.47676666666667,12,12,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,matched,24,13,1310,1360,43.710333,45.378667,44.67796666666667,45.21183333333333,13,13,观察到转折状态,{},{}
+stu5_47,clean,pushup,unavailable,missed,25,,1361,1446,45.412033,48.2482,,,21,20,部分帧不可用,"{""adjust"": 1}",{}
+stu5_47,clean,pushup,unavailable,missed,26,,1446,1561,48.2482,52.085367,,,29,19,部分帧不可用,"{""adjust"": 10}",{}
+stu5_47,clean,pushup,unavailable,missed,27,,1576,1629,52.585867,54.3543,,,13,0,无有效帧,"{""adjust"": 1, ""no_person"": 3, ""out_of_frame"": 9}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 11, ""脚踝"": 11, ""髋部"": 12}"
+stu5_47,clean,pushup,unavailable,missed,28,,1629,1688,54.3543,56.322933,,,15,0,无有效帧,"{""no_person"": 3, ""occluded"": 1, ""out_of_frame"": 11}","{""手肘"": 3, ""手腕"": 4, ""肩部"": 11, ""脚踝"": 15, ""髋部"": 13}"
+stu5_47,clean,pushup,unavailable,missed,29,,1689,1744,56.3563,58.191467,,,14,0,无有效帧,"{""occluded"": 2, ""out_of_frame"": 12}","{""手肘"": 1, ""手腕"": 12, ""肩部"": 5, ""脚踝"": 14, ""髋部"": 4}"
+stu5_47,clean,pushup,unavailable,missed,30,,1745,1798,58.224833,59.993267,,,14,0,无有效帧,"{""out_of_frame"": 14}","{""手肘"": 1, ""手腕"": 11, ""肩部"": 3, ""脚踝"": 8, ""髋部"": 3}"
+stu5_47,masked,pushup,unavailable,missed,1,,0,52,0.0,1.735067,,,14,2,部分帧不可用,"{""no_person"": 1, ""occluded"": 11}","{""手肘"": 12, ""手腕"": 10, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu5_47,masked,pushup,unavailable,missed,2,,52,112,1.735067,3.737067,,,16,8,部分帧不可用,"{""adjust"": 6, ""occluded"": 2}","{""脚踝"": 2}"
+stu5_47,masked,pushup,unavailable,missed,3,,112,174,3.737067,5.8058,,,16,0,无有效帧,"{""occluded"": 16}","{""脚踝"": 16}"
+stu5_47,masked,pushup,unavailable,missed,4,,174,245,5.8058,8.174833,,,18,0,无有效帧,"{""no_person"": 3, ""occluded"": 1, ""out_of_frame"": 14}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 8, ""脚踝"": 18, ""髋部"": 7}"
+stu5_47,masked,pushup,unavailable,missed,5,,245,300,8.174833,10.01,,,14,0,无有效帧,"{""out_of_frame"": 14}","{""肩部"": 4, ""脚踝"": 14, ""髋部"": 1}"
+stu5_47,masked,pushup,unavailable,missed,6,,300,354,10.01,11.8118,,,14,6,部分帧不可用,"{""out_of_frame"": 8}","{""肩部"": 4, ""脚踝"": 7}"
+stu5_47,masked,pushup,unavailable,missed,7,,354,424,11.8118,14.147467,,,18,5,部分帧不可用,"{""adjust"": 4, ""occluded"": 8, ""out_of_frame"": 1}","{""脚踝"": 9, ""髋部"": 1}"
+stu5_47,masked,pushup,unavailable,missed,8,,424,490,14.147467,16.349667,,,17,2,部分帧不可用,"{""occluded"": 14, ""out_of_frame"": 1}","{""脚踝"": 14, ""髋部"": 1}"
+stu5_47,masked,pushup,unavailable,missed,9,,490,552,16.349667,18.4184,,,16,0,无有效帧,"{""occluded"": 16}","{""脚踝"": 16}"
+stu5_47,masked,pushup,unavailable,matched,10,1,587,619,19.586233,20.653967,20.1201,20.653966666666665,9,9,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,11,2,619,651,20.653967,21.7217,21.3213,21.7217,9,9,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,12,3,651,683,21.7217,22.789433,22.255566666666667,22.655966666666668,9,9,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,13,4,683,717,22.789433,23.9239,23.456766666666667,23.857166666666668,9,9,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,14,5,717,767,23.9239,25.592233,24.657966666666667,25.458766666666666,13,13,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,15,6,767,831,25.592233,27.7277,26.9269,27.59423333333333,17,17,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,16,7,831,892,27.7277,29.763067,28.79543333333333,29.596233333333334,16,16,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,17,8,908,989,30.296933,32.999633,32.1321,32.9329,20,20,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,18,9,989,1060,32.999633,35.368667,34.40103333333333,35.20183333333333,18,18,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,19,10,1060,1130,35.368667,37.704333,36.80343333333333,37.47076666666667,17,17,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,20,11,1131,1177,37.7377,39.272567,38.405033333333336,39.07236666666667,12,12,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,missed,21,,1177,1215,39.272567,40.5405,,,10,10,未见已确认转折,{},{}
+stu5_47,masked,pushup,unavailable,matched,22,12,1215,1261,40.5405,42.075367,41.47476666666667,41.875166666666665,12,12,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,23,13,1261,1309,42.075367,43.676967,42.9429,43.47676666666667,12,12,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,matched,24,14,1310,1360,43.710333,45.378667,44.67796666666667,45.21183333333333,13,13,观察到转折状态,{},{}
+stu5_47,masked,pushup,unavailable,missed,25,,1361,1446,45.412033,48.2482,,,21,20,部分帧不可用,"{""adjust"": 1}",{}
+stu5_47,masked,pushup,unavailable,missed,26,,1446,1561,48.2482,52.085367,,,29,18,部分帧不可用,"{""adjust"": 11}",{}
+stu5_47,masked,pushup,unavailable,missed,27,,1576,1629,52.585867,54.3543,,,13,0,无有效帧,"{""adjust"": 2, ""no_person"": 5, ""occluded"": 2, ""out_of_frame"": 4}","{""手肘"": 9, ""手腕"": 11, ""肩部"": 7, ""脚踝"": 9, ""髋部"": 7}"
+stu5_47,masked,pushup,unavailable,missed,28,,1629,1688,54.3543,56.322933,,,15,0,无有效帧,"{""no_person"": 1, ""occluded"": 5, ""out_of_frame"": 9}","{""手肘"": 10, ""手腕"": 12, ""肩部"": 9, ""脚踝"": 15, ""髋部"": 10}"
+stu5_47,masked,pushup,unavailable,missed,29,,1689,1744,56.3563,58.191467,,,14,0,无有效帧,"{""out_of_frame"": 14}","{""手腕"": 13, ""肩部"": 5, ""脚踝"": 13, ""髋部"": 5}"
+stu5_47,masked,pushup,unavailable,missed,30,,1745,1798,58.224833,59.993267,,,14,1,部分帧不可用,"{""no_person"": 1, ""occluded"": 2, ""out_of_frame"": 10}","{""手肘"": 3, ""手腕"": 9, ""肩部"": 5, ""脚踝"": 7, ""髋部"": 7}"
+stu8_70,clean,squat,unavailable,missed,1,,439,636,14.647967,21.2212,,,50,46,部分帧不可用,"{""unstable"": 4}",{}
+stu8_70,clean,squat,unavailable,missed,2,,636,819,21.2212,27.3273,,,46,45,部分帧不可用,"{""no_person"": 1}","{""肩部"": 1, ""脚踝"": 1, ""膝盖"": 1, ""髋部"": 1}"
+stu8_70,clean,squat,unavailable,missed,3,,819,1028,27.3273,34.300933,,,53,46,部分帧不可用,"{""unstable"": 7}",{}
+stu8_70,clean,squat,unavailable,missed,4,,1028,1265,34.300933,42.208833,,,59,58,部分帧不可用,"{""no_person"": 1}","{""肩部"": 1, ""脚踝"": 1, ""膝盖"": 1, ""髋部"": 1}"
+stu8_70,masked,squat,unavailable,missed,1,,439,636,14.647967,21.2212,,,50,45,部分帧不可用,"{""no_person"": 1, ""occluded"": 4}","{""肩部"": 1, ""脚踝"": 5, ""膝盖"": 1, ""髋部"": 1}"
+stu8_70,masked,squat,unavailable,missed,2,,636,819,21.2212,27.3273,,,46,40,部分帧不可用,"{""no_person"": 3, ""unstable"": 3}","{""肩部"": 3, ""脚踝"": 3, ""膝盖"": 3, ""髋部"": 3}"
+stu8_70,masked,squat,unavailable,missed,3,,819,1028,27.3273,34.300933,,,53,47,部分帧不可用,"{""no_person"": 2, ""unstable"": 4}","{""肩部"": 2, ""脚踝"": 2, ""膝盖"": 2, ""髋部"": 2}"
+stu8_70,masked,squat,unavailable,missed,4,,1028,1265,34.300933,42.208833,,,59,56,部分帧不可用,"{""no_person"": 3}","{""肩部"": 3, ""脚踝"": 3, ""膝盖"": 3, ""髋部"": 3}"
+stu4_64,clean,squat,unavailable,missed,1,,258,304,8.6,10.133333,,,12,6,部分帧不可用,"{""adjust"": 6}",{}
+stu4_64,clean,squat,unavailable,missed,2,,305,348,10.166667,11.6,,,11,6,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,clean,squat,unavailable,missed,3,,349,388,11.633333,12.933333,,,10,6,部分帧不可用,"{""adjust"": 4}",{}
+stu4_64,clean,squat,unavailable,missed,4,,388,427,12.933333,14.233333,,,10,5,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,clean,squat,unavailable,missed,5,,429,469,14.3,15.633333,,,10,5,部分帧不可用,"{""adjust"": 4, ""unstable"": 1}",{}
+stu4_64,clean,squat,unavailable,missed,6,,470,504,15.666667,16.8,,,9,7,部分帧不可用,"{""adjust"": 2}",{}
+stu4_64,clean,squat,unavailable,missed,7,,505,543,16.833333,18.1,,,9,7,部分帧不可用,"{""adjust"": 2}",{}
+stu4_64,clean,squat,unavailable,missed,8,,544,580,18.133333,19.333333,,,10,6,部分帧不可用,"{""adjust"": 4}",{}
+stu4_64,clean,squat,unavailable,missed,9,,581,624,19.366667,20.8,,,11,6,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,clean,squat,unavailable,missed,10,,624,667,20.8,22.233333,,,11,6,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,clean,squat,unavailable,missed,11,,669,710,22.3,23.666667,,,10,6,部分帧不可用,"{""adjust"": 4}",{}
+stu4_64,clean,squat,unavailable,missed,12,,711,752,23.7,25.066667,,,11,6,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,clean,squat,unavailable,missed,13,,753,794,25.1,26.466667,,,10,7,部分帧不可用,"{""adjust"": 3}",{}
+stu4_64,clean,squat,unavailable,missed,14,,795,835,26.5,27.833333,,,10,6,部分帧不可用,"{""adjust"": 4}",{}
+stu4_64,masked,squat,unavailable,missed,1,,258,304,8.6,10.133333,,,12,4,部分帧不可用,"{""adjust"": 5, ""unstable"": 3}",{}
+stu4_64,masked,squat,unavailable,missed,2,,305,348,10.166667,11.6,,,11,5,部分帧不可用,"{""adjust"": 5, ""unstable"": 1}",{}
+stu4_64,masked,squat,unavailable,missed,3,,349,388,11.633333,12.933333,,,10,6,部分帧不可用,"{""adjust"": 4}",{}
+stu4_64,masked,squat,unavailable,missed,4,,388,427,12.933333,14.233333,,,10,4,部分帧不可用,"{""adjust"": 5, ""unstable"": 1}",{}
+stu4_64,masked,squat,unavailable,missed,5,,429,469,14.3,15.633333,,,10,5,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,masked,squat,unavailable,missed,6,,470,504,15.666667,16.8,,,9,7,部分帧不可用,"{""adjust"": 2}",{}
+stu4_64,masked,squat,unavailable,missed,7,,505,543,16.833333,18.1,,,9,7,部分帧不可用,"{""adjust"": 2}",{}
+stu4_64,masked,squat,unavailable,missed,8,,544,580,18.133333,19.333333,,,10,5,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,masked,squat,unavailable,missed,9,,581,624,19.366667,20.8,,,11,6,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,masked,squat,unavailable,missed,10,,624,667,20.8,22.233333,,,11,7,部分帧不可用,"{""adjust"": 4}",{}
+stu4_64,masked,squat,unavailable,missed,11,,669,710,22.3,23.666667,,,10,6,部分帧不可用,"{""adjust"": 4}",{}
+stu4_64,masked,squat,unavailable,missed,12,,711,752,23.7,25.066667,,,11,6,部分帧不可用,"{""adjust"": 5}",{}
+stu4_64,masked,squat,unavailable,missed,13,,753,794,25.1,26.466667,,,10,3,部分帧不可用,"{""adjust"": 3, ""unstable"": 4}",{}
+stu4_64,masked,squat,unavailable,missed,14,,795,835,26.5,27.833333,,,10,7,部分帧不可用,"{""adjust"": 3}",{}
+stu5_62,clean,squat,trusted,matched,1,1,74,104,2.466667,3.466667,3.066666666666667,3.466666666666667,8,8,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,2,2,104,134,3.466667,4.466667,4.133333333333334,4.533333333333333,8,8,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,3,3,134,171,4.466667,5.7,5.2,5.733333333333333,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,4,4,171,204,5.7,6.8,6.266666666666667,6.8,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,5,5,204,236,6.8,7.866667,7.466666666666667,7.866666666666666,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,6,6,236,268,7.866667,8.933333,8.533333333333333,9.066666666666666,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,7,7,268,302,8.933333,10.066667,9.6,10.133333333333333,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,8,8,302,337,10.066667,11.233333,10.8,11.333333333333334,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,9,9,337,371,11.233333,12.366667,11.866666666666667,12.4,8,8,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,10,10,371,407,12.366667,13.566667,13.066666666666666,13.6,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,11,11,407,446,13.566667,14.866667,14.266666666666667,14.666666666666666,10,10,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,12,12,446,479,14.866667,15.966667,15.333333333333334,15.866666666666667,8,8,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,13,13,479,512,15.966667,17.066667,16.533333333333335,16.933333333333334,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,14,14,512,546,17.066667,18.2,17.733333333333334,18.266666666666666,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,15,15,546,583,18.2,19.433333,18.933333333333334,19.333333333333332,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,16,16,583,619,19.433333,20.633333,20.133333333333333,20.666666666666668,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,17,17,619,654,20.633333,21.8,21.333333333333332,21.733333333333334,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,missed,18,,654,990,21.8,33.0,,,84,83,部分帧不可用,"{""unstable"": 1}",{}
+stu5_62,clean,squat,trusted,matched,19,18,990,1027,33.0,34.233333,33.733333333333334,34.13333333333333,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,20,19,1027,1065,34.233333,35.5,34.93333333333333,35.46666666666667,10,10,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,21,20,1065,1101,35.5,36.7,36.13333333333333,36.8,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,22,21,1101,1138,36.7,37.933333,37.46666666666667,38.0,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,23,22,1138,1181,37.933333,39.366667,38.666666666666664,39.2,11,11,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,24,23,1181,1219,39.366667,40.633333,40.0,40.53333333333333,9,9,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,25,24,1219,1258,40.633333,41.933333,41.333333333333336,42.0,10,10,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,26,25,1258,1300,41.933333,43.333333,42.666666666666664,43.2,11,11,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,27,26,1300,1343,43.333333,44.766667,44.0,44.53333333333333,11,11,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,28,27,1343,1385,44.766667,46.166667,45.46666666666667,46.0,11,11,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,29,28,1385,1425,46.166667,47.5,46.8,47.2,10,10,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,30,29,1425,1470,47.5,49.0,48.13333333333333,48.8,11,11,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,31,30,1470,1510,49.0,50.333333,49.6,50.13333333333333,10,10,观察到转折状态,{},{}
+stu5_62,clean,squat,trusted,matched,32,31,1510,1559,50.333333,51.966667,51.2,51.86666666666667,12,12,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,1,1,74,104,2.466667,3.466667,2.933333333333333,3.466666666666667,8,8,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,2,2,104,134,3.466667,4.466667,4.0,4.533333333333333,8,8,观察到转折状态,{},{}
+stu5_62,masked,squat,review,missed,3,,134,171,4.466667,5.7,,,9,8,部分帧不可用,"{""unstable"": 1}",{}
+stu5_62,masked,squat,review,matched,4,3,171,204,5.7,6.8,6.266666666666667,6.8,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,5,4,204,236,6.8,7.866667,7.466666666666667,7.866666666666666,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,6,5,236,268,7.866667,8.933333,8.533333333333333,9.066666666666666,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,7,6,268,302,8.933333,10.066667,9.6,10.133333333333333,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,8,7,302,337,10.066667,11.233333,10.8,11.333333333333334,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,9,8,337,371,11.233333,12.366667,11.866666666666667,12.4,8,8,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,10,9,371,407,12.366667,13.566667,13.066666666666666,13.6,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,11,10,407,446,13.566667,14.866667,14.266666666666667,14.666666666666666,10,10,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,12,11,446,479,14.866667,15.966667,15.333333333333334,15.866666666666667,8,8,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,13,12,479,512,15.966667,17.066667,16.533333333333335,16.933333333333334,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,14,13,512,546,17.066667,18.2,17.733333333333334,18.266666666666666,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,15,14,546,583,18.2,19.433333,18.933333333333334,19.333333333333332,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,16,15,583,619,19.433333,20.633333,20.133333333333333,20.666666666666668,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,17,16,619,654,20.633333,21.8,21.2,21.733333333333334,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,missed,18,,654,990,21.8,33.0,,,84,80,部分帧不可用,"{""unstable"": 4}",{}
+stu5_62,masked,squat,review,matched,19,17,990,1027,33.0,34.233333,33.6,34.13333333333333,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,20,18,1027,1065,34.233333,35.5,34.93333333333333,35.333333333333336,10,10,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,21,19,1065,1101,35.5,36.7,36.13333333333333,36.8,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,22,20,1101,1138,36.7,37.933333,37.46666666666667,38.0,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,23,21,1138,1181,37.933333,39.366667,38.666666666666664,39.333333333333336,11,10,部分帧不可用,"{""unstable"": 1}",{}
+stu5_62,masked,squat,review,matched,24,22,1181,1219,39.366667,40.633333,40.0,40.53333333333333,9,9,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,25,23,1219,1258,40.633333,41.933333,41.333333333333336,42.0,10,10,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,26,24,1258,1300,41.933333,43.333333,42.666666666666664,43.2,11,11,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,27,25,1300,1343,43.333333,44.766667,44.0,44.53333333333333,11,11,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,28,26,1343,1385,44.766667,46.166667,45.333333333333336,46.0,11,11,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,29,27,1385,1425,46.166667,47.5,46.8,47.333333333333336,10,10,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,30,28,1425,1470,47.5,49.0,48.13333333333333,48.8,11,11,观察到转折状态,{},{}
+stu5_62,masked,squat,review,matched,31,29,1470,1510,49.0,50.333333,49.6,50.13333333333333,10,10,观察到转折状态,{},{}
+stu5_62,masked,squat,review,missed,32,,1510,1559,50.333333,51.966667,,,12,11,部分帧不可用,"{""unstable"": 1}",{}
+stu4_63,clean,squat,review,missed,1,,336,385,11.2,12.833333,,,13,7,部分帧不可用,"{""adjust"": 6}",{}
+stu4_63,clean,squat,review,missed,2,,387,427,12.9,14.233333,,,10,5,部分帧不可用,"{""adjust"": 5}",{}
+stu4_63,clean,squat,review,missed,3,,428,469,14.266667,15.633333,,,11,6,部分帧不可用,"{""adjust"": 5}",{}
+stu4_63,clean,squat,review,missed,4,,470,517,15.666667,17.233333,,,12,8,部分帧不可用,"{""adjust"": 4}",{}
+stu4_63,clean,squat,review,missed,5,,518,561,17.266667,18.7,,,11,8,部分帧不可用,"{""adjust"": 3}",{}
+stu4_63,clean,squat,review,missed,6,,561,604,18.7,20.133333,,,11,10,部分帧不可用,"{""adjust"": 1}",{}
+stu4_63,clean,squat,review,matched,7,1,605,645,20.166667,21.5,20.8,21.2,10,10,观察到转折状态,{},{}
+stu4_63,clean,squat,review,matched,8,2,645,682,21.5,22.733333,22.133333333333333,22.666666666666668,9,9,观察到转折状态,{},{}
+stu4_63,clean,squat,review,matched,9,3,685,731,22.833333,24.366667,23.6,24.133333333333333,11,11,观察到转折状态,{},{}
+stu4_63,clean,squat,review,matched,10,4,732,770,24.4,25.666667,24.933333333333334,25.6,10,10,观察到转折状态,{},{}
+stu4_63,clean,squat,review,matched,11,5,773,810,25.766667,27.0,26.4,26.933333333333334,9,9,观察到转折状态,{},{}
+stu4_63,clean,squat,review,matched,12,6,811,858,27.033333,28.6,27.866666666666667,28.533333333333335,12,12,观察到转折状态,{},{}
+stu4_63,clean,squat,review,missed,13,,860,906,28.666667,30.2,,,12,11,部分帧不可用,"{""adjust"": 1}",{}
+stu4_63,clean,squat,review,missed,14,,910,955,30.333333,31.833333,,,11,7,部分帧不可用,"{""adjust"": 4}",{}
+stu4_63,masked,squat,unavailable,missed,1,,336,385,11.2,12.833333,,,13,7,部分帧不可用,"{""adjust"": 6}",{}
+stu4_63,masked,squat,unavailable,missed,2,,387,427,12.9,14.233333,,,10,7,部分帧不可用,"{""adjust"": 3}",{}
+stu4_63,masked,squat,unavailable,missed,3,,428,469,14.266667,15.633333,,,11,5,部分帧不可用,"{""adjust"": 2, ""unstable"": 4}",{}
+stu4_63,masked,squat,unavailable,missed,4,,470,517,15.666667,17.233333,,,12,6,部分帧不可用,"{""adjust"": 5, ""unstable"": 1}",{}
+stu4_63,masked,squat,unavailable,missed,5,,518,561,17.266667,18.7,,,11,7,部分帧不可用,"{""adjust"": 3, ""unstable"": 1}",{}
+stu4_63,masked,squat,unavailable,missed,6,,561,604,18.7,20.133333,,,11,6,部分帧不可用,"{""adjust"": 1, ""unstable"": 4}",{}
+stu4_63,masked,squat,unavailable,missed,7,,605,645,20.166667,21.5,,,10,8,部分帧不可用,"{""unstable"": 2}",{}
+stu4_63,masked,squat,unavailable,missed,8,,645,682,21.5,22.733333,,,9,7,部分帧不可用,"{""unstable"": 2}",{}
+stu4_63,masked,squat,unavailable,missed,9,,685,731,22.833333,24.366667,,,11,8,部分帧不可用,"{""unstable"": 3}",{}
+stu4_63,masked,squat,unavailable,missed,10,,732,770,24.4,25.666667,,,10,8,部分帧不可用,"{""unstable"": 2}",{}
+stu4_63,masked,squat,unavailable,missed,11,,773,810,25.766667,27.0,,,9,8,部分帧不可用,"{""adjust"": 1}",{}
+stu4_63,masked,squat,unavailable,missed,12,,811,858,27.033333,28.6,,,12,6,部分帧不可用,"{""unstable"": 6}",{}
+stu4_63,masked,squat,unavailable,missed,13,,860,906,28.666667,30.2,,,12,10,部分帧不可用,"{""unstable"": 2}",{}
+stu4_63,masked,squat,unavailable,missed,14,,910,955,30.333333,31.833333,,,11,5,部分帧不可用,"{""adjust"": 4, ""unstable"": 2}",{}
+stu4_46,clean,pushup,unavailable,matched,1,1,127,144,4.233333,4.8,4.533333333333333,4.933333333333334,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,2,,144,163,4.8,5.433333,,,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,3,,163,185,5.433333,6.166667,,,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,4,,185,209,6.166667,6.966667,,,6,6,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,5,,209,233,6.966667,7.766667,,,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,6,,233,253,7.766667,8.433333,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,7,,253,273,8.433333,9.1,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,matched,8,2,273,290,9.1,9.666667,9.466666666666667,9.733333333333333,4,4,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,9,,291,314,9.7,10.466667,,,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,10,,315,333,10.5,11.1,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,matched,11,3,334,356,11.133333,11.866667,11.466666666666667,11.733333333333333,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,12,,356,379,11.866667,12.633333,,,6,6,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,13,,380,398,12.666667,13.266667,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,14,,398,420,13.266667,14.0,,,6,6,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,matched,15,4,422,443,14.066667,14.766667,14.4,14.666666666666666,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,16,5,604,629,20.133333,20.966667,20.666666666666668,20.933333333333334,7,7,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,17,6,630,652,21.0,21.733333,21.333333333333332,21.6,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,18,,654,672,21.8,22.4,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,19,,673,692,22.433333,23.066667,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,matched,20,7,694,714,23.133333,23.8,23.333333333333332,23.6,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,21,8,716,732,23.866667,24.4,24.0,24.266666666666666,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,22,,734,751,24.466667,25.033333,,,4,4,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,23,,754,774,25.133333,25.8,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,24,,775,793,25.833333,26.433333,,,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,25,,795,813,26.5,27.1,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,matched,26,9,814,835,27.133333,27.833333,27.466666666666665,27.733333333333334,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,27,,836,857,27.866667,28.566667,,,6,6,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,28,,858,879,28.6,29.3,,,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,29,10,879,899,29.3,29.966667,29.6,29.866666666666667,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,30,,900,927,30.0,30.9,,,7,7,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,31,,1096,1123,36.533333,37.433333,,,7,7,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,missed,32,,1125,1145,37.5,38.166667,,,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,33,,1146,1168,38.2,38.933333,,,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,34,,1169,1185,38.966667,39.5,,,4,4,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,35,,1186,1204,39.533333,40.133333,,,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,36,,1206,1226,40.2,40.866667,,,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,37,11,1227,1245,40.9,41.5,41.2,41.46666666666667,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,38,,1246,1265,41.533333,42.166667,,,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,39,12,1266,1290,42.2,43.0,42.53333333333333,42.8,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,40,13,1291,1307,43.033333,43.566667,43.2,43.46666666666667,4,4,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,41,14,1307,1325,43.566667,44.166667,43.86666666666667,44.13333333333333,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,missed,42,,1326,1345,44.2,44.833333,,,5,5,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,matched,43,15,1346,1370,44.866667,45.666667,45.2,45.46666666666667,6,6,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,44,16,1370,1391,45.666667,46.366667,46.0,46.266666666666666,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,matched,45,17,1392,1411,46.4,47.033333,46.8,47.06666666666667,5,5,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,extra,,18,,,,,53.86666666666667,54.13333333333333,1,1,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,extra,,19,,,,,55.86666666666667,56.13333333333333,1,1,未见已确认转折,{},{}
+stu4_46,clean,pushup,unavailable,extra,,20,,,,,57.2,57.46666666666667,1,1,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,extra,,21,,,,,57.86666666666667,58.13333333333333,1,1,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,extra,,22,,,,,58.53333333333333,58.8,1,1,观察到转折状态,{},{}
+stu4_46,clean,pushup,unavailable,extra,,23,,,,,59.2,59.46666666666667,1,1,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,1,1,127,144,4.233333,4.8,4.533333333333333,4.933333333333334,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,2,,144,163,4.8,5.433333,,,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,3,,163,185,5.433333,6.166667,,,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,4,,185,209,6.166667,6.966667,,,6,6,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,5,2,209,233,6.966667,7.766667,7.333333333333333,7.6,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,6,,233,253,7.766667,8.433333,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,missed,7,,253,273,8.433333,9.1,,,5,4,部分帧不可用,"{""adjust"": 1}",{}
+stu4_46,masked,pushup,unavailable,missed,8,,273,290,9.1,9.666667,,,4,4,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,9,3,291,314,9.7,10.466667,10.133333333333333,10.4,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,10,,315,333,10.5,11.1,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,missed,11,,334,356,11.133333,11.866667,,,6,6,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,missed,12,,356,379,11.866667,12.633333,,,6,6,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,13,4,380,398,12.666667,13.266667,12.933333333333334,13.333333333333334,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,14,,398,420,13.266667,14.0,,,6,6,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,15,5,422,443,14.066667,14.766667,14.4,14.666666666666666,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,16,6,604,629,20.133333,20.966667,20.666666666666668,20.933333333333334,7,7,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,17,7,630,652,21.0,21.733333,21.333333333333332,21.6,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,18,,654,672,21.8,22.4,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,missed,19,,673,692,22.433333,23.066667,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,20,8,694,714,23.133333,23.8,23.333333333333332,23.6,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,21,9,716,732,23.866667,24.4,24.0,24.266666666666666,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,22,10,734,751,24.466667,25.033333,24.666666666666668,24.933333333333334,4,4,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,23,,754,774,25.133333,25.8,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,missed,24,,775,793,25.833333,26.433333,,,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,25,,795,813,26.5,27.1,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,26,11,814,835,27.133333,27.833333,27.466666666666665,27.733333333333334,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,27,12,836,857,27.866667,28.566667,28.133333333333333,28.4,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,28,,858,879,28.6,29.3,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,29,13,879,899,29.3,29.966667,29.6,29.866666666666667,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,30,14,900,927,30.0,30.9,30.4,30.8,7,7,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,31,15,1096,1123,36.533333,37.433333,37.06666666666667,37.46666666666667,7,6,部分帧不可用,"{""unstable"": 1}",{}
+stu4_46,masked,pushup,unavailable,missed,32,,1125,1145,37.5,38.166667,,,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,33,,1146,1168,38.2,38.933333,,,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,34,,1169,1185,38.966667,39.5,,,4,4,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,35,,1186,1204,39.533333,40.133333,,,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,36,,1206,1226,40.2,40.866667,,,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,37,16,1227,1245,40.9,41.5,41.2,41.46666666666667,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,38,17,1246,1265,41.533333,42.166667,41.86666666666667,42.13333333333333,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,39,18,1266,1290,42.2,43.0,42.53333333333333,42.8,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,40,19,1291,1307,43.033333,43.566667,43.2,43.46666666666667,4,4,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,41,,1307,1325,43.566667,44.166667,,,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,missed,42,,1326,1345,44.2,44.833333,,,5,5,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,matched,43,20,1346,1370,44.866667,45.666667,45.2,45.46666666666667,6,6,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,44,21,1370,1391,45.666667,46.366667,46.0,46.266666666666666,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,matched,45,22,1392,1411,46.4,47.033333,46.8,47.06666666666667,5,5,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,extra,,23,,,,,53.86666666666667,54.13333333333333,1,1,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,extra,,24,,,,,54.53333333333333,54.8,1,1,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,extra,,25,,,,,55.86666666666667,56.13333333333333,1,1,未见已确认转折,{},{}
+stu4_46,masked,pushup,unavailable,extra,,26,,,,,56.53333333333333,56.8,1,1,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,extra,,27,,,,,57.2,57.46666666666667,1,1,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,extra,,28,,,,,57.86666666666667,58.13333333333333,1,1,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,extra,,29,,,,,58.53333333333333,58.8,1,1,观察到转折状态,{},{}
+stu4_46,masked,pushup,unavailable,extra,,30,,,,,59.2,59.46666666666667,1,1,观察到转折状态,{},{}
+stu8_71,clean,squat,trusted,missed,1,,1,53,0.033333,1.766667,,,13,13,未见已确认转折,{},{}
+stu8_71,clean,squat,trusted,matched,2,1,53,128,1.766667,4.266667,3.2,4.0,19,19,观察到转折状态,{},{}
+stu8_71,clean,squat,trusted,matched,3,2,128,204,4.266667,6.8,5.733333333333333,6.533333333333333,20,20,观察到转折状态,{},{}
+stu8_71,clean,squat,trusted,matched,4,3,204,288,6.8,9.6,8.133333333333333,9.066666666666666,22,22,观察到转折状态,{},{}
+stu8_71,masked,squat,trusted,missed,1,,1,53,0.033333,1.766667,,,13,13,未见已确认转折,{},{}
+stu8_71,masked,squat,trusted,matched,2,1,53,128,1.766667,4.266667,3.066666666666667,4.0,19,19,观察到转折状态,{},{}
+stu8_71,masked,squat,trusted,matched,3,2,128,204,4.266667,6.8,5.733333333333333,6.533333333333333,20,20,观察到转折状态,{},{}
+stu8_71,masked,squat,trusted,matched,4,3,204,288,6.8,9.6,8.133333333333333,9.066666666666666,22,22,观察到转折状态,{},{}
+test2315,clean,squat,unavailable,missed,1,,0,60,0.0,2.0,,,16,0,无有效帧,"{""no_person"": 6, ""occluded"": 7, ""out_of_frame"": 3}","{""肩部"": 6, ""脚踝"": 16, ""膝盖"": 16, ""髋部"": 9}"
+test2315,clean,squat,unavailable,missed,2,,86,169,2.866667,5.633333,,,21,0,无有效帧,"{""no_person"": 3, ""occluded"": 4, ""out_of_frame"": 14}","{""肩部"": 3, ""脚踝"": 21, ""膝盖"": 21, ""髋部"": 7}"
+test2315,clean,squat,unavailable,missed,3,,170,246,5.666667,8.2,,,19,0,无有效帧,"{""out_of_frame"": 19}","{""脚踝"": 19, ""膝盖"": 19, ""髋部"": 12}"
+test2315,masked,squat,unavailable,missed,1,,0,60,0.0,2.0,,,16,0,无有效帧,"{""no_person"": 6, ""occluded"": 7, ""out_of_frame"": 3}","{""肩部"": 6, ""脚踝"": 16, ""膝盖"": 16, ""髋部"": 9}"
+test2315,masked,squat,unavailable,missed,2,,86,169,2.866667,5.633333,,,21,0,无有效帧,"{""no_person"": 4, ""occluded"": 3, ""out_of_frame"": 14}","{""肩部"": 4, ""脚踝"": 21, ""膝盖"": 21, ""髋部"": 8}"
+test2315,masked,squat,unavailable,missed,3,,170,246,5.666667,8.2,,,19,0,无有效帧,"{""out_of_frame"": 19}","{""脚踝"": 19, ""膝盖"": 19, ""髋部"": 12}"
+stu8_45,clean,pushup,unavailable,matched,1,1,24,52,1.0,2.166667,1.75,2.0,9,9,观察到转折状态,{},{}
+stu8_45,clean,pushup,unavailable,missed,2,,52,81,2.166667,3.375,,,9,2,部分帧不可用,"{""occluded"": 6, ""unstable"": 1}","{""脚踝"": 6}"
+stu8_45,clean,pushup,unavailable,missed,3,,81,121,3.375,5.041667,,,12,0,无有效帧,"{""no_person"": 2, ""occluded"": 9, ""out_of_frame"": 1}","{""手肘"": 2, ""手腕"": 3, ""肩部"": 2, ""脚踝"": 12, ""髋部"": 2}"
+stu8_45,clean,pushup,unavailable,missed,4,,121,158,5.041667,6.583333,,,12,11,部分帧不可用,"{""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,clean,pushup,unavailable,missed,5,,158,201,6.583333,8.375,,,13,11,部分帧不可用,"{""no_person"": 1, ""unstable"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,clean,pushup,unavailable,matched,6,2,201,283,8.375,11.791667,10.0,10.791666666666666,26,23,部分帧不可用,"{""adjust"": 2, ""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,clean,pushup,unavailable,missed,7,,316,368,13.166667,15.333333,,,17,16,部分帧不可用,"{""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,clean,pushup,unavailable,missed,8,,368,415,15.333333,17.291667,,,15,13,部分帧不可用,"{""adjust"": 1, ""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,clean,pushup,unavailable,missed,9,,415,462,17.291667,19.25,,,15,9,部分帧不可用,"{""adjust"": 1, ""no_person"": 3, ""occluded"": 1, ""unstable"": 1}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 3, ""脚踝"": 4, ""髋部"": 3}"
+stu8_45,clean,pushup,unavailable,missed,10,,473,511,19.708333,21.291667,,,12,0,无有效帧,"{""occluded"": 12}","{""手肘"": 8, ""手腕"": 4, ""脚踝"": 11}"
+stu8_45,clean,pushup,unavailable,missed,11,,511,556,21.291667,23.166667,,,14,8,部分帧不可用,"{""no_person"": 1, ""occluded"": 5}","{""手肘"": 6, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,masked,pushup,unavailable,missed,1,,24,52,1.0,2.166667,,,9,7,部分帧不可用,"{""occluded"": 1, ""out_of_frame"": 1}","{""脚踝"": 2}"
+stu8_45,masked,pushup,unavailable,missed,2,,52,81,2.166667,3.375,,,9,7,部分帧不可用,"{""occluded"": 1, ""unstable"": 1}","{""脚踝"": 1}"
+stu8_45,masked,pushup,unavailable,missed,3,,81,121,3.375,5.041667,,,12,1,部分帧不可用,"{""no_person"": 2, ""occluded"": 8, ""out_of_frame"": 1}","{""手肘"": 2, ""手腕"": 3, ""肩部"": 2, ""脚踝"": 11, ""髋部"": 2}"
+stu8_45,masked,pushup,unavailable,missed,4,,121,158,5.041667,6.583333,,,12,10,部分帧不可用,"{""adjust"": 1, ""unstable"": 1}",{}
+stu8_45,masked,pushup,unavailable,missed,5,,158,201,6.583333,8.375,,,13,11,部分帧不可用,"{""no_person"": 1, ""unstable"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,masked,pushup,unavailable,missed,6,,201,283,8.375,11.791667,,,26,21,部分帧不可用,"{""adjust"": 2, ""no_person"": 3}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 3, ""脚踝"": 3, ""髋部"": 3}"
+stu8_45,masked,pushup,unavailable,missed,7,,316,368,13.166667,15.333333,,,17,16,部分帧不可用,"{""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,masked,pushup,unavailable,missed,8,,368,415,15.333333,17.291667,,,15,10,部分帧不可用,"{""adjust"": 4, ""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu8_45,masked,pushup,unavailable,missed,9,,415,462,17.291667,19.25,,,15,9,部分帧不可用,"{""no_person"": 4, ""unstable"": 2}","{""手肘"": 4, ""手腕"": 4, ""肩部"": 4, ""脚踝"": 4, ""髋部"": 4}"
+stu8_45,masked,pushup,unavailable,missed,10,,473,511,19.708333,21.291667,,,12,8,部分帧不可用,"{""occluded"": 4}","{""脚踝"": 4}"
+stu8_45,masked,pushup,unavailable,missed,11,,511,556,21.291667,23.166667,,,14,13,部分帧不可用,"{""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+test2320,clean,squat,unavailable,missed,1,,20,70,0.666667,2.333333,,,13,0,无有效帧,"{""adjust"": 5, ""no_person"": 3, ""occluded"": 5}","{""肩部"": 3, ""脚踝"": 8, ""膝盖"": 3, ""髋部"": 3}"
+test2320,clean,squat,unavailable,missed,2,,70,129,2.333333,4.3,,,15,0,无有效帧,"{""adjust"": 10, ""no_person"": 5}","{""肩部"": 5, ""脚踝"": 5, ""膝盖"": 5, ""髋部"": 5}"
+test2320,clean,squat,unavailable,missed,3,,129,183,4.3,6.1,,,13,0,无有效帧,"{""adjust"": 9, ""no_person"": 4}","{""肩部"": 4, ""脚踝"": 4, ""膝盖"": 4, ""髋部"": 4}"
+test2320,clean,squat,unavailable,missed,4,,183,240,6.1,8.0,,,15,0,无有效帧,"{""adjust"": 15}",{}
+test2320,masked,squat,unavailable,missed,1,,20,70,0.666667,2.333333,,,13,0,无有效帧,"{""adjust"": 9, ""no_person"": 3, ""occluded"": 1}","{""肩部"": 3, ""脚踝"": 4, ""膝盖"": 4, ""髋部"": 3}"
+test2320,masked,squat,unavailable,missed,2,,70,129,2.333333,4.3,,,15,0,无有效帧,"{""adjust"": 8, ""no_person"": 7}","{""肩部"": 7, ""脚踝"": 7, ""膝盖"": 7, ""髋部"": 7}"
+test2320,masked,squat,unavailable,missed,3,,129,183,4.3,6.1,,,13,0,无有效帧,"{""adjust"": 3, ""no_person"": 10}","{""肩部"": 10, ""脚踝"": 10, ""膝盖"": 10, ""髋部"": 10}"
+test2320,masked,squat,unavailable,missed,4,,183,240,6.1,8.0,,,15,0,无有效帧,"{""adjust"": 3, ""no_person"": 12}","{""肩部"": 12, ""脚踝"": 12, ""膝盖"": 12, ""髋部"": 12}"
+stu9_47,clean,pushup,review,extra,,1,,,,,10.12,15.48,1,1,观察到转折状态,{},{}
+stu9_47,clean,pushup,review,matched,1,2,475,549,19.0,21.96,20.68,21.48,22,22,观察到转折状态,{},{}
+stu9_47,clean,pushup,review,matched,2,3,587,644,23.48,25.76,24.92,25.72,18,18,观察到转折状态,{},{}
+stu9_47,masked,pushup,review,matched,1,1,475,549,19.0,21.96,20.68,21.6,22,22,观察到转折状态,{},{}
+stu9_47,masked,pushup,review,matched,2,2,587,644,23.48,25.76,24.92,25.72,18,18,观察到转折状态,{},{}
+stu6_68,clean,squat,review,missed,1,,4,7,0.133333,0.233333,,,1,1,未见已确认转折,{},{}
+stu6_68,clean,squat,review,missed,2,,8,11,0.266667,0.366667,,,1,1,未见已确认转折,{},{}
+stu6_68,clean,squat,review,missed,3,,11,14,0.366667,0.466667,,,1,1,未见已确认转折,{},{}
+stu6_68,clean,squat,review,missed,4,,14,18,0.466667,0.6,,,1,1,未见已确认转折,{},{}
+stu6_68,clean,squat,review,missed,5,,18,21,0.6,0.7,,,1,1,未见已确认转折,{},{}
+stu6_68,clean,squat,review,missed,6,,23,26,0.766667,0.866667,,,1,1,未见已确认转折,{},{}
+stu6_68,clean,squat,review,extra,,1,,,,,6.533333333333333,7.6,1,1,观察到转折状态,{},{}
+stu6_68,clean,squat,review,extra,,2,,,,,9.466666666666667,10.666666666666666,1,1,观察到转折状态,{},{}
+stu6_68,clean,squat,review,extra,,3,,,,,12.533333333333333,13.733333333333333,1,1,观察到转折状态,{},{}
+stu6_68,clean,squat,review,extra,,4,,,,,16.133333333333333,17.466666666666665,1,1,观察到转折状态,{},{}
+stu6_68,clean,squat,review,extra,,5,,,,,20.0,21.2,1,1,观察到转折状态,{},{}
+stu6_68,clean,squat,review,extra,,6,,,,,24.8,26.133333333333333,1,1,观察到转折状态,{},{}
+stu6_68,masked,squat,review,missed,1,,4,7,0.133333,0.233333,,,1,1,未见已确认转折,{},{}
+stu6_68,masked,squat,review,missed,2,,8,11,0.266667,0.366667,,,1,1,未见已确认转折,{},{}
+stu6_68,masked,squat,review,missed,3,,11,14,0.366667,0.466667,,,1,1,未见已确认转折,{},{}
+stu6_68,masked,squat,review,missed,4,,14,18,0.466667,0.6,,,1,1,未见已确认转折,{},{}
+stu6_68,masked,squat,review,missed,5,,18,21,0.6,0.7,,,1,1,未见已确认转折,{},{}
+stu6_68,masked,squat,review,missed,6,,23,26,0.766667,0.866667,,,1,1,未见已确认转折,{},{}
+stu6_68,masked,squat,review,extra,,1,,,,,6.533333333333333,7.6,1,1,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,1,1,4,106,0.133467,3.53687,1.7350684017350684,2.669336002669336,26,26,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,2,2,106,200,3.53687,6.67334,5.205205205205205,5.872539205872539,24,24,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,3,3,200,287,6.67334,9.576243,7.874541207874541,8.942275608942275,22,22,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,4,4,288,376,9.60961,12.545879,11.344678011344678,12.145478812145479,23,23,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,5,5,376,471,12.545879,15.715716,14.547881214547882,15.215215215215215,24,24,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,6,6,471,567,15.715716,18.918919,17.18385051718385,18.385051718385053,25,25,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,7,7,567,664,18.918919,22.155489,20.387053720387055,21.454788121454786,25,25,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,8,8,798,916,26.626627,30.563897,29.062395729062395,30.13013013013013,30,30,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,9,9,916,1015,30.563897,33.867201,32.532532532532535,33.19986653319987,25,25,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,10,10,1015,1106,33.867201,36.90357,35.73573573573574,36.40306973640307,23,23,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,11,11,1106,1211,36.90357,40.407074,38.80547213880547,39.47280613947281,27,27,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,12,12,1211,1304,40.407074,43.510177,42.00867534200867,42.67600934267601,24,24,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,13,13,1304,1397,43.510177,46.61328,45.07841174507841,45.745745745745744,23,23,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,14,14,1398,1482,46.646647,49.449449,47.747747747747745,48.948948948948946,21,21,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,15,15,1482,1576,49.449449,52.585919,51.184517851184516,51.98531865198532,24,24,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,16,16,1576,1668,52.585919,55.655656,53.853853853853856,55.05505505505506,23,23,观察到转折状态,{},{}
+stu10_43,clean,pushup,unavailable,matched,17,17,1668,1757,55.655656,58.625292,57.45745745745746,58.12479145812479,22,22,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,1,1,4,106,0.133467,3.53687,1.8685352018685353,2.669336002669336,26,26,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,2,2,106,200,3.53687,6.67334,5.205205205205205,5.872539205872539,24,24,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,3,3,200,287,6.67334,9.576243,7.874541207874541,8.942275608942275,22,22,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,4,4,288,376,9.60961,12.545879,11.478144811478145,12.145478812145479,23,23,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,5,5,376,471,12.545879,15.715716,14.547881214547882,15.215215215215215,24,24,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,6,6,471,567,15.715716,18.918919,17.18385051718385,18.385051718385053,25,25,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,7,7,567,664,18.918919,22.155489,20.387053720387055,21.454788121454786,25,25,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,8,8,798,916,26.626627,30.563897,29.062395729062395,30.13013013013013,30,30,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,9,9,916,1015,30.563897,33.867201,32.532532532532535,33.333333333333336,25,25,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,10,10,1015,1106,33.867201,36.90357,35.33533533533534,36.40306973640307,23,23,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,11,11,1106,1211,36.90357,40.407074,38.80547213880547,39.47280613947281,27,27,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,12,12,1211,1304,40.407074,43.510177,42.00867534200867,42.67600934267601,24,24,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,13,13,1304,1397,43.510177,46.61328,45.07841174507841,45.745745745745744,23,23,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,14,14,1398,1482,46.646647,49.449449,48.281614948281614,48.948948948948946,21,21,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,15,15,1482,1576,49.449449,52.585919,51.051051051051054,51.98531865198532,24,24,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,16,16,1576,1668,52.585919,55.655656,53.853853853853856,55.05505505505506,23,23,观察到转折状态,{},{}
+stu10_43,masked,pushup,unavailable,matched,17,17,1668,1757,55.655656,58.625292,57.05705705705706,58.12479145812479,22,22,观察到转折状态,{},{}
+stu9_71,clean,squat,review,missed,1,,33,112,1.379195,4.680904,,,25,25,观察到转折状态,{},{}
+stu9_71,clean,squat,review,extra,,1,,,,,5.057048522589543,6.269068416433318,1,1,观察到转折状态,{},{}
+stu9_71,masked,squat,review,missed,1,,33,112,1.379195,4.680904,,,25,22,部分帧不可用,"{""unstable"": 3}",{}
+stu9_71,masked,squat,review,extra,,1,,,,,5.057048522589543,6.269068416433318,1,1,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,1,1,29,187,0.966667,6.233333,5.333333333333333,6.0,39,39,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,2,2,187,367,6.233333,12.233333,8.666666666666666,11.866666666666667,45,45,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,3,3,372,556,12.4,18.533333,16.4,17.6,47,47,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,4,4,556,730,18.533333,24.333333,20.0,23.6,44,44,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,5,5,730,904,24.333333,30.133333,25.733333333333334,29.733333333333334,44,44,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,6,6,904,1089,30.133333,36.3,34.8,35.46666666666667,47,47,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,7,7,1089,1258,36.3,41.933333,37.733333333333334,41.46666666666667,42,42,观察到转折状态,{},{}
+stu6_42,clean,pushup,review,matched,8,8,1261,1624,42.033333,54.133333,44.266666666666666,53.46666666666667,91,91,观察到转折状态,{},{}
+stu6_42,masked,pushup,review,matched,1,1,29,187,0.966667,6.233333,4.933333333333334,6.0,39,39,观察到转折状态,{},{}
+stu6_42,masked,pushup,review,matched,2,2,187,367,6.233333,12.233333,8.666666666666666,11.866666666666667,45,45,观察到转折状态,{},{}
+stu6_42,masked,pushup,review,matched,3,3,372,556,12.4,18.533333,16.4,17.6,47,47,观察到转折状态,{},{}
+stu6_42,masked,pushup,review,matched,4,4,556,730,18.533333,24.333333,20.0,23.6,44,44,观察到转折状态,{},{}
+stu6_42,masked,pushup,review,matched,5,5,730,904,24.333333,30.133333,25.733333333333334,29.733333333333334,44,44,观察到转折状态,{},{}
+stu6_42,masked,pushup,review,missed,6,,904,1089,30.133333,36.3,,,47,46,部分帧不可用,"{""adjust"": 1}",{}
+stu6_42,masked,pushup,review,matched,7,6,1089,1258,36.3,41.933333,38.93333333333333,41.46666666666667,42,42,观察到转折状态,{},{}
+stu6_42,masked,pushup,review,matched,8,7,1261,1624,42.033333,54.133333,44.0,53.46666666666667,91,91,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,1,1,23,63,0.767433,2.1021,1.4681333333333333,2.135466666666667,10,10,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,2,2,69,117,2.3023,3.9039,3.069733333333333,3.7370666666666668,12,12,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,3,3,123,170,4.1041,5.672333,5.071733333333333,5.472133333333334,12,12,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,4,4,178,222,5.939267,7.4074,6.8068,7.2072,11,11,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,5,5,232,281,7.741067,9.376033,8.4084,9.075733333333334,13,13,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,6,6,291,328,9.7097,10.944267,10.143466666666667,10.8108,10,10,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,7,7,336,384,11.2112,12.8128,12.012,12.545866666666667,13,13,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,8,8,387,428,12.9129,14.280933,13.747066666666667,14.280933333333333,11,11,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,9,9,431,478,14.381033,15.949267,15.482133333333334,15.882533333333333,12,12,观察到转折状态,{},{}
+stu6_65,clean,squat,review,matched,10,10,483,538,16.1161,17.951267,17.183833333333332,17.7177,14,14,观察到转折状态,{},{}
+stu6_65,clean,squat,review,missed,11,,541,600,18.051367,20.02,,,15,11,部分帧不可用,"{""adjust"": 1, ""unstable"": 3}",{}
+stu6_65,clean,squat,review,missed,12,,605,640,20.186833,21.354667,,,9,5,部分帧不可用,"{""adjust"": 2, ""unstable"": 2}",{}
+stu6_65,clean,squat,review,missed,13,,647,684,21.588233,22.8228,,,10,8,部分帧不可用,"{""unstable"": 2}",{}
+stu6_65,clean,squat,review,missed,14,,690,733,23.023,24.457767,,,11,8,部分帧不可用,"{""adjust"": 1, ""unstable"": 2}",{}
+stu6_65,clean,squat,review,missed,15,,738,778,24.6246,25.959267,,,10,7,部分帧不可用,"{""unstable"": 3}",{}
+stu6_65,clean,squat,review,missed,16,,781,814,26.059367,27.160467,,,8,2,部分帧不可用,"{""adjust"": 2, ""unstable"": 4}",{}
+stu6_65,clean,squat,review,missed,17,,822,859,27.4274,28.661967,,,10,4,部分帧不可用,"{""adjust"": 1, ""unstable"": 5}",{}
+stu6_65,clean,squat,review,missed,18,,865,900,28.862167,30.03,,,9,7,部分帧不可用,"{""unstable"": 2}",{}
+stu6_65,clean,squat,review,missed,19,,907,949,30.263567,31.664967,,,11,7,部分帧不可用,"{""unstable"": 4}",{}
+stu6_65,masked,squat,review,matched,1,1,23,63,0.767433,2.1021,1.4681333333333333,2.135466666666667,10,10,观察到转折状态,{},{}
+stu6_65,masked,squat,review,matched,2,2,69,117,2.3023,3.9039,3.2032,3.7370666666666668,12,12,观察到转折状态,{},{}
+stu6_65,masked,squat,review,matched,3,3,123,170,4.1041,5.672333,5.071733333333333,5.472133333333334,12,12,观察到转折状态,{},{}
+stu6_65,masked,squat,review,matched,4,4,178,222,5.939267,7.4074,6.8068,7.3406666666666665,11,11,观察到转折状态,{},{}
+stu6_65,masked,squat,review,missed,5,,232,281,7.741067,9.376033,,,13,10,部分帧不可用,"{""unstable"": 3}",{}
+stu6_65,masked,squat,review,matched,6,5,291,328,9.7097,10.944267,10.276933333333334,10.8108,10,10,观察到转折状态,{},{}
+stu6_65,masked,squat,review,missed,7,,336,384,11.2112,12.8128,,,13,8,部分帧不可用,"{""unstable"": 5}",{}
+stu6_65,masked,squat,review,missed,8,,387,428,12.9129,14.280933,,,11,6,部分帧不可用,"{""unstable"": 5}",{}
+stu6_65,masked,squat,review,matched,9,6,431,478,14.381033,15.949267,15.482133333333334,15.882533333333333,12,12,观察到转折状态,{},{}
+stu6_65,masked,squat,review,matched,10,7,483,538,16.1161,17.951267,17.183833333333332,17.7177,14,14,观察到转折状态,{},{}
+stu6_65,masked,squat,review,missed,11,,541,600,18.051367,20.02,,,15,10,部分帧不可用,"{""unstable"": 5}",{}
+stu6_65,masked,squat,review,missed,12,,605,640,20.186833,21.354667,,,9,1,部分帧不可用,"{""adjust"": 2, ""unstable"": 6}",{}
+stu6_65,masked,squat,review,missed,13,,647,684,21.588233,22.8228,,,10,6,部分帧不可用,"{""unstable"": 4}",{}
+stu6_65,masked,squat,review,missed,14,,690,733,23.023,24.457767,,,11,6,部分帧不可用,"{""adjust"": 1, ""unstable"": 4}",{}
+stu6_65,masked,squat,review,missed,15,,738,778,24.6246,25.959267,,,10,6,部分帧不可用,"{""unstable"": 4}",{}
+stu6_65,masked,squat,review,missed,16,,781,814,26.059367,27.160467,,,8,2,部分帧不可用,"{""adjust"": 2, ""unstable"": 4}",{}
+stu6_65,masked,squat,review,missed,17,,822,859,27.4274,28.661967,,,10,3,部分帧不可用,"{""adjust"": 1, ""unstable"": 6}",{}
+stu6_65,masked,squat,review,missed,18,,865,900,28.862167,30.03,,,9,3,部分帧不可用,"{""adjust"": 1, ""unstable"": 5}",{}
+stu6_65,masked,squat,review,missed,19,,907,949,30.263567,31.664967,,,11,7,部分帧不可用,"{""unstable"": 4}",{}
+stu5_68,clean,squat,unavailable,matched,1,1,150,208,5.005,6.940267,5.872533333333333,6.539866666666667,15,15,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,2,2,208,260,6.940267,8.675333,7.741066666666667,8.274933333333333,14,14,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,3,3,260,315,8.675333,10.5105,9.743066666666667,10.276933333333334,14,14,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,4,4,315,365,10.5105,12.178833,11.478133333333334,12.145466666666668,13,13,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,5,5,365,427,12.178833,14.247567,13.346666666666666,13.880533333333334,15,15,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,6,6,427,479,14.247567,15.982633,15.2152,15.749066666666666,13,13,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,7,7,479,533,15.982633,17.784433,17.050366666666665,17.584233333333334,14,14,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,8,8,533,588,17.784433,19.6196,18.785433333333334,19.452766666666665,14,14,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,9,9,588,643,19.6196,21.454767,20.653966666666665,21.3213,14,14,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,matched,10,10,643,696,21.454767,23.2232,22.5225,23.056366666666666,14,14,观察到转折状态,{},{}
+stu5_68,clean,squat,unavailable,missed,11,,912,955,30.4304,31.865167,,,11,5,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,clean,squat,unavailable,missed,12,,955,993,31.865167,33.1331,,,10,2,部分帧不可用,"{""unstable"": 8}",{}
+stu5_68,clean,squat,unavailable,missed,13,,993,1024,33.1331,34.167467,,,8,2,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,clean,squat,unavailable,missed,14,,1024,1060,34.167467,35.368667,,,9,3,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,clean,squat,unavailable,missed,15,,1060,1093,35.368667,36.469767,,,8,3,部分帧不可用,"{""unstable"": 5}",{}
+stu5_68,clean,squat,unavailable,missed,16,,1093,1130,36.469767,37.704333,,,9,3,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,clean,squat,unavailable,missed,17,,1130,1166,37.704333,38.905533,,,9,3,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,clean,squat,unavailable,missed,18,,1166,1200,38.905533,40.04,,,9,2,部分帧不可用,"{""unstable"": 7}",{}
+stu5_68,clean,squat,unavailable,missed,19,,1200,1231,40.04,41.074367,,,8,3,部分帧不可用,"{""unstable"": 5}",{}
+stu5_68,clean,squat,unavailable,missed,20,,1231,1274,41.074367,42.509133,,,11,3,部分帧不可用,"{""unstable"": 8}",{}
+stu5_68,masked,squat,unavailable,matched,1,1,150,208,5.005,6.940267,5.872533333333333,6.539866666666667,15,15,观察到转折状态,{},{}
+stu5_68,masked,squat,unavailable,matched,2,2,208,260,6.940267,8.675333,7.741066666666667,8.274933333333333,14,14,观察到转折状态,{},{}
+stu5_68,masked,squat,unavailable,matched,3,3,260,315,8.675333,10.5105,9.743066666666667,10.276933333333334,14,14,观察到转折状态,{},{}
+stu5_68,masked,squat,unavailable,matched,4,4,315,365,10.5105,12.178833,11.478133333333334,12.145466666666668,13,13,观察到转折状态,{},{}
+stu5_68,masked,squat,unavailable,missed,5,,365,427,12.178833,14.247567,,,15,10,部分帧不可用,"{""unstable"": 5}",{}
+stu5_68,masked,squat,unavailable,matched,6,5,427,479,14.247567,15.982633,15.2152,15.749066666666666,13,13,观察到转折状态,{},{}
+stu5_68,masked,squat,unavailable,missed,7,,479,533,15.982633,17.784433,,,14,11,部分帧不可用,"{""unstable"": 3}",{}
+stu5_68,masked,squat,unavailable,matched,8,6,533,588,17.784433,19.6196,18.785433333333334,19.452766666666665,14,14,观察到转折状态,{},{}
+stu5_68,masked,squat,unavailable,missed,9,,588,643,19.6196,21.454767,,,14,11,部分帧不可用,"{""unstable"": 3}",{}
+stu5_68,masked,squat,unavailable,matched,10,7,643,696,21.454767,23.2232,22.5225,23.056366666666666,14,11,部分帧不可用,"{""unstable"": 3}",{}
+stu5_68,masked,squat,unavailable,missed,11,,912,955,30.4304,31.865167,,,11,5,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,masked,squat,unavailable,missed,12,,955,993,31.865167,33.1331,,,10,2,部分帧不可用,"{""unstable"": 8}",{}
+stu5_68,masked,squat,unavailable,missed,13,,993,1024,33.1331,34.167467,,,8,2,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,masked,squat,unavailable,missed,14,,1024,1060,34.167467,35.368667,,,9,3,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,masked,squat,unavailable,missed,15,,1060,1093,35.368667,36.469767,,,8,3,部分帧不可用,"{""unstable"": 5}",{}
+stu5_68,masked,squat,unavailable,missed,16,,1093,1130,36.469767,37.704333,,,9,3,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,masked,squat,unavailable,missed,17,,1130,1166,37.704333,38.905533,,,9,3,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,masked,squat,unavailable,missed,18,,1166,1200,38.905533,40.04,,,9,3,部分帧不可用,"{""unstable"": 6}",{}
+stu5_68,masked,squat,unavailable,missed,19,,1200,1231,40.04,41.074367,,,8,3,部分帧不可用,"{""unstable"": 5}",{}
+stu5_68,masked,squat,unavailable,missed,20,,1231,1274,41.074367,42.509133,,,11,3,部分帧不可用,"{""unstable"": 8}",{}
+stu6_39,clean,pushup,unavailable,missed,1,,642,690,21.4,23.0,,,12,6,部分帧不可用,"{""adjust"": 2, ""occluded"": 2, ""unstable"": 2}","{""脚踝"": 2}"
+stu6_39,clean,pushup,unavailable,missed,2,,691,724,23.033333,24.133333,,,9,1,部分帧不可用,"{""occluded"": 8}","{""脚踝"": 8}"
+stu6_39,clean,pushup,unavailable,missed,3,,724,753,24.133333,25.1,,,8,1,部分帧不可用,"{""no_person"": 1, ""occluded"": 6}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 7, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,4,,753,785,25.1,26.166667,,,8,0,无有效帧,"{""no_person"": 1, ""occluded"": 7}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 8, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,5,,785,810,26.166667,27.0,,,6,2,部分帧不可用,"{""no_person"": 1, ""occluded"": 3}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 4, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,6,,810,840,27.0,28.0,,,8,7,部分帧不可用,"{""occluded"": 1}","{""脚踝"": 1}"
+stu6_39,clean,pushup,unavailable,missed,7,,840,867,28.0,28.9,,,7,1,部分帧不可用,"{""no_person"": 1, ""occluded"": 5}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 6, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,8,,867,893,28.9,29.766667,,,7,3,部分帧不可用,"{""occluded"": 4}","{""脚踝"": 4}"
+stu6_39,clean,pushup,unavailable,missed,9,,893,924,29.766667,30.8,,,8,6,部分帧不可用,"{""occluded"": 2}","{""脚踝"": 2}"
+stu6_39,clean,pushup,unavailable,missed,10,,924,950,30.8,31.666667,,,7,0,无有效帧,"{""occluded"": 7}","{""脚踝"": 7}"
+stu6_39,clean,pushup,unavailable,missed,11,,951,978,31.7,32.6,,,7,4,部分帧不可用,"{""occluded"": 3}","{""脚踝"": 3}"
+stu6_39,clean,pushup,unavailable,missed,12,,978,1005,32.6,33.5,,,7,2,部分帧不可用,"{""occluded"": 5}","{""脚踝"": 5}"
+stu6_39,clean,pushup,unavailable,missed,13,,1007,1030,33.566667,34.333333,,,6,2,部分帧不可用,"{""occluded"": 3, ""unstable"": 1}","{""脚踝"": 3}"
+stu6_39,clean,pushup,unavailable,missed,14,,1031,1056,34.366667,35.2,,,7,0,无有效帧,"{""occluded"": 7}","{""脚踝"": 7}"
+stu6_39,clean,pushup,unavailable,missed,15,,1056,1083,35.2,36.1,,,7,0,无有效帧,"{""occluded"": 7}","{""脚踝"": 7}"
+stu6_39,clean,pushup,unavailable,missed,16,,1083,1113,36.1,37.1,,,8,2,部分帧不可用,"{""no_person"": 2, ""occluded"": 4}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 6, ""髋部"": 2}"
+stu6_39,clean,pushup,unavailable,missed,17,,1114,1139,37.133333,37.966667,,,6,1,部分帧不可用,"{""occluded"": 5}","{""脚踝"": 5}"
+stu6_39,clean,pushup,unavailable,missed,18,,1140,1163,38.0,38.766667,,,6,3,部分帧不可用,"{""occluded"": 3}","{""脚踝"": 3}"
+stu6_39,clean,pushup,unavailable,missed,19,,1163,1188,38.766667,39.6,,,7,6,部分帧不可用,"{""adjust"": 1}",{}
+stu6_39,clean,pushup,unavailable,missed,20,,1190,1215,39.666667,40.5,,,6,3,部分帧不可用,"{""occluded"": 3}","{""脚踝"": 3}"
+stu6_39,clean,pushup,unavailable,missed,21,,1218,1242,40.6,41.4,,,6,3,部分帧不可用,"{""no_person"": 1, ""occluded"": 1, ""unstable"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,22,,1244,1267,41.466667,42.233333,,,6,4,部分帧不可用,"{""no_person"": 1, ""occluded"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,23,,1269,1291,42.3,43.033333,,,5,2,部分帧不可用,"{""no_person"": 1, ""occluded"": 2}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 3, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,24,,1293,1319,43.1,43.966667,,,6,4,部分帧不可用,"{""no_person"": 1, ""occluded"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu6_39,clean,pushup,unavailable,missed,25,,1320,1350,44.0,45.0,,,8,4,部分帧不可用,"{""no_person"": 2, ""occluded"": 2}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 4, ""髋部"": 2}"
+stu6_39,clean,pushup,unavailable,missed,26,,1351,1376,45.033333,45.866667,,,7,1,部分帧不可用,"{""occluded"": 6}","{""脚踝"": 6}"
+stu6_39,clean,pushup,unavailable,missed,27,,1377,1400,45.9,46.666667,,,6,4,部分帧不可用,"{""occluded"": 2}","{""脚踝"": 2}"
+stu6_39,clean,pushup,unavailable,missed,28,,1402,1424,46.733333,47.466667,,,6,6,未见已确认转折,{},{}
+stu6_39,clean,pushup,unavailable,matched,29,1,1424,1449,47.466667,48.3,47.86666666666667,48.266666666666666,7,7,观察到转折状态,{},{}
+stu6_39,masked,pushup,unavailable,missed,1,,642,690,21.4,23.0,,,12,1,部分帧不可用,"{""no_person"": 3, ""occluded"": 7, ""unstable"": 1}","{""手肘"": 3, ""手腕"": 3, ""肩部"": 3, ""脚踝"": 10, ""髋部"": 3}"
+stu6_39,masked,pushup,unavailable,missed,2,,691,724,23.033333,24.133333,,,9,5,部分帧不可用,"{""occluded"": 4}","{""脚踝"": 4}"
+stu6_39,masked,pushup,unavailable,missed,3,,724,753,24.133333,25.1,,,8,2,部分帧不可用,"{""no_person"": 4, ""occluded"": 2}","{""手肘"": 4, ""手腕"": 4, ""肩部"": 4, ""脚踝"": 6, ""髋部"": 4}"
+stu6_39,masked,pushup,unavailable,missed,4,,753,785,25.1,26.166667,,,8,0,无有效帧,"{""no_person"": 2, ""occluded"": 6}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 8, ""髋部"": 2}"
+stu6_39,masked,pushup,unavailable,missed,5,,785,810,26.166667,27.0,,,6,3,部分帧不可用,"{""no_person"": 1, ""occluded"": 2}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 3, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,matched,6,1,810,840,27.0,28.0,27.466666666666665,27.866666666666667,8,7,部分帧不可用,"{""adjust"": 1}",{}
+stu6_39,masked,pushup,unavailable,missed,7,,840,867,28.0,28.9,,,7,2,部分帧不可用,"{""adjust"": 1, ""no_person"": 1, ""occluded"": 3}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 4, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,8,,867,893,28.9,29.766667,,,7,1,部分帧不可用,"{""occluded"": 6}","{""脚踝"": 6}"
+stu6_39,masked,pushup,unavailable,missed,9,,893,924,29.766667,30.8,,,8,7,部分帧不可用,"{""occluded"": 1}","{""脚踝"": 1}"
+stu6_39,masked,pushup,unavailable,missed,10,,924,950,30.8,31.666667,,,7,0,无有效帧,"{""no_person"": 2, ""occluded"": 5}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 7, ""髋部"": 2}"
+stu6_39,masked,pushup,unavailable,missed,11,,951,978,31.7,32.6,,,7,4,部分帧不可用,"{""occluded"": 3}","{""脚踝"": 3}"
+stu6_39,masked,pushup,unavailable,missed,12,,978,1005,32.6,33.5,,,7,2,部分帧不可用,"{""no_person"": 1, ""occluded"": 4}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 5, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,13,,1007,1030,33.566667,34.333333,,,6,3,部分帧不可用,"{""no_person"": 1, ""occluded"": 2}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 3, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,14,,1031,1056,34.366667,35.2,,,7,6,部分帧不可用,"{""adjust"": 1}",{}
+stu6_39,masked,pushup,unavailable,missed,15,,1056,1083,35.2,36.1,,,7,5,部分帧不可用,"{""adjust"": 1, ""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,16,,1083,1113,36.1,37.1,,,8,5,部分帧不可用,"{""adjust"": 2, ""no_person"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,17,,1114,1139,37.133333,37.966667,,,6,3,部分帧不可用,"{""adjust"": 1, ""no_person"": 1, ""occluded"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,18,,1140,1163,38.0,38.766667,,,6,4,部分帧不可用,"{""occluded"": 2}","{""脚踝"": 2}"
+stu6_39,masked,pushup,unavailable,missed,19,,1163,1188,38.766667,39.6,,,7,7,未见起势状态,{},{}
+stu6_39,masked,pushup,unavailable,missed,20,,1190,1215,39.666667,40.5,,,6,3,部分帧不可用,"{""occluded"": 3}","{""脚踝"": 3}"
+stu6_39,masked,pushup,unavailable,missed,21,,1218,1242,40.6,41.4,,,6,4,部分帧不可用,"{""no_person"": 1, ""unstable"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 1, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,22,,1244,1267,41.466667,42.233333,,,6,4,部分帧不可用,"{""no_person"": 1, ""occluded"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,23,,1269,1291,42.3,43.033333,,,5,2,部分帧不可用,"{""no_person"": 1, ""occluded"": 2}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 3, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,24,,1293,1319,43.1,43.966667,,,6,4,部分帧不可用,"{""no_person"": 1, ""occluded"": 1}","{""手肘"": 1, ""手腕"": 1, ""肩部"": 1, ""脚踝"": 2, ""髋部"": 1}"
+stu6_39,masked,pushup,unavailable,missed,25,,1320,1350,44.0,45.0,,,8,4,部分帧不可用,"{""no_person"": 2, ""occluded"": 2}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 4, ""髋部"": 2}"
+stu6_39,masked,pushup,unavailable,missed,26,,1351,1376,45.033333,45.866667,,,7,6,部分帧不可用,"{""occluded"": 1}","{""脚踝"": 1}"
+stu6_39,masked,pushup,unavailable,missed,27,,1377,1400,45.9,46.666667,,,6,3,部分帧不可用,"{""occluded"": 3}","{""脚踝"": 3}"
+stu6_39,masked,pushup,unavailable,missed,28,,1402,1424,46.733333,47.466667,,,6,3,部分帧不可用,"{""no_person"": 2, ""occluded"": 1}","{""手肘"": 2, ""手腕"": 2, ""肩部"": 2, ""脚踝"": 3, ""髋部"": 2}"
+stu6_39,masked,pushup,unavailable,missed,29,,1424,1449,47.466667,48.3,,,7,7,未见起势状态,{},{}
+train2659,clean,pushup,unavailable,missed,1,,6,54,0.2,1.8,,,12,0,无有效帧,"{""no_person"": 3, ""out_of_frame"": 9}","{""手肘"": 4, ""手腕"": 12, ""肩部"": 3, ""脚踝"": 12, ""髋部"": 4}"
+train2659,clean,pushup,unavailable,missed,2,,57,150,1.9,5.0,,,23,0,无有效帧,"{""no_person"": 12, ""out_of_frame"": 11}","{""手肘"": 18, ""手腕"": 23, ""肩部"": 12, ""脚踝"": 23, ""髋部"": 12}"
+train2659,clean,pushup,unavailable,missed,3,,153,217,5.1,7.233333,,,16,0,无有效帧,"{""no_person"": 3, ""occluded"": 5, ""out_of_frame"": 8}","{""手肘"": 9, ""手腕"": 16, ""肩部"": 3, ""脚踝"": 16, ""髋部"": 3}"
+train2659,clean,pushup,unavailable,missed,4,,222,288,7.4,9.6,,,17,0,无有效帧,"{""no_person"": 3, ""occluded"": 2, ""out_of_frame"": 12}","{""手肘"": 10, ""手腕"": 17, ""肩部"": 3, ""脚踝"": 17, ""髋部"": 3}"
+train2659,masked,pushup,unavailable,missed,1,,6,54,0.2,1.8,,,12,0,无有效帧,"{""no_person"": 4, ""out_of_frame"": 8}","{""手肘"": 4, ""手腕"": 12, ""肩部"": 4, ""脚踝"": 12, ""髋部"": 4}"
+train2659,masked,pushup,unavailable,missed,2,,57,150,1.9,5.0,,,23,0,无有效帧,"{""no_person"": 12, ""out_of_frame"": 11}","{""手肘"": 13, ""手腕"": 23, ""肩部"": 12, ""脚踝"": 23, ""髋部"": 12}"
+train2659,masked,pushup,unavailable,missed,3,,153,217,5.1,7.233333,,,16,0,无有效帧,"{""no_person"": 3, ""occluded"": 5, ""out_of_frame"": 8}","{""手肘"": 8, ""手腕"": 16, ""肩部"": 3, ""脚踝"": 16, ""髋部"": 3}"
+train2659,masked,pushup,unavailable,missed,4,,222,288,7.4,9.6,,,17,0,无有效帧,"{""no_person"": 3, ""occluded"": 4, ""out_of_frame"": 10}","{""手肘"": 13, ""手腕"": 17, ""肩部"": 3, ""脚踝"": 17, ""髋部"": 3}"
+stu4_68,clean,squat,unavailable,missed,1,,387,501,12.9,16.7,,,29,12,部分帧不可用,"{""adjust"": 3, ""no_person"": 13, ""occluded"": 1}","{""肩部"": 13, ""脚踝"": 14, ""膝盖"": 13, ""髋部"": 13}"
+stu4_68,clean,squat,unavailable,missed,2,,585,689,19.5,22.966667,,,26,15,部分帧不可用,"{""no_person"": 9, ""occluded"": 1, ""unstable"": 1}","{""肩部"": 9, ""脚踝"": 9, ""膝盖"": 10, ""髋部"": 9}"
+stu4_68,clean,squat,unavailable,missed,3,,757,859,25.233333,28.633333,,,25,11,部分帧不可用,"{""no_person"": 7, ""occluded"": 6, ""unstable"": 1}","{""肩部"": 7, ""脚踝"": 7, ""膝盖"": 13, ""髋部"": 7}"
+stu4_68,clean,squat,unavailable,missed,4,,899,1008,29.966667,33.6,,,28,24,部分帧不可用,"{""no_person"": 2, ""occluded"": 2}","{""肩部"": 2, ""脚踝"": 2, ""膝盖"": 4, ""髋部"": 2}"
+stu4_68,clean,squat,unavailable,missed,5,,1074,1196,35.8,39.866667,,,31,17,部分帧不可用,"{""no_person"": 9, ""occluded"": 5}","{""肩部"": 9, ""脚踝"": 10, ""膝盖"": 14, ""髋部"": 9}"
+stu4_68,masked,squat,unavailable,missed,1,,387,501,12.9,16.7,,,29,12,部分帧不可用,"{""no_person"": 13, ""occluded"": 4}","{""肩部"": 13, ""脚踝"": 14, ""膝盖"": 17, ""髋部"": 13}"
+stu4_68,masked,squat,unavailable,missed,2,,585,689,19.5,22.966667,,,26,15,部分帧不可用,"{""no_person"": 9, ""occluded"": 1, ""unstable"": 1}","{""肩部"": 9, ""脚踝"": 9, ""膝盖"": 10, ""髋部"": 9}"
+stu4_68,masked,squat,unavailable,missed,3,,757,859,25.233333,28.633333,,,25,15,部分帧不可用,"{""no_person"": 1, ""occluded"": 9}","{""肩部"": 1, ""脚踝"": 8, ""膝盖"": 9, ""髋部"": 1}"
+stu4_68,masked,squat,unavailable,missed,4,,899,1008,29.966667,33.6,,,28,13,部分帧不可用,"{""no_person"": 11, ""occluded"": 4}","{""肩部"": 11, ""脚踝"": 11, ""膝盖"": 15, ""髋部"": 11}"
+stu4_68,masked,squat,unavailable,missed,5,,1074,1196,35.8,39.866667,,,31,4,部分帧不可用,"{""no_person"": 10, ""occluded"": 8, ""unstable"": 9}","{""肩部"": 10, ""脚踝"": 13, ""膝盖"": 18, ""髋部"": 10}"
+train3899,clean,squat,review,missed,1,,5,89,0.166833,2.969633,,,21,21,未见已确认转折,{},{}
+train3899,clean,squat,review,matched,2,1,89,239,2.969633,7.974633,5.872533333333333,6.8068,37,37,观察到转折状态,{},{}
+train3899,masked,squat,review,missed,1,,5,89,0.166833,2.969633,,,21,21,未见已确认转折,{},{}
+train3899,masked,squat,review,matched,2,1,89,239,2.969633,7.974633,5.872533333333333,6.8068,37,37,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,1,1,37,82,1.48,3.28,2.0,2.52,14,14,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,2,2,82,132,3.28,5.28,3.88,4.4,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,3,3,132,196,5.28,7.84,5.88,6.4,19,19,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,4,4,196,244,7.84,9.76,8.12,8.68,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,5,5,244,295,9.76,11.8,10.12,10.68,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,6,6,295,340,11.8,13.6,12.0,12.52,14,14,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,7,7,340,388,13.6,15.52,14.0,14.52,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,8,8,388,437,15.52,17.48,16.0,16.52,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,9,9,437,490,17.48,19.6,17.88,18.4,17,17,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,10,10,490,535,19.6,21.4,19.72,20.28,14,14,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,11,11,535,581,21.4,23.24,21.88,22.4,14,14,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,12,12,581,628,23.24,25.12,23.88,24.4,14,14,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,13,13,628,681,25.12,27.24,25.88,26.4,16,16,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,14,14,681,732,27.24,29.28,27.88,28.4,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,15,15,732,795,29.28,31.8,29.88,30.52,19,19,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,16,16,795,845,31.8,33.8,32.28,32.8,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,17,17,845,896,33.8,35.84,34.28,34.8,15,15,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,18,18,896,947,35.84,37.88,36.28,36.8,16,16,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,matched,19,19,947,999,37.88,39.96,38.28,38.8,16,16,观察到转折状态,{},{}
+stu8_46,clean,pushup,review,extra,,20,,,,,40.28,40.8,1,1,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,1,1,37,82,1.48,3.28,2.0,2.52,14,14,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,2,2,82,132,3.28,5.28,3.88,4.4,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,3,3,132,196,5.28,7.84,5.88,6.4,19,19,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,4,4,196,244,7.84,9.76,8.12,8.68,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,5,5,244,295,9.76,11.8,10.12,10.68,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,6,6,295,340,11.8,13.6,12.0,12.52,14,14,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,7,7,340,388,13.6,15.52,14.0,14.52,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,8,8,388,437,15.52,17.48,16.0,16.52,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,9,9,437,490,17.48,19.6,17.88,18.4,17,17,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,10,10,490,535,19.6,21.4,19.72,20.28,14,14,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,11,11,535,581,21.4,23.24,21.88,22.4,14,14,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,12,12,581,628,23.24,25.12,23.88,24.4,14,14,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,13,13,628,681,25.12,27.24,25.88,26.4,16,16,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,14,14,681,732,27.24,29.28,27.88,28.4,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,15,15,732,795,29.28,31.8,29.88,30.52,19,19,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,16,16,795,845,31.8,33.8,32.28,32.8,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,17,17,845,896,33.8,35.84,34.28,34.8,15,15,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,18,18,896,947,35.84,37.88,36.28,36.8,16,16,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,matched,19,19,947,999,37.88,39.96,38.28,38.8,16,16,观察到转折状态,{},{}
+stu8_46,masked,pushup,review,extra,,20,,,,,40.28,40.8,1,1,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,missed,1,,84,104,2.8,3.466667,,,6,6,未见起势状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,2,1,105,132,3.5,4.4,4.0,4.533333333333333,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,3,2,132,156,4.4,5.2,4.933333333333334,5.2,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,4,3,156,187,5.2,6.233333,5.733333333333333,6.133333333333334,8,8,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,5,4,188,214,6.266667,7.133333,6.666666666666667,7.066666666666666,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,6,5,215,241,7.166667,8.033333,7.6,8.0,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,7,6,242,266,8.066667,8.866667,8.4,8.8,6,6,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,8,7,267,292,8.9,9.733333,9.333333333333334,9.6,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,missed,9,,293,319,9.766667,10.633333,,,6,6,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,matched,10,8,321,343,10.7,11.433333,11.066666666666666,11.333333333333334,5,5,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,11,9,344,366,11.466667,12.2,11.866666666666667,12.266666666666667,6,6,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,12,10,368,396,12.266667,13.2,12.8,13.2,8,8,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,13,11,397,423,13.233333,14.1,13.6,14.0,6,6,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,14,12,424,452,14.133333,15.066667,14.533333333333333,14.933333333333334,8,8,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,missed,15,,454,476,15.133333,15.866667,,,6,6,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,missed,16,,476,502,15.866667,16.733333,,,7,7,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,missed,17,,504,529,16.8,17.633333,,,7,7,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,missed,18,,531,556,17.7,18.533333,,,7,7,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,matched,19,13,557,584,18.566667,19.466667,18.933333333333334,19.333333333333332,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,20,14,587,607,19.566667,20.233333,19.866666666666667,20.266666666666666,5,5,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,21,15,609,639,20.3,21.3,20.8,21.2,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,22,16,642,663,21.4,22.1,21.733333333333334,22.133333333333333,5,5,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,23,17,664,697,22.133333,23.233333,22.666666666666668,23.066666666666666,9,9,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,24,18,698,724,23.266667,24.133333,23.6,24.133333333333333,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,25,19,728,759,24.266667,25.3,24.666666666666668,25.066666666666666,8,8,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,26,20,759,787,25.3,26.233333,25.733333333333334,26.133333333333333,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,27,21,789,817,26.3,27.233333,26.8,27.2,7,7,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,28,22,818,850,27.266667,28.333333,27.733333333333334,28.4,8,8,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,29,23,853,888,28.433333,29.6,29.066666666666666,29.6,9,9,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,missed,30,,889,935,29.633333,31.166667,,,11,11,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,matched,31,24,937,976,31.233333,32.533333,31.733333333333334,32.4,10,10,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,32,25,979,1019,32.633333,33.966667,33.2,33.733333333333334,10,10,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,matched,33,26,1019,1096,33.966667,36.533333,35.06666666666667,36.4,20,20,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,missed,34,,1324,1391,44.133333,46.366667,,,17,17,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,missed,35,,1394,1436,46.466667,47.866667,,,11,11,未见已确认转折,{},{}
+stu4_47,clean,pushup,unavailable,matched,36,27,1440,1528,48.0,50.933333,49.6,50.666666666666664,23,23,观察到转折状态,{},{}
+stu4_47,clean,pushup,unavailable,missed,37,,1533,1623,51.1,54.1,,,22,22,未见已确认转折,{},{}
+stu4_47,masked,pushup,unavailable,missed,1,,84,104,2.8,3.466667,,,6,6,未见起势状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,2,1,105,132,3.5,4.4,4.0,4.4,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,3,2,132,156,4.4,5.2,4.933333333333334,5.2,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,4,3,156,187,5.2,6.233333,5.866666666666666,6.133333333333334,8,8,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,5,4,188,214,6.266667,7.133333,6.666666666666667,7.066666666666666,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,6,5,215,241,7.166667,8.033333,7.466666666666667,8.0,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,7,6,242,266,8.066667,8.866667,8.4,8.8,6,6,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,8,7,267,292,8.9,9.733333,9.2,9.6,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,9,8,293,319,9.766667,10.633333,10.133333333333333,10.533333333333333,6,6,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,missed,10,,321,343,10.7,11.433333,,,5,5,未见已确认转折,{},{}
+stu4_47,masked,pushup,unavailable,matched,11,9,344,366,11.466667,12.2,11.866666666666667,12.266666666666667,6,6,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,12,10,368,396,12.266667,13.2,12.8,14.0,8,8,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,missed,13,,397,423,13.233333,14.1,,,6,6,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,14,11,424,452,14.133333,15.066667,14.533333333333333,14.933333333333334,8,8,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,15,12,454,476,15.133333,15.866667,15.466666666666667,15.733333333333333,6,6,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,missed,16,,476,502,15.866667,16.733333,,,7,7,未见已确认转折,{},{}
+stu4_47,masked,pushup,unavailable,missed,17,,504,529,16.8,17.633333,,,7,7,未见已确认转折,{},{}
+stu4_47,masked,pushup,unavailable,missed,18,,531,556,17.7,18.533333,,,7,7,未见已确认转折,{},{}
+stu4_47,masked,pushup,unavailable,matched,19,13,557,584,18.566667,19.466667,18.933333333333334,19.333333333333332,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,20,14,587,607,19.566667,20.233333,19.866666666666667,20.266666666666666,5,5,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,21,15,609,639,20.3,21.3,20.933333333333334,21.2,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,22,16,642,663,21.4,22.1,21.733333333333334,22.133333333333333,5,5,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,23,17,664,697,22.133333,23.233333,22.666666666666668,23.066666666666666,9,9,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,24,18,698,724,23.266667,24.133333,23.6,24.133333333333333,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,25,19,728,759,24.266667,25.3,24.666666666666668,25.066666666666666,8,8,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,26,20,759,787,25.3,26.233333,25.6,26.133333333333333,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,27,21,789,817,26.3,27.233333,26.8,27.066666666666666,7,7,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,28,22,818,850,27.266667,28.333333,27.733333333333334,28.4,8,8,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,29,23,853,888,28.433333,29.6,29.066666666666666,29.6,9,9,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,missed,30,,889,935,29.633333,31.166667,,,11,11,未见已确认转折,{},{}
+stu4_47,masked,pushup,unavailable,matched,31,24,937,976,31.233333,32.533333,31.733333333333334,32.4,10,10,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,32,25,979,1019,32.633333,33.966667,33.2,33.733333333333334,10,10,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,33,26,1019,1096,33.966667,36.533333,35.06666666666667,36.4,20,20,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,missed,34,,1324,1391,44.133333,46.366667,,,17,17,未见已确认转折,{},{}
+stu4_47,masked,pushup,unavailable,matched,35,27,1394,1436,46.466667,47.866667,47.2,48.13333333333333,11,11,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,matched,36,28,1440,1528,48.0,50.933333,49.6,50.53333333333333,23,23,观察到转折状态,{},{}
+stu4_47,masked,pushup,unavailable,missed,37,,1533,1623,51.1,54.1,,,22,22,未见已确认转折,{},{}

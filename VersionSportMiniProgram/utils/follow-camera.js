@@ -2,6 +2,7 @@ const session = require('../core/session.js')
 const { hasConsent } = require('./privacy.js')
 const { openExerciseSocket } = require('./websocket.js')
 const { exerciseLabelMap } = require('./exercises.js')
+const { SETTLE_MS, frameInterval, adaptStream } = require('./capture-view.js')
 
 const HEADER_BYTES = 24
 const MAX_IN_FLIGHT = 2
@@ -88,15 +89,16 @@ function encodeFrame(frame, { seq, captureMs, planId, groupIndex, work }, maxSid
 }
 
 // 每次进入或恢复一组都新建连接。等待表只存帧编号、采样时间和阶段，不缓存相机画面。
-function openFollowCamera({ exerciseType, planId, groupIndex, token, onResult, onError }) {
+function openFollowCamera({ exerciseType, planId, groupIndex, token, onResult, onError, onLatency }) {
   const owner = session.getUserId()
-  const interval = exerciseType === 'jumping_jack' ? 65 : 85
+  const interval = frameInterval(exerciseType)
   const pending = new Map()
   let socket, listener, timer, finishing, resolveFinish
   let deadline = Infinity
   let closed = false, work = false
   let firstAt = null, lastAt = null, seq = 0, delivered = 0
-  let maxSide = 384, slow = 0, fast = 0
+  let supportsFinish = false, settling = false, sentWork = false
+  const stream = { maxSide: 384, slow: 0, fast: 0 }
 
   function stopFrames() {
     const current = listener
@@ -156,7 +158,8 @@ function openFollowCamera({ exerciseType, planId, groupIndex, token, onResult, o
     if (captureMs > 86400000) return fail('本次识别时间过长，请重新进入')
     lastAt = now
     try {
-      const data = encodeFrame(frame, { seq: ++seq, captureMs, planId, groupIndex, work }, maxSide)
+      const data = encodeFrame(frame, { seq: ++seq, captureMs, planId, groupIndex, work }, stream.maxSide)
+      if (work) sentWork = true
       pending.set(seq, { captureMs, work, sentAt: now })
       socket.send({ data, fail: () => fail('相机画面发送失败，请检查网络') })
     } catch (error) {
@@ -174,26 +177,50 @@ function openFollowCamera({ exerciseType, planId, groupIndex, token, onResult, o
     }
   }
 
+  function control(message) {
+    try {
+      socket.send({ data: JSON.stringify(message), fail: () => fail('成绩确认失败，请检查网络') })
+    } catch (error) {
+      fail('成绩确认失败，请检查网络')
+    }
+  }
+
+  function requestSettlement() {
+    if (!supportsFinish || !sentWork) return close()
+    if (settling || !allowed()) return
+    settling = true
+    control({ type: 'finish', seq })
+  }
+
   function receive(message) {
     if (!allowed() || !message) return
     if (message.type === 'error') return fail(message.message || '动作识别失败')
+    if (message.type === 'final_result') {
+      if (settling && message.seq === seq && message.work === true && message.capture_ms === lastAt - firstAt) {
+        onResult(message, Date.now() - lastAt)
+        close()
+      }
+      return
+    }
     if (message.type !== 'analysis_result') return
     const sent = pending.get(message.seq)
     if (!sent || message.capture_ms !== sent.captureMs || message.work !== sent.work) return
     pending.delete(message.seq)
     // 连线与首帧可等待较长时间，但过旧的姿态绝不能用来判断用户此刻是否就位。
     const latency = Date.now() - sent.sentAt
+    if (sent.work && onLatency) onLatency(latency)
     if (message.seq > delivered && sent.work === work && latency >= 0 && latency < FEEDBACK_MS) {
       delivered = message.seq
-      // 持续拥塞才降分辨率，连续低时延后再恢复，避免画面尺寸反复跳动。
-      slow = latency > 250 ? slow + 1 : 0
-      fast = latency < 130 ? fast + 1 : 0
-      if (slow >= 4) maxSide = 320
-      if (fast >= 12) maxSide = 384
+      adaptStream(stream, latency)
+      if (!work && !supportsFinish && message.supports_finish === true) {
+        supportsFinish = true
+        control({ type: 'settle_v1' })
+        if (closed) return
+      }
       if (!finishing) watch(FEEDBACK_MS)
       onResult(message, latency)
     }
-    if (finishing && !pending.size) close()
+    if (finishing && !pending.size) requestSettlement()
   }
 
   function startWork() {
@@ -207,8 +234,9 @@ function openFollowCamera({ exerciseType, planId, groupIndex, token, onResult, o
     if (finishing) return finishing
     finishing = new Promise(resolve => { resolveFinish = resolve })
     stopFrames()
-    if (pending.size) watch(LAST_RESULT_MS)
-    else close()
+    // 停采、排空与最终确认共用一个截止时间，部分回包不延长等待。
+    watch(supportsFinish ? SETTLE_MS : LAST_RESULT_MS)
+    if (!pending.size) requestSettlement()
     return finishing
   }
 

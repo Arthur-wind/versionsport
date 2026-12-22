@@ -92,6 +92,54 @@ function create(overrides = {}) {
   return active
 }
 
+test('跟练新协议仅在定位协商一次，收齐末帧后核对最终序号和时刻再关闭', async () => {
+  create()
+  socket.open()
+  listener.frame()
+  socket.answer(0, { supports_finish: true })
+  assert.deepEqual(JSON.parse(socket.sent[1].data), { type: 'settle_v1' })
+  listener.frame()
+  socket.answer(2, { supports_finish: true, stable: true })
+  active.startWork()
+  listener.frame()
+  listener.frame()
+  const done = active.finish()
+  socket.answer(4)
+  assert.equal(socket.sent.length, 5)
+  socket.answer(3)
+  assert.deepEqual(JSON.parse(socket.sent[5].data), { type: 'finish', seq: 4 })
+  const final = { type: 'final_result', seq: 4, work: true, capture_ms: 300, receipt: 'last' }
+  socket.reply({ ...final, seq: 3 })
+  socket.reply({ ...final, capture_ms: 200 })
+  assert.equal(socket.closed, 0)
+  socket.reply(final)
+  await done
+  socket.reply(final)
+  assert.equal(socket.closed, 1)
+  assert.deepEqual(results.filter(m => m.type === 'final_result'), [final])
+})
+
+test('跟练正式结算和末帧共享 1200 毫秒截止时间，延迟样本排除定位、重复和超时', async () => {
+  const latencies = []
+  create({ onLatency: ms => latencies.push(ms) })
+  socket.open()
+  listener.frame()
+  socket.answer(0, { supports_finish: true, stable: true })
+  active.startWork()
+  listener.frame()
+  const done = active.finish()
+  elapse(800)
+  socket.answer(2)
+  socket.answer(2)
+  assert.equal(socket.closed, 0)
+  elapse(400)
+  assert.equal(socket.closed, 1)
+  await done
+  socket.reply({ type: 'final_result', work: true, seq: 2, capture_ms: 100, receipt: 'late' })
+  assert.deepEqual(latencies, [800])
+  assert.equal(results.at(-1).type, 'analysis_result')
+})
+
 test('VSF1 二进制小端帧保留时序、计划和组次，横竖画面等比缩小并按 Y、U、V 排列', () => {
   const rgba = image(640, 480)
   const pixels = new Uint8Array(rgba.data)

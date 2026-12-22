@@ -13,9 +13,10 @@ from vision_core import AngleCalculator, PoseDetector, ScoringSystem, chain_visi
 class _CaptureIssue(Exception):
     """不可靠的帧不会参与角度、姿态或时间汇总。"""
 
-    def __init__(self, hint="", status="unstable"):
+    def __init__(self, hint="", status="unstable", *, angle_conflict=False):
         self.hint = hint
         self.status = status
+        self.angle_conflict = angle_conflict
 
 
 def _anchors(img, points, sides):
@@ -125,6 +126,9 @@ class _JointSet:
             raise _CaptureIssue("左右关节位置不一致，请保持身体入镜")
         return values
 
+    def confidence(self, points, sides):
+        return chain_visibility(points, (i+s for s in sides for i in self.indices))
+
 
 def _horizontal(points, side):
     shoulder, ankle = points[11 + side], points[27 + side]
@@ -173,11 +177,14 @@ class BaseRepAnalyzer:
         reps = self.reps
         review = self.form.update(points, img, now)
 
-        def reject(hint, status):
-            quality = self.joints.quality(status, img, points)
+        def reject(hint, status, *, angle_conflict=False):
+            joints = self.knee_joints if reps.start and reps.start.knee_support else self.joints
+            quality = joints.quality(status, img, points)
             # 只延续仍能确认同一躯干的短时局部遮挡。不能用缺失帧触发峰值或计次。
             partial = quality["reason"] == "occluded"
-            if partial and reps.start and self._supported_gap(img, points, quality):
+            if angle_conflict and self._supported_conflict(img, points):
+                reps.miss(now, supported=True)
+            elif partial and reps.start and self._supported_gap(img, points, quality):
                 reps.miss(now, supported=True)
             elif partial and len(quality["missing"]) == 1:
                 reps.miss(now)
@@ -188,7 +195,7 @@ class BaseRepAnalyzer:
         try:
             pose = self.measure(img, points, draw)
         except _CaptureIssue as issue:
-            return reject(issue.hint or self.hint, issue.status)
+            return reject(issue.hint or self.hint, issue.status, angle_conflict=issue.angle_conflict)
         if pose is None:
             return reject(self.hint, "adjust")
         anchors = _anchors(img, points, pose.sides)
@@ -214,18 +221,39 @@ class BaseRepAnalyzer:
             feedback = self.start_hint
         elif reps.peak and reps.motion_samples >= 2:
             feedback = cycle.return_hint
+        if pose.front:
+            confidence = chain_visibility(points, (0, 11, 12, 13, 14, 15, 16, 23, 24))
+            quality = dict(required=9, visible=9, missing=[], reason="clear", basis="upper_body")
+        else:
+            joints = self.knee_joints if pose.knee_support else self.joints
+            confidence = joints.confidence(points, pose.sides)
+            quality = joints.quality(status)
+            if pose.knee_support:
+                quality["basis"] = "upper_body"
         return {
             "img": img, "pose_detected": True, "count": reps.summary.count,
             "form_review": review,
             "score": score(self.exercise_type, details), "feedback": feedback,
             "stage": reps.stage, "angles": pose.angles, "detailed_scores": details,
             "pose_feedback": pose.feedback, "at_start": at_start,
-            "capture_status": status, "capture_quality": (
-                dict(required=9, visible=9, missing=[], reason="clear", basis="upper_body")
-                if pose.front else self.joints.quality(status)),
+            "chain_confidence": confidence, "capture_status": status, "capture_quality": quality,
             "capture_ready": ready, "capture_hint": "起始姿势已就绪" if ready else feedback,
             "summary": reps.summary.result(),
         }
+
+    def _supported_conflict(self, img, points):
+        """只在同侧躯干和支点仍可核实时保留已观察到的起势，不采纳冲突角度。"""
+        reps = self.reps
+        if not reps.reference or reps.start.front or reps.start.knee_support:
+            return False
+        squat = self.exercise_type == "squat"
+        anchors = _anchors(img, points, reps.sides)
+        current = measure_support(img, points, reps.sides, squat)
+        return bool(reps.sides) and _same_view(self.anchors, anchors) and all(
+            side in self.anchors and side in reps.reference and
+            math.dist(self.anchors[side][0], anchors[side][0]) <= self.anchors[side][1] and
+            math.hypot(p.x - reps.reference[side].x, p.y - reps.reference[side].y)
+            <= .25 * reps.reference[side].torso for side, p in current.items())
 
     def _supported_gap(self, img, points, quality):
         if self.exercise_type not in ("squat", "pushup", "jumping_jack", "bicep_curl"):
@@ -262,7 +290,7 @@ class SquatAnalyzer(BaseRepAnalyzer):
         knee, hip = mean(knees.values()), mean(hips.values())
         if len(knees) == 2:
             if abs(knees[0]-knees[1]) > 48 and not consistent_heights(points):
-                raise _CaptureIssue("左右关节位置不一致，请保持身体入镜")
+                raise _CaptureIssue("左右关节位置不一致，请保持身体入镜", angle_conflict=True)
             torso = mean(_distance(points, 11+s, 23+s) for s in knees)
             # 前后明显分腿的弓步不作为双腿深蹲。
             if _distance(points, 27, 28) > 1.3 * torso and abs(hips[0] - hips[1]) > 35:
@@ -285,10 +313,12 @@ class SquatAnalyzer(BaseRepAnalyzer):
 class PushupAnalyzer(BaseRepAnalyzer):
     exercise_type = "pushup"
     joints = _JointSet((11, 13, 15), (11, 23, 27), asymmetric=True)
+    knee_joints = _JointSet((11, 13, 15), (11, 23, 25), asymmetric=True)
     hint = "请侧身展示俯卧撑，确保肩、肘、手腕、髋和脚踝入镜"
     start_hint = "请先撑起身体，回到直臂支撑位置"
 
     def measure(self, img, points, draw):
+        start = self.reps.start
         if self.reps.depth and chain_visibility(points, (0, 11, 12, 13, 14, 15, 16, 23, 24)) >= JOINT_THRESHOLD:
             # 保持同一种机位判定，单帧踝点恢复不能把正面轨迹切换成侧面轨迹。
             use_front = (self.reps.start.front if self.reps.start else not any(
@@ -303,16 +333,36 @@ class PushupAnalyzer(BaseRepAnalyzer):
                         details = _details(elbows, mean(_angle(a, 90, 12) for a in elbows.values()))
                         return Observation(mean(elbows.values()), details, _side_angles("elbow", elbows),
                                            "正面仅评估屈伸，侧拍可检查躯干", front=True, support=support)
-        elbows, body = self.joints.measure(img, points, draw, self.reps.sides)
-        if not elbows or not all(_horizontal(points, s) for s in elbows):
+        # 斜侧拍近景可能裁掉脚踝。膝关节仍清晰时单独核验肩髋膝，不推断脚踝位置。
+        # 连续跟踪期间固定参照，不能在半程或同一次回位时混算两套高度。
+        knee = start.knee_support if start else (
+            self.reps.depth is not None and
+            not any(chain_visibility(points, (27+s,)) >= JOINT_THRESHOLD for s in (0, 1)) and
+            any(self.knee_joints.confidence(points, [s]) >= JOINT_THRESHOLD for s in (0, 1)))
+        joints = self.knee_joints if knee else self.joints
+        elbows, body = joints.measure(img, points, draw, self.reps.sides)
+        if knee:
+            if not all(body[s] >= 145 and
+                       abs(points[11+s][2]-points[25+s][2]) < .55 * _distance(points, 11+s, 25+s)
+                       and _distance(points, 23+s, 25+s) >= .35 * _distance(points, 11+s, 23+s)
+                       for s in elbows):
+                return None
+        elif not all(_horizontal(points, s) for s in elbows):
             return None
         if len(elbows) == 2 and abs(elbows[0]-elbows[1]) > 48 and not consistent_heights(points):
-            raise _CaptureIssue("左右关节位置不一致，请保持身体入镜")
+            raise _CaptureIssue("左右关节位置不一致，请保持身体入镜", angle_conflict=True)
         # 区分手掌支撑和前臂贴地的平板支撑。
         if not any(points[15+s][2] - points[13+s][2] > .35 * _distance(points, 13+s, 15+s)
                    for s in elbows):
             return None
         elbow, line = mean(elbows.values()), mean(body.values())
+        if knee:
+            # 没有踝部佐证，不能仅凭肘角变化计次，须由两条实测高度共同确认转折。
+            return Observation(elbow, _details(elbows, mean(_angle(a, 90, 12) for a in elbows.values())),
+                               {**_side_angles("elbow", elbows), "shoulder_hip_knee": round(line, 2)},
+                               "仅评估上肢屈伸，拉远镜头可检查全身", sides=frozenset(elbows),
+                               support=measure_support(img, points, elbows, False, knee_support=True),
+                               knee_support=True, peak_ok=False)
         details = _details(elbows, mean(_angle(a, 90, 12) for a in elbows.values()),
                            alignment=_angle(line, 180, 10))
         hint = "保持肩、髋和脚踝一线" if line < 155 else "请展示下放位置" if elbow > 110 else "保持躯干稳定"
@@ -523,6 +573,7 @@ class PlankAnalyzer:
             "capture_ready": holding, "capture_status": "ready" if holding else "adjust",
             "capture_hint": hint, "capture_quality": self.joints.quality("ready" if holding else "adjust"),
             "hold_time": self.summary.count, "summary": self.summary.result(),
+            "chain_confidence": self.joints.confidence(points, body),
             "angles": {"body_angle": round(line, 2), "hip_offset_ratio": round(offset, 4),
                        "body_tilt": round(slope, 2)},
             "detailed_scores": details,

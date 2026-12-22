@@ -1,0 +1,20 @@
+2026/12/22 17:08:50
+2026/12/22 17:15:01
+exit code 0
+('train2737', [('native', 2, 2, 1), ('work', 1, 1, 1)])
+('stu8_42', [('native', 0, 0, None), ('work', None, None, None)])
+('stu9_52', [('native', None, 0, None), ('offline', 0, 0, None)])
+('subject_006_push_up_good_front', [('native', 10, 6, 10), ('work', 10, 10, 10)])
+('stu7_45', [('native', 0, 0, 0), ('work', 0, 0, 0)])
+('stu9_47', [('native', None, 3, 3), ('offline', 3, 3, 3)])
+('stu10_48', [('native', 3, 5, 4), ('work', 4, 5, 4)])
+('stu9_48', [('native', None, 28, 25), ('offline', 28, 28, 25)])
+('stu5_47', [('native', None, 14, 14), ('offline', 13, 14, 14)])
+('stu8_45', [('native', 5, 2, 1), ('work', 1, 1, 1)])
+('train2659', [('native', 0, 0, None), ('work', None, None, None)])
+('stu4_46', [('native', None, 38, 36), ('offline', 28, 38, 36)])
+('stu8_46', [('native', None, 20, 18), ('offline', 20, 20, 18)])
+('stu6_39', [('native', None, 0, 0), ('offline', 0, 0, 0)])
+('stu6_42', [('native', None, 8, 7), ('offline', 8, 8, 7)])
+('stu10_43', [('native', None, 17, 15), ('offline', 17, 17, 15)])
+('stu4_47', [('native', None, 34, 30), ('offline', 27, 34, 30)])
